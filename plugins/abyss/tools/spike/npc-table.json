@@ -1,0 +1,600 @@
+{
+ "sde_build": "3682781_20261110",
+ "npcs": [
+  {
+   "i": 0,
+   "type_id": 48089,
+   "name": "Anchoring Damavik"
+  },
+  {
+   "i": 1,
+   "type_id": 48258,
+   "name": "Anchoring Vila Damavik"
+  },
+  {
+   "i": 2,
+   "type_id": 56177,
+   "name": "Arrester Marshal Disparu Troop"
+  },
+  {
+   "i": 3,
+   "type_id": 56171,
+   "name": "Arrester Pacifier Disparu Troop"
+  },
+  {
+   "i": 4,
+   "type_id": 56174,
+   "name": "Assault Enforcer Disparu Troop"
+  },
+  {
+   "i": 5,
+   "type_id": 56176,
+   "name": "Attacker Marshal Disparu Troop"
+  },
+  {
+   "i": 6,
+   "type_id": 56170,
+   "name": "Attacker Pacifier Disparu Troop"
+  },
+  {
+   "i": 7,
+   "type_id": 81161,
+   "name": "Awoken Preserver"
+  },
+  {
+   "i": 8,
+   "type_id": 47878,
+   "name": "Bathyic Abyssal Overmind"
+  },
+  {
+   "i": 9,
+   "type_id": 81170,
+   "name": "Battered Drifter Battleship"
+  },
+  {
+   "i": 10,
+   "type_id": 80041,
+   "name": "Battered Shackling Leshak"
+  },
+  {
+   "i": 11,
+   "type_id": 47880,
+   "name": "Benthic Abyssal Overmind"
+  },
+  {
+   "i": 12,
+   "type_id": 48265,
+   "name": "Blastgrip Tessera"
+  },
+  {
+   "i": 13,
+   "type_id": 47859,
+   "name": "Blastlance Tessella"
+  },
+  {
+   "i": 14,
+   "type_id": 47855,
+   "name": "Blastneedle Tessella"
+  },
+  {
+   "i": 15,
+   "type_id": 48127,
+   "name": "Blinding Leshak"
+  },
+  {
+   "i": 16,
+   "type_id": 48260,
+   "name": "Blinding Vila Damavik"
+  },
+  {
+   "i": 17,
+   "type_id": 56162,
+   "name": "Devoted Fisher"
+  },
+  {
+   "i": 18,
+   "type_id": 56167,
+   "name": "Devoted Herald"
+  },
+  {
+   "i": 19,
+   "type_id": 56138,
+   "name": "Devoted Hunter"
+  },
+  {
+   "i": 20,
+   "type_id": 56148,
+   "name": "Devoted Knight"
+  },
+  {
+   "i": 21,
+   "type_id": 56166,
+   "name": "Devoted Lookout"
+  },
+  {
+   "i": 22,
+   "type_id": 56163,
+   "name": "Devoted Priest"
+  },
+  {
+   "i": 23,
+   "type_id": 56165,
+   "name": "Devoted Smith"
+  },
+  {
+   "i": 24,
+   "type_id": 56168,
+   "name": "Devoted Torchbearer"
+  },
+  {
+   "i": 25,
+   "type_id": 56164,
+   "name": "Devoted Trapper"
+  },
+  {
+   "i": 26,
+   "type_id": 80044,
+   "name": "Dievas Shackling Leshak"
+  },
+  {
+   "i": 27,
+   "type_id": 56175,
+   "name": "Drainer Enforcer Disparu Troop"
+  },
+  {
+   "i": 28,
+   "type_id": 56178,
+   "name": "Drainer Marshal Disparu Troop"
+  },
+  {
+   "i": 29,
+   "type_id": 56173,
+   "name": "Drainer Pacifier Disparu Troop"
+  },
+  {
+   "i": 30,
+   "type_id": 47957,
+   "name": "Drifter Assault Battleship"
+  },
+  {
+   "i": 31,
+   "type_id": 56214,
+   "name": "Drifter Command Battleship"
+  },
+  {
+   "i": 32,
+   "type_id": 47958,
+   "name": "Drifter Entanglement Cruiser"
+  },
+  {
+   "i": 33,
+   "type_id": 47953,
+   "name": "Drifter Foothold Battleship"
+  },
+  {
+   "i": 34,
+   "type_id": 47955,
+   "name": "Drifter Frontline Battleship"
+  },
+  {
+   "i": 35,
+   "type_id": 47960,
+   "name": "Drifter Nullcharge Cruiser"
+  },
+  {
+   "i": 36,
+   "type_id": 47959,
+   "name": "Drifter Nullwarp Cruiser"
+  },
+  {
+   "i": 37,
+   "type_id": 47954,
+   "name": "Drifter Rearguard Battleship"
+  },
+  {
+   "i": 38,
+   "type_id": 47956,
+   "name": "Drifter Vanguard Battleship"
+  },
+  {
+   "i": 39,
+   "type_id": 56315,
+   "name": "Elite Lucifer Cynabal"
+  },
+  {
+   "i": 40,
+   "type_id": 56347,
+   "name": "Elite Lucifer Dramiel"
+  },
+  {
+   "i": 41,
+   "type_id": 48263,
+   "name": "Embergrip Tessera"
+  },
+  {
+   "i": 42,
+   "type_id": 47857,
+   "name": "Emberlance Tessella"
+  },
+  {
+   "i": 43,
+   "type_id": 47848,
+   "name": "Emberneedle Tessella"
+  },
+  {
+   "i": 44,
+   "type_id": 56213,
+   "name": "Endobenthic Abyssal Overmind"
+  },
+  {
+   "i": 45,
+   "type_id": 48240,
+   "name": "Ephialtes Confuser"
+  },
+  {
+   "i": 46,
+   "type_id": 48238,
+   "name": "Ephialtes Dissipator"
+  },
+  {
+   "i": 47,
+   "type_id": 48235,
+   "name": "Ephialtes Entangler"
+  },
+  {
+   "i": 48,
+   "type_id": 48237,
+   "name": "Ephialtes Illuminator"
+  },
+  {
+   "i": 49,
+   "type_id": 48234,
+   "name": "Ephialtes Lancer"
+  },
+  {
+   "i": 50,
+   "type_id": 48239,
+   "name": "Ephialtes Obfuscator"
+  },
+  {
+   "i": 51,
+   "type_id": 48236,
+   "name": "Ephialtes Spearfisher"
+  },
+  {
+   "i": 52,
+   "type_id": 47850,
+   "name": "Fieldweaver Tessella"
+  },
+  {
+   "i": 53,
+   "type_id": 47852,
+   "name": "Fogcaster Tessella"
+  },
+  {
+   "i": 54,
+   "type_id": 47853,
+   "name": "Gazedimmer Tessella"
+  },
+  {
+   "i": 55,
+   "type_id": 48086,
+   "name": "Ghosting Damavik"
+  },
+  {
+   "i": 56,
+   "type_id": 56151,
+   "name": "Ghosting Kikimora"
+  },
+  {
+   "i": 57,
+   "type_id": 48261,
+   "name": "Ghosting Vila Damavik"
+  },
+  {
+   "i": 58,
+   "type_id": 47879,
+   "name": "Hadal Abyssal Overmind"
+  },
+  {
+   "i": 59,
+   "type_id": 48091,
+   "name": "Harrowing Vedmak"
+  },
+  {
+   "i": 60,
+   "type_id": 48255,
+   "name": "Harrowing Vila Vedmak"
+  },
+  {
+   "i": 61,
+   "type_id": 80248,
+   "name": "Igniting Swarmer"
+  },
+  {
+   "i": 62,
+   "type_id": 81306,
+   "name": "Impaired Blitzing Kikimora"
+  },
+  {
+   "i": 63,
+   "type_id": 81299,
+   "name": "Impaired Drifter Battleship"
+  },
+  {
+   "i": 64,
+   "type_id": 80043,
+   "name": "Impaired Shackling Leshak"
+  },
+  {
+   "i": 65,
+   "type_id": 48245,
+   "name": "Lucid Aegis"
+  },
+  {
+   "i": 66,
+   "type_id": 48252,
+   "name": "Lucid Deepwatcher"
+  },
+  {
+   "i": 67,
+   "type_id": 48241,
+   "name": "Lucid Escort"
+  },
+  {
+   "i": 68,
+   "type_id": 48247,
+   "name": "Lucid Firewatcher"
+  },
+  {
+   "i": 69,
+   "type_id": 48251,
+   "name": "Lucid Preserver"
+  },
+  {
+   "i": 70,
+   "type_id": 48250,
+   "name": "Lucid Sentinel"
+  },
+  {
+   "i": 71,
+   "type_id": 48249,
+   "name": "Lucid Upholder"
+  },
+  {
+   "i": 72,
+   "type_id": 48246,
+   "name": "Lucid Warden"
+  },
+  {
+   "i": 73,
+   "type_id": 48248,
+   "name": "Lucid Watchman"
+  },
+  {
+   "i": 74,
+   "type_id": 56351,
+   "name": "Lucifer Burst"
+  },
+  {
+   "i": 75,
+   "type_id": 56295,
+   "name": "Lucifer Cynabal"
+  },
+  {
+   "i": 76,
+   "type_id": 56346,
+   "name": "Lucifer Dramiel"
+  },
+  {
+   "i": 77,
+   "type_id": 56349,
+   "name": "Lucifer Echo"
+  },
+  {
+   "i": 78,
+   "type_id": 56348,
+   "name": "Lucifer Fury"
+  },
+  {
+   "i": 79,
+   "type_id": 56316,
+   "name": "Lucifer Ixion"
+  },
+  {
+   "i": 80,
+   "type_id": 56350,
+   "name": "Lucifer Medusa"
+  },
+  {
+   "i": 81,
+   "type_id": 56352,
+   "name": "Lucifer Swordspine"
+  },
+  {
+   "i": 82,
+   "type_id": 56216,
+   "name": "Marker Enforcer Disparu Troop"
+  },
+  {
+   "i": 83,
+   "type_id": 56172,
+   "name": "Marker Pacifier Disparu Troop"
+  },
+  {
+   "i": 84,
+   "type_id": 47876,
+   "name": "Photic Abyssal Overmind"
+  },
+  {
+   "i": 85,
+   "type_id": 47860,
+   "name": "Plateforger Tessella"
+  },
+  {
+   "i": 86,
+   "type_id": 48123,
+   "name": "Renewing Leshak"
+  },
+  {
+   "i": 87,
+   "type_id": 56159,
+   "name": "Renewing Rodiva"
+  },
+  {
+   "i": 88,
+   "type_id": 81162,
+   "name": "Ruptured Drifter Battleship"
+  },
+  {
+   "i": 89,
+   "type_id": 80039,
+   "name": "Ruptured Shackling Leshak"
+  },
+  {
+   "i": 90,
+   "type_id": 56161,
+   "name": "Shining Drekavac"
+  },
+  {
+   "i": 91,
+   "type_id": 48259,
+   "name": "Shining Vila Damavik"
+  },
+  {
+   "i": 92,
+   "type_id": 56188,
+   "name": "Skybreaker Disparu Troop"
+  },
+  {
+   "i": 93,
+   "type_id": 47851,
+   "name": "Snarecaster Tessella"
+  },
+  {
+   "i": 94,
+   "type_id": 48262,
+   "name": "Sparkgrip Tessera"
+  },
+  {
+   "i": 95,
+   "type_id": 47856,
+   "name": "Sparklance Tessella"
+  },
+  {
+   "i": 96,
+   "type_id": 47847,
+   "name": "Sparkneedle Tessella"
+  },
+  {
+   "i": 97,
+   "type_id": 47854,
+   "name": "Spotlighter Tessella"
+  },
+  {
+   "i": 98,
+   "type_id": 48090,
+   "name": "Starving Damavik"
+  },
+  {
+   "i": 99,
+   "type_id": 48125,
+   "name": "Starving Leshak"
+  },
+  {
+   "i": 100,
+   "type_id": 48087,
+   "name": "Starving Vedmak"
+  },
+  {
+   "i": 101,
+   "type_id": 56189,
+   "name": "Stormbringer Disparu Troop"
+  },
+  {
+   "i": 102,
+   "type_id": 48264,
+   "name": "Strikegrip Tessera"
+  },
+  {
+   "i": 103,
+   "type_id": 47858,
+   "name": "Strikelance Tessella"
+  },
+  {
+   "i": 104,
+   "type_id": 47849,
+   "name": "Strikeneedle Tessella"
+  },
+  {
+   "i": 105,
+   "type_id": 48092,
+   "name": "Striking Damavik"
+  },
+  {
+   "i": 106,
+   "type_id": 56160,
+   "name": "Striking Drekavac"
+  },
+  {
+   "i": 107,
+   "type_id": 56150,
+   "name": "Striking Kikimora"
+  },
+  {
+   "i": 108,
+   "type_id": 48122,
+   "name": "Striking Leshak"
+  },
+  {
+   "i": 109,
+   "type_id": 48256,
+   "name": "Striking Vila Damavik"
+  },
+  {
+   "i": 110,
+   "type_id": 48088,
+   "name": "Tangling Damavik"
+  },
+  {
+   "i": 111,
+   "type_id": 56152,
+   "name": "Tangling Kikimora"
+  },
+  {
+   "i": 112,
+   "type_id": 48124,
+   "name": "Tangling Leshak"
+  },
+  {
+   "i": 113,
+   "type_id": 48257,
+   "name": "Tangling Vila Damavik"
+  },
+  {
+   "i": 114,
+   "type_id": 56200,
+   "name": "Thunderchild Disparu Troop"
+  },
+  {
+   "i": 115,
+   "type_id": 47877,
+   "name": "Twilit Abyssal Overmind"
+  },
+  {
+   "i": 116,
+   "type_id": 81302,
+   "name": "Tyrannos Typhon"
+  },
+  {
+   "i": 117,
+   "type_id": 48253,
+   "name": "Vila Swarmer"
+  },
+  {
+   "i": 118,
+   "type_id": 48126,
+   "name": "Warding Leshak"
+  }
+ ]
+}

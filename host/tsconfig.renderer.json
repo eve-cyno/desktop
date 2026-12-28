@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ES2022", "moduleResolution": "bundler", "lib": ["ES2022", "DOM"],
+    "strict": true, "skipLibCheck": true, "types": [],
+    "rootDir": "renderer-src", "outDir": "dist/renderer/host/js"
+  },
+  "include": ["renderer-src", "shared/hostui.d.ts"]
+}

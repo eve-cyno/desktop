@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.map, follow-up (spec section 12).
+Four boards: 1 region links, 2 characters box, 3 top bar portrait, 4 where are my characters. Each in dark and light, normal and crowded or edge states.
+Everything .map-* in plugin-map-follow.css is plugin CSS to port (reads only --map-*); .pf-* and this page's script are board only.
+The canvas is a static SVG stand-in drawn from a synthetic layout (sample names, not SDE data, not the real Fountain gates).
+Character names and portraits on this page are invented placeholders. No portrait is a real person's image.
+Test feedback 2026-11-01 (decided here, conservative variants): (1) a node's name sits right of the node and 7 px (0.65 x label size) below its centre line, so a gate leaving east
+and the marker ring do not run through it; label-gap of the Intel marks stays at 3 o'clock because the name now starts beyond the ring. (2) A stub's name is drawn with a halo and is
+dropped when its box would sit on a node name or another stub name; the region behind the gate is the border mark (board 1), a button. (3) The trash button of a plugin-owned layer is
+labelled "<plugin> may send it again", and the empty panel after clearing one reads "<layer> cleared" + "<plugin> adds it again with its next report".
+Light-theme host chrome (top bar boards) uses a board-only mapping of the map light palette until desktop-host-themes.html decides the role table.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map plugin follow-up: region links, characters, top bar portrait, where are my characters</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="desktop-host.css"><link rel="stylesheet" href="desktop-host-boards.css"><link rel="stylesheet" href="board-follow-2026-10-31.css">
+</head><body>
+<!-- Snapshot of artifact design-system version 1793481883-549e; tokens.css, desktop-host.css and desktop-host-boards.css come from that artifact -->
+<svg class="map-sprite" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="map-i-report" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></symbol>
+<symbol id="map-i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></symbol>
+<symbol id="map-i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></symbol>
+<symbol id="map-i-layers" viewBox="0 0 24 24"><path d="M12 4l9 5-9 5-9-5z"/><path d="M3 14l9 5 9-5"/></symbol>
+<symbol id="map-i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.200v.1"/></symbol>
+<symbol id="map-i-pin" viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 21s-6-5.500-6-11a6 6 0 0 1 12 0c0 5.500-6 11-6 11z"/></symbol>
+<symbol id="map-i-back" viewBox="0 0 24 24"><path d="M10 6l-6 6 6 6M4 12h16"/></symbol>
+<symbol id="map-i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="map-i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="map-i-links" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></symbol>
+<symbol id="map-i-target" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.500"/></symbol>
+<symbol id="map-i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.500"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></symbol>
+<symbol id="map-i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></symbol>
+<symbol id="map-i-retry" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 4v5h-5"/></symbol>
+<symbol id="map-i-power" viewBox="0 0 24 24"><path d="M12 3v8M6.500 6.500a8 8 0 1 0 11 0"/></symbol>
+<symbol id="map-i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+<symbol id="map-i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+<symbol id="map-i-lock" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="map-i-window" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16"/></symbol>
+<symbol id="map-i-spiral" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="map-i-eye" viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></symbol>
+<symbol id="map-i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
+</defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol><symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9l1-5h14l1 5M4 9v11h16V9M4 9a3 3 0 0 0 5 0 3 3 0 0 0 6 0 3 3 0 0 0 5 0M10 20v-6h4v6"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-pinmap" viewBox="0 0 24 24"><path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol><symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol><symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.200v.1"/></symbol></defs></svg>
+
+<header class="g-head pf-head"><span class="eb">Plugin dev.evecyno.map / DP2 follow-up</span><h1>Map follow-up: region links, characters box, top bar portrait, where are my characters</h1>
+<p>Spec section 12 of the DP2 map design, four boards, each in dark and light, normal and crowded or edge states. Board first: the port copies the .map-* rules of plugin-map-follow.css and the host portrait rules; the .pf-* helpers, the SVG stand-in canvas and this page's script are board only. All system, region and character names are invented samples, not SDE data; the placeholder avatars are neutral drawings, never a real portrait.</p>
+<div class="g-nav"><a href="#b1" class="on">1 Region links</a><a href="#b2">2 Characters box</a><a href="#b3">3 Top bar portrait</a><a href="#b4">4 Where are my characters</a><a href="#tok">New tokens and components</a><a href="#oq">Open questions</a></div></header>
+<main id="boards"></main>
+<script src="board-follow-2026-10-31.js"></script>
+</body></html>

@@ -1,0 +1,35 @@
+{
+  "id": "dev.evecyno.thera",
+  "name": "Thera and Turnur connections",
+  "author": "EVE-Cyno",
+  "version": "0.2.0",
+  "engines": { "eve-cyno-api": "^1.32" },
+  "main": "main.html",
+  "activationEvents": ["onStartup"],
+  "background": true,
+  "icon": "compass",
+  "description": "The open wormhole connections from Thera and Turnur that EvE-Scout scouts keep, read through the EVE-Cyno data service, with jumps from you and exit markers on the map.",
+  "permissions": {
+    "characters": "selected",
+    "services": { "evecyno.map": "^1" },
+    "network": ["https://data.eve-cyno.dev"],
+    "optional": { "esi": ["esi-location.read_location.v1"] }
+  },
+  "contributes": {
+    "settings": {
+      "type": "object",
+      "title": "Thera and Turnur",
+      "properties": {
+        "propose": { "type": "boolean", "title": "Propose routes", "description": "Offer a faster route through Thera or Turnur when there is one.", "default": true },
+        "minSaving": { "type": "integer", "title": "Minimum saving", "description": "Propose only when the route is at least this many jumps shorter. Each wormhole counts as one extra jump.", "minimum": 1, "maximum": 50, "default": 5, "x-unit": "jumps" },
+        "allowEol": { "type": "boolean", "title": "Allow end of life", "description": "A connection under 4 hours left may be proposed.", "default": false },
+        "shipSize": { "type": "string", "title": "Ship size", "description": "The largest ship the wormholes must let through. The same setting as Fits my ship.", "enum": ["small", "medium", "large", "xlarge", "capital"], "x-enumLabels": ["Small", "Medium", "Large", "Extra large", "Capital"], "default": "large" },
+        "hub": { "type": "string", "title": "Hub", "enum": ["all", "thera", "turnur"], "x-enumLabels": ["All hubs", "Thera", "Turnur"], "default": "all" },
+        "space": { "type": "string", "title": "Space", "enum": ["all", "high", "low", "null", "wh"], "x-enumLabels": ["All space", "High-sec", "Low-sec", "Null-sec", "Wormhole"], "default": "all" },
+        "fitsMyShip": { "type": "boolean", "title": "Fits my ship", "default": false },
+        "hideEndOfLife": { "type": "boolean", "title": "Hide end of life", "description": "Leave out connections with under 4 hours left.", "default": false },
+        "sort": { "type": "string", "title": "Sort by", "enum": ["jumps", "lifetime", "system"], "x-enumLabels": ["Jumps from me", "Lifetime", "System"], "default": "jumps" }
+      }
+    }
+  }
+}

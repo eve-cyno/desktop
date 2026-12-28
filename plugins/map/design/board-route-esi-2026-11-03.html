@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.map, "Send to EVE" (route to ESI waypoints). Spec: docs/superpowers/specs/2026-11-03-dp2-route-esi-design.md.
+Self-contained (no external CSS), tokens copied from board-follow-2026-10-31.css (.bd-frame themes).
+Everything .map-* here is plugin CSS to port (reads only --map-*); .bd-* and .pf-* are board only. System and character names are invented placeholders, not real people.
+Seven boards, each in dark and light:
+ 1 Send to EVE in the Route panel, route on show (default: destination only)
+ 2 Target picker: groups as chips, characters with checkboxes
+ 3 Result after sending: all fine, and partial failure (re-authorise, 2 of 5 sent)
+ 4 Every jump as a waypoint: on, and refused (route over 50 systems)
+ 5 Use route of X (reuse what the map last sent)
+ 6 Empty and edge states: no characters, no character with the scope, the sending state
+ 7 Consent: what the update asks (manifest scope) and the Characters re-authorise row
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map plugin: Send to EVE (route to ESI waypoints)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d1117;color:#e6edf3;font:14px/1.45 system-ui,sans-serif}
+.bd-head{padding:20px 24px;border-bottom:1px solid #30363d}.bd-head h1{margin:0 0 6px;font-size:20px}.bd-head p{margin:0;max-width:900px;color:#9da7b3}
+.bd-nav{display:flex;flex-wrap:wrap;gap:8px;padding:10px 24px;border-bottom:1px solid #30363d;position:sticky;top:0;background:#0d1117;z-index:2}
+.bd-nav a{color:#9da7b3;text-decoration:none;padding:4px 10px;border:1px solid #30363d;border-radius:14px;font-size:12px}.bd-nav a:hover{color:#fff}
+.bd-board{padding:24px;border-bottom:1px solid #30363d}.bd-board h2{margin:0 0 4px;font-size:16px}.bd-board>p{margin:0 0 14px;color:#9da7b3;max-width:900px}
+.bd-pair{display:flex;flex-wrap:wrap;gap:20px}
+.bd-cell{flex:0 0 auto}.bd-cell small{display:block;margin-bottom:6px;color:#7d8590;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.bd-note{margin-top:14px;max-width:900px;color:#9da7b3;font-size:13px}.bd-note b{color:#e6edf3}
+.bd-frame[data-bd-theme="dark"]{--map-window:#030507;--map-bg:#06080c;--map-surface:#0b0f17;--map-raised:#121a28;--map-line:#2a3a55;--map-text:#e8eef7;--map-text-muted:#8595b0;--map-text-dim:#7e8da9;--map-ok:#6ed878;--map-warn:#ffb84d;--map-bad:#ff5b6a;--map-own:#7d8bff;--map-radius:2px;--map-font:"Space Grotesk",system-ui,sans-serif;--map-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;--map-node-high:#4fd6e0;--map-node-low:#e0b83a;--map-node-null:#ef4b4b;--map-route-user:#58b7ff;color-scheme:dark}
+.bd-frame[data-bd-theme="light"]{--map-window:#dce0e8;--map-bg:#eff1f5;--map-surface:#e6e9ef;--map-raised:#ccd0da;--map-line:#acb0be;--map-text:#4c4f69;--map-text-muted:#5c5f77;--map-text-dim:#6c6f85;--map-ok:#40a02b;--map-warn:#df8e1d;--map-bad:#d20f39;--map-own:#1e66f5;--map-radius:6px;--map-font:"Figtree",system-ui,sans-serif;--map-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;--map-node-high:#0b8a96;--map-node-low:#a87d00;--map-node-null:#c4182c;--map-route-user:#1e66f5;color-scheme:light}
+.bd-frame{width:300px;background:var(--map-window);border:1px solid var(--map-line);font:13px/1.4 var(--map-font);color:var(--map-text)}
+/* ---- plugin CSS to port ---- */
+.map-side{display:flex;flex-direction:column;gap:12px;padding:12px;background:var(--map-surface)}
+.map-h{margin:0;font:600 11px var(--map-font);letter-spacing:.08em;text-transform:uppercase;color:var(--map-text-dim)}
+.map-sum{font-size:12px;color:var(--map-text-muted)}.map-sum b{color:var(--map-text);font-variant-numeric:tabular-nums}
+.map-rows{margin:0;padding:0;list-style:none;border:1px solid var(--map-line);border-radius:var(--map-radius);background:var(--map-bg);max-height:96px;overflow:hidden}
+.map-row{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:4px 8px}.map-row+.map-row{border-top:1px solid var(--map-line)}
+.map-row i{font:normal 11px var(--map-mono);color:var(--map-text-dim)}.map-sec{font:11px var(--map-mono)}.map-sec[data-s=h]{color:var(--map-node-high)}.map-sec[data-s=l]{color:var(--map-node-low)}.map-sec[data-s=n]{color:var(--map-node-null)}
+.map-btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid var(--map-line);border-radius:var(--map-radius);background:var(--map-bg);color:var(--map-text);font:inherit}
+.map-btn.sm{height:26px;padding:0 8px;font-size:12px}.map-btn[disabled],.map-btn[aria-disabled=true]{color:var(--map-text-dim);opacity:.7}
+.map-btn.primary{background:var(--map-own);border-color:var(--map-own);color:#fff}
+.map-split{display:flex}.map-split .map-btn:first-child{flex:1;border-top-right-radius:0;border-bottom-right-radius:0;justify-content:center}.map-split .map-btn+.map-btn{border-left:1px solid rgba(255,255,255,.35);border-top-left-radius:0;border-bottom-left-radius:0;padding:0 8px}
+.map-switch{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--map-text-muted)}
+.map-sw{width:28px;height:16px;border-radius:8px;background:var(--map-raised);border:1px solid var(--map-line);position:relative;flex:none}.map-sw::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:var(--map-text-dim)}
+.map-sw[aria-checked=true]{background:var(--map-own);border-color:var(--map-own)}.map-sw[aria-checked=true]::after{left:14px;background:#fff}
+.map-chips{display:flex;flex-wrap:wrap;gap:6px}
+.map-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border:1px solid var(--map-line);border-radius:13px;background:var(--map-bg);color:var(--map-text-muted);font-size:12px}
+.map-chip[aria-pressed=true]{color:var(--map-text);background:var(--map-raised);border-color:var(--map-own)}
+.map-pick{margin:0;padding:0;list-style:none;border:1px solid var(--map-line);border-radius:var(--map-radius);background:var(--map-bg)}
+.map-pick li{display:grid;grid-template-columns:18px 22px 1fr auto;gap:8px;align-items:center;padding:5px 8px}.map-pick li+li{border-top:1px solid var(--map-line)}
+.map-cb{width:14px;height:14px;border:1px solid var(--map-text-dim);border-radius:3px;display:grid;place-items:center;font-size:10px;line-height:1}.map-cb[aria-checked=true]{background:var(--map-own);border-color:var(--map-own);color:#fff}
+.map-face{width:22px;height:22px;border-radius:50%;background:var(--map-raised);border:1px solid var(--map-line)}
+.map-pick .why{font-size:11px;color:var(--map-warn)}
+.map-res{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px;font-size:12px}
+.map-res li{display:grid;grid-template-columns:16px 1fr;gap:6px;align-items:start}.map-res .ok{color:var(--map-ok)}.map-res .no{color:var(--map-warn)}.map-res .bad{color:var(--map-bad)}.map-res em{font-style:normal;color:var(--map-text-muted)}
+.map-hint{font-size:12px;color:var(--map-text-muted)}.map-hint.warn{color:var(--map-warn)}
+.map-menu{border:1px solid var(--map-line);border-radius:var(--map-radius);background:var(--map-raised);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.map-menu div{display:grid;grid-template-columns:1fr auto;gap:8px;padding:6px 10px;font-size:12px}.map-menu div+div{border-top:1px solid var(--map-line)}.map-menu small{color:var(--map-text-dim);font-size:11px}
+.map-menu div[aria-selected=true]{background:var(--map-surface)}
+.map-spin{display:inline-block;width:12px;height:12px;border:2px solid var(--map-text-dim);border-top-color:var(--map-own);border-radius:50%}
+.pf-consent{padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--map-surface);font-size:12px}.pf-consent ul{margin:0;padding-left:18px;color:var(--map-text-muted)}
+</style></head><body>
+<header class="bd-head"><h1>Map plugin: Send to EVE (route to ESI waypoints)</h1>
+<p>Seven boards, each in dark and light. The Route panel gets a Send to EVE button under the route list. Default sends the destination only; a switch sends every jump. Targets: characters or a group. Result per character. Decisions of 2026-11-02 are in the spec; calls made while drawing are listed in its section 9. Names are invented.</p></header>
+<nav class="bd-nav"><a href="#b1">1 Panel</a><a href="#b2">2 Targets</a><a href="#b3">3 Result</a><a href="#b4">4 Every jump</a><a href="#b5">5 Use route of</a><a href="#b6">6 Empty and edge</a><a href="#b7">7 Consent</a></nav>
+<main id="boards"></main>
+<script>
+// Board only. Each board is a function that returns the inner HTML of a .map-side for a theme; the pair is drawn dark and light.
+var CHAR=function(n,on,why){return '<li><span class="map-cb" role="checkbox" aria-checked="'+on+'">'+(on?'✓':'')+'</span><span class="map-face"></span><span>'+n+'</span>'+(why?'<span class="why">'+why+'</span>':'<span></span>')+'</li>'};
+var ROWS='<ol class="map-rows"><li class="map-row"><i>0</i><span>Jita</span><span class="map-sec" data-s="h">0.9</span></li><li class="map-row"><i>1</i><span>Perimeter</span><span class="map-sec" data-s="h">1.0</span></li><li class="map-row"><i>2</i><span>Urlen</span><span class="map-sec" data-s="h">0.9</span></li><li class="map-row"><i>3</i><span>Sirppala</span><span class="map-sec" data-s="h">0.9</span></li><li class="map-row"><i>4</i><span>Hophib</span><span class="map-sec" data-s="l">0.4</span></li></ol>';
+var SUM='<div class="map-sum"><b>4</b> jumps</div>';
+var HOPS=function(on,dis,why){return '<div class="map-switch"><span class="map-sw" role="switch" aria-checked="'+on+'"'+(dis?' aria-disabled="true"':'')+'></span><span>Every jump as a waypoint'+(why?' <span style="color:var(--map-warn)">· '+why+'</span>':'')+'</span></div>'};
+var SEND=function(label,state){return '<div class="map-split"><button class="map-btn primary"'+(state==='off'?' disabled':'')+'>'+(state==='busy'?'<span class="map-spin"></span> Sending…':label)+'</button><button class="map-btn primary" aria-label="Choose characters"'+(state==='off'||state==='busy'?' disabled':'')+'>▾</button></div>'};
+var B={
+ b1:{t:'1 Send to EVE in the Route panel',d:'The button appears once a route is on show. The label says where it goes: the group name, "3 characters", or the character name. The line under it says what is sent: the destination (default) or all jumps. The route list and Clear route above it are the ones in the shipped panel.',
+  cells:[['Route on show, destination only (default)',function(){return '<div class="map-sum"><b>4</b> jumps · Jita → Hophib</div>'+ROWS+'<p class="map-hint">Sends Hophib to the autopilot. The game picks its own path.</p>'+HOPS(false)+SEND('Send to EVE · Miners (3)')+'<button class="map-btn sm">Clear route</button>'}],
+        ['One character, remembered target',function(){return SUM+ROWS+'<p class="map-hint">Sends Hophib to the autopilot. The game picks its own path.</p>'+HOPS(false)+SEND('Send to EVE · Hophib Ranger')+'<button class="map-btn sm">Clear route</button>'}]],
+  note:'<b>Port note.</b> The split button keeps the primary part as the common case: one click, one gesture, the host sends to every ticked character. The arrow opens board 2. "Send to EVE" is the only wording; no "autopilot" in the label, the hint says it once.'},
+ b2:{t:'2 Target picker',d:'A popover under the arrow. Group chips tick their members (a group with a member the plugin cannot see shows only the members it can). Characters below with a checkbox, portrait and name. The button label follows the choice. Choice is remembered in the map prefs.',
+  cells:[['Group chosen, one character unticked',function(){return '<h3 class="map-h">Send to</h3><div class="map-chips"><span class="map-chip" aria-pressed="true">Miners</span><span class="map-chip" aria-pressed="false">Scouts</span><span class="map-chip" aria-pressed="false">All</span></div><ul class="map-pick">'+CHAR('Hophib Ranger',true)+CHAR('Vela Nyx',true)+CHAR('Orsa Kell',false)+CHAR('Tamsin Rho',true)+'</ul><p class="map-hint">3 of 4 characters.</p>'}],
+        ['Nothing ticked',function(){return '<h3 class="map-h">Send to</h3><div class="map-chips"><span class="map-chip" aria-pressed="false">Miners</span><span class="map-chip" aria-pressed="false">Scouts</span></div><ul class="map-pick">'+CHAR('Hophib Ranger',false)+CHAR('Vela Nyx',false)+'</ul><p class="map-hint warn">Tick at least one character.</p>'+SEND('Send to EVE','off')}]],
+  note:'<b>Port note.</b> Up to 20 characters (the host limit). With more granted the list scrolls and "All" ticks the first 20 and says so. A character without the scope shows "needs re-authorisation" on its row (board 6) and cannot be ticked.'},
+ b3:{t:'3 Result after sending',d:'One line per character, under the button, until the route changes or Clear route. Partial failure is named, with how many waypoints reached the game.',
+  cells:[['All sent',function(){return SUM+ROWS+SEND('Send to EVE · Miners (3)')+'<ul class="map-res"><li><span class="ok">✓</span><span>Hophib Ranger <em>sent</em></span></li><li><span class="ok">✓</span><span>Vela Nyx <em>sent</em></span></li><li><span class="ok">✓</span><span>Tamsin Rho <em>sent</em></span></li></ul>'}],
+        ['Partial failure, every jump',function(){return SUM+ROWS+SEND('Send to EVE · Miners (3)')+'<ul class="map-res"><li><span class="ok">✓</span><span>Hophib Ranger <em>5 of 5 sent</em></span></li><li><span class="no">!</span><span>Vela Nyx <em>2 of 5 sent, ESI is busy. Send again.</em></span></li><li><span class="bad">×</span><span>Tamsin Rho <em>needs re-authorisation</em> <a href="#b7" style="color:var(--map-own)">Characters</a></span></li></ul>'}]],
+  note:'<b>Port note.</b> Retry is the same button: it sends to everyone again, which is safe because the first waypoint clears the old ones only when "clear" was chosen, and sending the same route twice gives the same autopilot route. The result list is announced politely for screen readers.'},
+ b4:{t:'4 Every jump as a waypoint',d:'The switch is off by default. On: every system after the start becomes a waypoint, so the game follows the map’s path. A route of more than 50 systems cannot be sent this way and the switch says why; it is never cut.',
+  cells:[['On',function(){return SUM+ROWS+'<p class="map-hint">Sends 4 waypoints in order: Perimeter, Urlen, Sirppala, Hophib.</p>'+HOPS(true)+SEND('Send to EVE · Miners (3)')}],
+        ['Route over 50 systems',function(){return '<div class="map-sum"><b>61</b> jumps · Jita → Ahbazon</div>'+ROWS+'<p class="map-hint">Sends Ahbazon to the autopilot. The game picks its own path.</p>'+HOPS(false,true,'61 jumps, 50 at most')+SEND('Send to EVE · Miners (3)')}]],
+  note:'<b>Open.</b> The 50 limit is a drawing choice (spec section 10). The longest gate route in New Eden is near 80 jumps.'},
+ b5:{t:'5 Use route of X',d:'A menu in the Route panel header. It lists characters the map has sent a route to, with when. Choosing one fills From, To, mode, avoid list, bridges and the every-jump switch and finds the route; it does not send. The map keeps what it sent because ESI cannot say where a character is headed.',
+  cells:[['Menu open',function(){return '<h3 class="map-h">Route</h3><button class="map-btn sm">Use route of ▾</button><div class="map-menu"><div aria-selected="true"><span>Hophib Ranger</span><small>Jita → Hophib · 2 h ago</small></div><div><span>Vela Nyx</span><small>Amarr → Ashab · yesterday</small></div><div><span>Tamsin Rho</span><small>Jita → Hophib · 2 h ago</small></div></div>'}],
+        ['No sent route yet',function(){return '<h3 class="map-h">Route</h3><button class="map-btn sm" aria-disabled="true">Use route of ▾</button><p class="map-hint">Send a route to a character first. The map remembers what it sent.</p>'}]],
+  note:'<b>Port note.</b> The menu hides while the map has sent nothing. A stored route of a character the plugin no longer sees is dropped. Reusing re-finds the route with today’s jump bridges, so it can differ from what was sent.'},
+ b6:{t:'6 Empty and edge states',d:'No characters at all; characters but none with the new scope; sending in progress; the host refused. The button never looks clickable when a click cannot work.',
+  cells:[['No characters granted',function(){return SUM+ROWS+SEND('Send to EVE','off')+'<p class="map-hint">Add a character in Characters to send a route.</p>'}],
+        ['No character has the scope',function(){return SUM+ROWS+SEND('Send to EVE','off')+'<ul class="map-pick">'+CHAR('Hophib Ranger',false,'needs re-authorisation')+CHAR('Vela Nyx',false,'needs re-authorisation')+'</ul><p class="map-hint warn">Re-authorise a character in Characters to let the map set waypoints.</p>'}],
+        ['Sending (a few seconds for many hops)',function(){return SUM+ROWS+SEND('','busy')+'<p class="map-hint">Sending to 3 characters…</p>'}],
+        ['Host refused the call',function(){return SUM+ROWS+SEND('Send to EVE · Miners (3)')+'<p class="map-hint warn">The host did not accept the request: this plugin may not set waypoints. Update the plugin permissions in Plugins.</p>'}]],
+  note:'<b>Port note.</b> The refused state is the host error <code>not_permitted</code> on the whole call (manifest lacks the scope, for example after a downgrade) or <code>not_found</code> (a character removed meanwhile; the picker refreshes).'},
+ b7:{t:'7 Consent',d:'What the update asks. The map manifest lists the new scope, so the host shows its usual permission change prompt once. Each character must then be re-authorised in Characters to grant the scope at CCP; until then its row says so and nothing else is affected.',
+  cells:[['Permission change prompt (host chrome, wording to settle with the host board)',function(){return '<div class="pf-consent"><b>Map wants one more permission</b><ul><li>Set autopilot waypoints for your characters (esi-ui.write_waypoint.v1)</li></ul><span class="map-hint">Only when you press Send to EVE. The map never sends a route by itself.</span><div style="display:flex;gap:8px"><button class="map-btn primary sm">Allow</button><button class="map-btn sm">Not now</button></div></div>'}],
+        ['Characters: one row needs re-authorisation',function(){return '<h3 class="map-h">Characters</h3><ul class="map-pick">'+CHAR('Hophib Ranger',true)+CHAR('Vela Nyx',true,'waypoint scope missing')+'</ul><button class="map-btn sm">Re-authorise Vela Nyx</button><p class="map-hint">Opens the CCP login in your browser. Hophib Ranger already allows waypoints.</p>'}]],
+  note:'<b>Port note.</b> The host wording of the prompt is the host’s; this board only shows where the new line appears. "Not now" keeps the old map working; Send to EVE then reports the host refusal (board 6).'}
+};
+var out='';
+Object.keys(B).forEach(function(k){var b=B[k];out+='<section class="bd-board" id="'+k+'"><h2>'+b.t+'</h2><p>'+b.d+'</p><div class="bd-pair">';
+ b.cells.forEach(function(c){['dark','light'].forEach(function(th){out+='<div class="bd-cell"><small>'+c[0]+' · '+th+'</small><div class="bd-frame" data-bd-theme="'+th+'"><div class="map-side">'+c[1]()+'</div></div></div>'})});
+ out+='</div><div class="bd-note">'+b.note+'</div></section>'});
+document.getElementById('boards').innerHTML=out;
+</script></body></html>

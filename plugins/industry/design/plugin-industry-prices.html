@@ -1,0 +1,654 @@
+<!-- source: claude-design-artifact design-system version 1798376795-700b project/eve-cyno/project/plugin-industry-prices.html sha256 4aa3f264493ef0134c0221fccd8c8d9e16e3389dd68ac948c4204e5a3c9f2974 -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.industry, screen "Prices" (spec 2026-12-02-industry-plugin-design.md, section 14; M5 lane brief 2026-12-04-ind-m5-lane-brief.md). DRAFT; all numbers are sample data, item names are real SDE types.
+Everything under "plugin CSS" is meant to be ported byte for byte; it reads only --in-* theme variables (plugins get no host CSS).
+Theme variables (1:1 with ThemeInfo, set on :root from eveCyno.theme): --in-window=colors.window --in-bg=colors.background --in-surface=colors.surface --in-raised=colors.raised --in-line=colors.line
+  --in-text=colors.text --in-text-muted=colors.textMuted --in-text-dim=colors.textDim --in-ok=colors.ok --in-warn=colors.warn --in-bad=colors.bad --in-own=colors.own
+  --in-radius=radius --in-font-display=fonts.display --in-font-body=fonts.body --in-font-mono=fonts.mono. The plugin sets data-scheme="dark|light" on .in.
+Size: .in fills its parent and is a size container. At 480px wide and below the layout stacks.
+Shared data (sample): product Hurricane (type 24702) priced from the Recipe materials of one searched product, one row per material type (Tritanium, Pyerite, Mexallon, Isogen, Nocxium, Zydrine, Megacyte). Price basis Jita 4-4. A row shows name, quantity, unit price, line total (unit x quantity) and a price state. States: queued (no price yet), fetching (estimate on screen, depth being read), estimate (source "hub estimate"), depth (source "market depth"), failed (the estimate is kept; a Retry button). Depth is capped at 10 market pages: past that the estimate is kept with the reason depth_too_large. The age chip is "N min ago" from the time the price was read; it turns amber when the data stopped refreshing (offline).
+Amounts are integer hundredths of ISK printed with every digit, space-grouped, never rounded or in exponent form (values can exceed 2^53: the Large amounts board totals 9 007 199 254 740 993.00 ISK). The total is partial and says so while any type has no price.
+Price line (header, data-k): fill "Estimates first, depth fills in"; official "Hub estimates need the official install" (a developer-folder install shows depth prices only); wait (rate-limit wait, the next request time is stated); offline; settled.
+States (boards below): row price state queued | fetching | estimate | depth | failed (data-s on material-row and mat-state); age chip (data-old=1 when stale); price line fill | official | wait | offline | settled (data-k); search empty | results | selected; loading; error; empty; total partial note (data-k=warn); narrow 420 px; light theme.
+T-B1 (2026-12-08): every item name sits in in-item: a 32 px in-thumb (data-s wait = placeholder category glyph, ready = icon; data-v icon|bp|bpc), the name, then in-copy-name
+(aria-label "Copy <name>", shown on row hover and focus, always in the tab order, always shown on touch and narrow). The "in group: item" CSS is identical on every board that draws items.
+in-thumb is the 32 px slot; in-ico stays the 14 px glyph class. The icon is omitted only on timeline stages, Review stages and the delivered stage.
+T-B2: priced rows add in-pxline with the trio; the product header adds the my-market picker and Refresh next to "prices from {hub}". Structure states: in-mmstate[data-s]. The hub name in "prices from Jita 4-4" and in the column header "S Jita sell · B Jita buy" (also the trio tooltip and titles) follows Settings.hub; Jita is sample data, the port must not hard-code it. Every in-px button has aria-describedby on the id of its in-px-tip (unique per page). Empty market: M reads "No sell orders at <market>" (data-s=empty, no title), the tooltip adds the same phrase after the need, and no savings hint shows. no_access names the character (sample: Pilot A). Search is a plain type=search input with its aria-label (no combobox role, no aria-expanded); hits are Tab-reachable buttons (no listbox, option or aria-selected, no arrow-key model); each copy button is a sibling of its hit. The hits frame draws keyboard focus on the first hit inline (the .in :focus-visible outline) because a static board cannot hold focus.
+Item group classes used here: in-item in-thumb in-itx in-itn in-copy-name in-pxline in-pxw in-px in-px-v in-px-tip in-lvl in-lvlh in-need in-px-head in-mymarket in-mm in-mmstate
+data-t hooks: proj-nav proj-nav-build proj-nav-jobs proj-nav-tree proj-nav-materials proj-nav-prices back item item-ico copy-name px px-sell px-buy px-mine px-tip px-level px-need px-age my-market mm-station-pick mm-system mm-station mm-structure-pick mm-structure-id mm-use mm-state mm-allow price-refresh bar fc-disclaimer in mat-age mat-error mat-name mat-note mat-qty mat-source mat-state mat-total mat-unit material-row materials materials-total msg-empty msg-error msg-loading price-line price-progress price-retry price-search price-search-go prices-panel product product-name retry search-result search-results total-amount total-note
+CLASSES (screen group "prices" first, then used core classes): in-agechip in-btn in-chip in-hit in-hits in-input in-name in-num in-pline in-prp in-pr-note in-pr-state in-pr-tot in-prod in-prog in-psearch in-sk in-skel-w6 in-skel-w8 | core: in-age in-bar in-body in-cols in-dim in-fc in-head in-ico in-mono in-msg in-note in-row in-rows in-skel in-sprite in-sub in-title in-tools
+D1 F10 (2026-12-11; nav added 2026-12-11): project Prices tab (state {f10:1}) under the same bar and project sub-nav as Build, Jobs, Tree and Materials (proj-nav, proj-nav-prices selected), Back (Projects) in the bar, with the price-basis picker (same hook and markup as the wizard's Build or buy), basis-line, and the re-price dialog reprice-dialog / reprice-cancel / reprice-confirm (in-ovl / in-box, copied from the facilities board).
+Board only (not ported): classes bd-*, [data-bd-theme] blocks, the board script (RENDER builds the markup the plugin emits from a state object), --bd-w and --bd-h.
+UXF (2026-12-14, UX-I-12, D5): core group, light scheme only: --in-ok-ink 40% + text, --in-warn-ink 30% + text, --in-own-ink 35% + text (all >= 4.5:1 on background and surface against Latte); primary button background and border use --in-own-ink; focus ring uses --in-own-ink; inks drawn on --in-raised (hover, selected, pressed, overlays) fall back to --in-text and --in-text-dim to --in-text-muted. No new hook or class.
+UXF2 (2026-12-16, UX-I-01, D1): core group: body{margin:0}, so the plugin page (static/main.css) fills its window with no browser margin at any width; the board chrome body rule below still sets the page colours. No new class or hook.
+IND-REVIEW (2026-12-19), F7: the in-prod row (data-t product) stays in every state; with no product (empty, hits, error) it holds only the my-market picker, its station or structure entry and the mm-state banner (no product-name, sub line or price-refresh). Frames "IR ·" draw it. No new class or hook.
+
+Prices tab (2026-12-21): outside any project the Prices page draws the My market picker again, as before IND-STEP0 T12b; the read-only prices-tab mount is gone, and the read-only mounts for a saved project and the wizard draft stay. No new class or hook.
+
+IND-STEP0 (2026-12-20): Phase 2 boards B4 and B5 on the project Prices page: the project basis block (switch, read-only My market, marker, hauling chip, Use my defaults), the change lines with Undo, the source cells and the scope note, and the global Prices page with the read-only stored market. Also drawn: the My market read-only variants side by side, and T15, the saved project Assumptions block (v2 at defaults, old v1 read-only, price-only change line, longest job applied at once with finish, jobs and cost and Undo, the Apply and Edit controls, a change in flight, a refused change, the question when started jobs exist, the same with recorded facts, and the Undo question). Classes used: ind-assume ind-row ind-ctl ind-mark ind-opts ind-opt ind-lvls ind-src ind-slots ind-slotv ind-th ind-side ind-cap. in-notice and in-nact are copied from the projects board. Each state is drawn dark and light at 1920 x 1080, 1280 x 720 and 560 wide.
+IND-MARK (0.7.10, copy of the board; no new class or CSS): New hooks: estimate-chip (span.in-chip data-s esi, text "Estimate"), estimate-note (p.in-note) and reprice-now (button.in-btn) in the Prices row of the saved project's Assumptions block. The chip and the note show only when the stored total was made before every order book was read; Re-price is on every project, after the price side, keeps the side, jobs, progress and finish, and leaves a change line without Undo. Frames "IND MARK".
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industry plugin: Prices</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===== plugin CSS (ported byte for byte): reads only --in-* ===== */
+/* --- in group: core (identical on every Industry board) --- */
+body{margin:0}
+.in{--in-fs:13px;--in-ok-ink:var(--in-ok);--in-warn-ink:var(--in-warn);--in-bad-ink:var(--in-bad);--in-own-ink:var(--in-own);--in-pri-ink:var(--in-window);
+  position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:auto;box-sizing:border-box;container-type:inline-size;
+  background:var(--in-bg);color:var(--in-text);font:var(--in-fs)/1.4 var(--in-font-body);border:1px solid var(--in-line);border-radius:var(--in-radius)}
+.in[data-scheme="light"]{--in-ok-ink:color-mix(in srgb,var(--in-ok) 40%,var(--in-text));--in-warn-ink:color-mix(in srgb,var(--in-warn) 30%,var(--in-text));--in-bad-ink:color-mix(in srgb,var(--in-bad) 85%,var(--in-text));--in-own-ink:color-mix(in srgb,var(--in-own) 35%,var(--in-text));--in-pri-ink:var(--in-surface)}
+.in[data-scheme="light"][data-bad-ink="peach"]{--in-bad-ink:color-mix(in srgb,var(--in-bad) 42%,var(--in-text))}
+.in *,.in *::before,.in *::after{box-sizing:border-box}
+.in button,.in input,.in select{font:inherit;color:inherit}
+.in button{cursor:pointer}
+.in :focus-visible{outline:2px solid var(--in-own-ink);outline-offset:1px}
+.in-sprite{position:absolute;width:0;height:0}
+.in-ico{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.in-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;background:var(--in-surface);border-bottom:1px solid var(--in-line)}
+.in-title{font:600 14px/1.2 var(--in-font-display)}
+.in-sub{font:400 12px/1.3 var(--in-font-mono);color:var(--in-text-muted)}
+.in-tools{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.in-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-bg);color:var(--in-text-muted);white-space:nowrap}
+.in-btn:hover{color:var(--in-text);border-color:var(--in-text-dim)}
+.in-btn:disabled,.in-btn[aria-disabled="true"]{opacity:.45;cursor:default}
+.in-btn[data-pri="1"]{background:var(--in-own);border-color:var(--in-own);color:var(--in-pri-ink);font-weight:600}
+.in-btn[data-bad="1"]{color:var(--in-bad-ink);border-color:var(--in-bad)}
+.in-link{padding:0;border:0;background:none;color:var(--in-own-ink);font-size:12px;text-decoration:underline}
+.in-seg{display:inline-flex;height:28px;border:1px solid var(--in-line);border-radius:var(--in-radius);overflow:hidden}
+.in-seg button{padding:0 10px;border:0;background:var(--in-bg);color:var(--in-text-muted)}
+.in-seg button+button{border-left:1px solid var(--in-line)}
+.in-seg button[aria-pressed="true"],.in-seg button[aria-selected="true"]{background:var(--in-raised);color:var(--in-text);box-shadow:inset 0 -2px 0 var(--in-own-ink)}
+.in[data-scheme="light"] .in-btn[data-pri="1"]{background:var(--in-own-ink);border-color:var(--in-own-ink)}
+/* light: inks drawn on --in-raised (hover, selected, pressed, overlays) fall back to text colours that pass 4.5:1 there */
+.in[data-scheme="light"] .in-row-main:hover,
+.in[data-scheme="light"] .in-hit:hover,
+.in[data-scheme="light"] .in-card:hover,
+.in[data-scheme="light"] .in-tg:hover,
+.in[data-scheme="light"] .in-step2[aria-expanded="true"],
+.in[data-scheme="light"] .in-gap,
+.in[data-scheme="light"] .in-drawer,
+.in[data-scheme="light"] .in-dtl,
+.in[data-scheme="light"] .in-grp,
+.in[data-scheme="light"] .in-tlg,
+.in[data-scheme="light"] .in-pr-tot,
+.in[data-scheme="light"] .in-stage[aria-pressed="true"],
+.in[data-scheme="light"] .in-prio li[aria-selected="true"],
+.in[data-scheme="light"] .in-prof[aria-selected="true"],
+.in[data-scheme="light"] .in-pick-row[aria-selected="true"],
+.in[data-scheme="light"] .in-toggle button[aria-pressed="true"],
+.in[data-scheme="light"] .in-seg button[aria-pressed="true"],
+.in[data-scheme="light"] .in-seg button[aria-selected="true"],
+.in[data-scheme="light"] .in-thumb,
+.in[data-scheme="light"] .in-toast,
+.in[data-scheme="light"] .in-px-tip,
+.in[data-scheme="light"] .in-box,
+.in[data-scheme="light"] .in-dlg{--in-ok-ink:var(--in-text);--in-warn-ink:var(--in-text);--in-bad-ink:var(--in-text);--in-own-ink:var(--in-text);--in-text-dim:var(--in-text-muted)}
+.in-tabs{display:flex;gap:2px;padding:0 12px;background:var(--in-surface);border-bottom:1px solid var(--in-line)}
+.in-tab{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:0;background:none;color:var(--in-text-muted);border-bottom:2px solid transparent}
+.in-tab[aria-selected="true"]{color:var(--in-text);border-bottom-color:var(--in-own)}
+.in-tab small{font:500 11px/1 var(--in-font-mono);color:var(--in-text-dim)}
+.in-body{display:flex;flex-direction:column;gap:12px;padding:12px;flex:1 1 auto}
+.in-lab{font:500 11px/1.2 var(--in-font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--in-text-dim)}
+.in-tile{display:flex;flex-direction:column;gap:4px;padding:12px;background:var(--in-surface);border:1px solid var(--in-line);border-radius:var(--in-radius)}
+.in-tile[data-main="1"]{border-color:var(--in-own)}
+.in-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.in-tiles[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.in-big{font:500 22px/1.2 var(--in-font-display);font-variant-numeric:tabular-nums}
+.in-big small{font:500 12px/1 var(--in-font-body);color:var(--in-text-muted)}
+.in-num{text-align:right;font:400 13px/1.3 var(--in-font-mono);font-variant-numeric:tabular-nums}
+.in-mono{font-family:var(--in-font-mono)}
+.in-dim{color:var(--in-text-dim)}
+.in-muted{color:var(--in-text-muted)}
+.in-age{margin:0;font:12px/1.4 var(--in-font-mono);color:var(--in-text-muted)}
+.in-age[data-old="1"]{color:var(--in-warn-ink)}
+.in-ages{display:flex;flex-wrap:wrap;gap:4px 16px}
+.in-chip{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border:1px solid var(--in-line);border-radius:10px;font:500 11px/1 var(--in-font-mono);letter-spacing:.04em;color:var(--in-text-muted);white-space:nowrap}
+.in-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--in-dot,var(--in-text-dim))}
+.in-chip[data-s="planned"]{--in-dot:var(--in-text-dim)}
+.in-chip[data-s="blocked"]{--in-dot:var(--in-bad);color:var(--in-bad-ink)}
+.in-chip[data-s="ready-to-start"]{--in-dot:var(--in-own);color:var(--in-text)}
+.in-chip[data-s="running"]{--in-dot:var(--in-ok);color:var(--in-ok-ink)}
+.in-chip[data-s="paused"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="ready"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="delivered"]{--in-dot:var(--in-ok);color:var(--in-text-muted)}
+.in-chip[data-s="cancelled"]{--in-dot:var(--in-text-dim);text-decoration:line-through;color:var(--in-text-dim)}
+.in-chip[data-s="done"]{--in-dot:var(--in-ok);color:var(--in-text-muted)}
+.in-chip[data-s="skipped"]{--in-dot:var(--in-text-dim);color:var(--in-text-dim)}
+.in-chip[data-s="warn"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="esi"]{--in-dot:var(--in-own);color:var(--in-own-ink)}
+.in-chip[data-s="manual"]{--in-dot:var(--in-text-dim)}
+.in-rows{display:flex;flex-direction:column;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-cols{display:grid;align-items:center;gap:8px;padding:0 12px}
+.in-head{padding-top:8px;padding-bottom:8px;border-bottom:1px solid var(--in-line);font:500 11px/1.2 var(--in-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--in-text-dim)}
+.in-row{border-bottom:1px solid var(--in-line)}
+.in-row:last-child{border-bottom:0}
+.in-row-main{min-height:44px}
+.in-row-main:hover{background:var(--in-raised)}
+.in-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-note{margin:0;font-size:12px;color:var(--in-text-dim)}
+.in-note[data-k="warn"]{color:var(--in-warn-ink)}
+.in-note[data-k="bad"]{color:var(--in-bad-ink)}
+.in-msg{display:flex;flex-direction:column;align-items:center;gap:6px;padding:32px 24px;text-align:center;color:var(--in-text-muted)}
+.in-msg b{font:600 15px/1.3 var(--in-font-display);color:var(--in-text)}
+.in-msg[data-k="error"] b{color:var(--in-bad-ink)}
+.in-prog{width:100%;height:4px;background:var(--in-line);border-radius:2px;overflow:hidden}
+.in-prog i{display:block;height:100%;background:var(--in-own)}
+.in-prog[data-ok="1"] i{background:var(--in-ok)}
+.in-skel{height:14px;border-radius:2px;background:linear-gradient(90deg,var(--in-line),var(--in-raised),var(--in-line));background-size:200% 100%;animation:in-sh 1.4s linear infinite}
+@keyframes in-sh{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.in-skel{animation:none}}
+.in-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.in-input{height:28px;padding:0 8px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-bg);color:var(--in-text);min-width:0}
+.in-input[aria-invalid="true"]{border-color:var(--in-bad)}
+.in-fc{margin:auto 0 0;padding:6px 12px;border-top:1px solid var(--in-line);background:var(--in-surface);font:11px/1.35 var(--in-font-body);color:var(--in-text-dim)}
+@container (max-width:480px){
+  .in-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .in-tiles[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .in-tools{margin-left:0;width:100%}
+  .in-tabs{padding:0 4px;overflow-x:auto}
+}
+
+
+/* --- in group: prices --- */
+.in-psearch{display:flex;gap:8px;align-items:center}
+.in-psearch .in-input{flex:1 1 auto;height:32px}
+.in-hits{display:flex;flex-direction:column;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-hit{display:flex;align-items:center;gap:8px;padding:8px 12px;border:0;border-bottom:1px solid var(--in-line);background:none;text-align:left;width:100%}
+.in-hit:last-child{border-bottom:0}
+.in-hit:hover{background:var(--in-raised)}
+.in-hit .in-name{flex:1 1 auto;font-weight:500}
+.in-prod{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.in-prod h3{margin:0;font:500 15px/1.3 var(--in-font-display)}
+.in-pline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;border:1px solid var(--in-line);border-left-width:3px;border-left-color:var(--in-own);border-radius:var(--in-radius);background:var(--in-surface);font-size:12px}
+.in-pline span{flex:1 1 240px}
+.in-pline .in-prog{flex:0 0 120px;width:120px}
+.in-pline[data-k="wait"],.in-pline[data-k="offline"]{border-left-color:var(--in-warn)}
+.in-pline[data-k="settled"]{border-left-color:var(--in-ok)}
+.in-prp{grid-template-columns:minmax(0,1.6fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,1.5fr);padding-top:8px;padding-bottom:8px}
+.in-prp .in-num{white-space:nowrap}
+.in-prp .in-name{font-weight:500}
+.in-pr-state{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:flex-end}
+.in-pr-note{grid-column:1/-1;margin:0;font-size:12px;color:var(--in-text-dim)}
+.in-pr-note[data-k="bad"]{color:var(--in-bad-ink)}
+.in-prp[data-s="queued"] .in-num{color:var(--in-text-dim)}
+.in-prp[data-s="failed"] .in-btn{height:24px;padding:0 8px}
+.in-pr-tot{border-top:1px solid var(--in-line);background:var(--in-raised);font-weight:600}
+.in-chip[data-s="queued"]{--in-dot:var(--in-text-dim)}
+.in-chip[data-s="fetching"]{--in-dot:var(--in-own);color:var(--in-own-ink)}
+.in-chip[data-s="estimate"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="depth"]{--in-dot:var(--in-ok);color:var(--in-ok-ink)}
+.in-chip[data-s="failed"]{--in-dot:var(--in-bad);color:var(--in-bad-ink)}
+.in-agechip{font:11px/1 var(--in-font-mono);color:var(--in-text-muted);white-space:nowrap}
+.in-agechip[data-old="1"]{color:var(--in-warn-ink)}
+@container (max-width:480px){
+  .in-prp{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .in-prp .in-name,.in-pr-state{grid-column:1/-1;justify-content:flex-start}
+  .in-prp .in-num{white-space:normal;overflow-wrap:anywhere}
+}
+.in-sk{display:flex;flex-direction:column;gap:12px;padding:16px 12px}
+.in-skel-w6{width:60%}
+.in-skel-w8{width:80%}
+
+/* --- in group: item (identical on every Industry board that draws items) --- */
+.in-item{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;vertical-align:middle}
+.in-thumb{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;overflow:hidden;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-raised);color:var(--in-text-dim)}
+.in-thumb img{display:block;width:100%;height:100%}
+.in-thumb .in-ico{width:18px;height:18px}
+.in-thumb[data-s="ready"]{background:var(--in-bg)}
+.in-thumb[data-s="wait"]{border-style:dashed}
+.in-itx{display:flex;flex-direction:column;min-width:0}
+.in-itn{display:flex;align-items:center;gap:4px;min-width:0}
+.in-thumb:has(+.in-itx){align-self:flex-start}
+.in-item .in-name{min-width:0}
+.in-item h3{margin:0}
+.in-card-top .in-item{flex:1 1 auto}
+.in-copy-name{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface);color:var(--in-text-muted);cursor:pointer;opacity:0}
+.in-copy-name:hover{color:var(--in-text);border-color:var(--in-own)}
+.in-item:hover .in-copy-name,.in-row:hover .in-copy-name,.in-step2:hover .in-copy-name,.in-pick-row:hover .in-copy-name,.in-card:hover .in-copy-name,.in-tl-row:hover .in-copy-name,.in-copy-name:focus-visible{opacity:1}
+@media (hover:none){.in-copy-name{opacity:1}}
+.in-hits .in-item{display:flex;gap:0;padding-right:8px;border-bottom:1px solid var(--in-line)}
+.in-hits .in-item:last-child{border-bottom:0}
+.in-hits .in-item .in-hit{flex:1 1 auto;min-width:0;border-bottom:0}
+.in-hits .in-item:hover .in-copy-name{opacity:1}
+.in-toast{position:sticky;bottom:8px;align-self:center;display:flex;align-items:center;gap:8px;margin:8px auto;padding:8px 12px;border:1px solid var(--in-ok);border-radius:var(--in-radius);background:var(--in-raised);font-size:12px;color:var(--in-text)}
+.in-toast .in-ico{color:var(--in-ok)}
+.in-copy{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--in-own);border-radius:var(--in-radius);background:var(--in-bg);font-size:12px}
+.in-copy b{font-weight:600}
+.in-copyf{width:100%;min-height:64px;padding:6px 8px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:color-mix(in srgb,var(--in-own) 18%,var(--in-bg));color:var(--in-text);font:12px/1.45 var(--in-font-mono);resize:vertical}
+.in-copyf::selection{background:var(--in-own);color:var(--in-pri-ink)}
+.in-copyf.in-copyf-name{min-height:32px;resize:none}
+.in-agechip{font:11px/1 var(--in-font-mono);color:var(--in-text-muted);white-space:nowrap}
+.in-agechip[data-old="1"]{color:var(--in-warn-ink)}
+.in-pxline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:0 12px 6px 52px}
+.in-pxw{display:inline-flex;flex-direction:column;align-items:flex-start;position:relative;min-width:0}
+.in-px{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:2px 4px;border:1px solid transparent;border-radius:var(--in-radius);background:none;color:var(--in-text);font:12px/1.4 var(--in-font-mono);text-align:left;cursor:help}
+.in-px:hover{border-color:var(--in-line)}
+.in-px-v{white-space:nowrap}
+.in-px-v+.in-px-v::before{content:"·";margin-right:8px;color:var(--in-text-dim)}
+.in-px-v b{margin-right:3px;font-weight:600;color:var(--in-text-muted)}
+.in-px-v[data-s="thin"],.in-px-v[data-s="thin"] b{color:var(--in-warn-ink)}
+.in-px-v[data-s="estimate"],.in-px-v[data-s="off"],.in-px-v[data-s="empty"]{color:var(--in-text-muted)}
+.in-px-v[data-s="empty"]{white-space:normal}
+.in-px-tip{display:none;position:absolute;left:0;top:100%;z-index:5;flex-direction:column;gap:2px;width:max-content;max-width:min(340px,90vw);padding:8px 10px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-raised);color:var(--in-text);font:12px/1.5 var(--in-font-mono)}
+.in-pxw:hover .in-px-tip,.in-pxw:focus-within .in-px-tip{display:flex}
+.in-lvl{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.in-lvlh{margin-top:4px;padding-top:4px;border-top:1px solid var(--in-line);color:var(--in-text-muted)}
+.in-need{margin-top:4px;padding-top:4px;border-top:1px solid var(--in-line)}
+.in-need[data-s="thin"]{color:var(--in-warn-ink)}
+.in-px-head{padding:0 12px 6px;font:11px/1.4 var(--in-font-mono);color:var(--in-text-muted)}
+.in-mymarket{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;font-size:12px;color:var(--in-text-muted)}
+.in-mymarket select{min-width:0;max-width:320px}
+.in-mymarket select[size]{height:auto}
+.in-mm{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.in-mmstate{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--in-line);border-radius:var(--in-radius);font-size:12px;color:var(--in-text)}
+.in-mmstate[data-s="no_scope"],.in-mmstate[data-s="no_character"]{border-color:var(--in-own)}
+.in-mmstate[data-s="no_access"],.in-mmstate[data-s="gone"],.in-mmstate[data-s="too_large"]{border-color:var(--in-warn);color:var(--in-warn-ink)}
+.in-ctl+.in-mmstate{margin:0 12px 8px}
+.in-save{margin:0;font:600 12px/1.4 var(--in-font-body);color:var(--in-ok-ink)}
+.in-cols.in-wpx{grid-template-columns:minmax(0,1fr) 100px minmax(0,1.6fr)}
+@container (max-width:480px){
+  .in-cols.in-wpx{display:flex;flex-wrap:wrap;gap:2px 12px;padding-top:6px;padding-bottom:6px}
+  .in-pxline{padding-left:12px}
+  .in-copy-name{opacity:1}
+}
+.in-ovl{display:grid}
+.in-ovl>*{grid-area:1/1;min-width:0}
+.in-ovl>.in-ovl-under{opacity:.35;pointer-events:none}
+.in-box{position:relative;z-index:1;align-self:start;justify-self:center;display:flex;flex-direction:column;gap:10px;width:min(560px,calc(100% - 24px));margin:40px 0 24px;padding:16px;border:1px solid var(--in-own);border-radius:var(--in-radius);background:var(--in-raised);box-shadow:0 0 0 1px var(--in-line);font-size:13px}
+.in-box h3{margin:0;font:500 15px/1.3 var(--in-font-display)}
+.in-bact{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.in-box[data-k="warn"]{border-color:var(--in-warn)}
+.in-basis{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.in-basis .in-input{width:auto;min-width:200px}
+
+/* --- in group: ind-step0 (identical on the prices, wizard and projects boards) --- */
+.ind-assume{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface);container-type:inline-size}
+.ind-assume h4{margin:0;font:500 14px/1.3 var(--in-font-display)}
+.ind-assume .in-notice{margin:0}
+.ind-row>.in-notice{flex:1 1 100%;border-bottom:0}
+.ind-assume[aria-busy="true"] [disabled]{opacity:.45;cursor:default}
+.ind-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 12px;padding:6px 0;border-top:1px solid var(--in-line)}
+.ind-row:first-of-type{border-top:0}
+.ind-row>.in-lab{flex:0 0 130px;padding-top:6px}
+.ind-ctl{display:flex;flex-direction:column;align-items:flex-start;gap:6px;flex:1 1 240px;min-width:0;font-size:12px}
+.ind-mark{flex:0 1 240px;padding-top:6px;font-size:12px;color:var(--in-text-dim)}
+.ind-mark[data-s="changed"]{color:var(--in-own-ink)}
+.ind-opts{display:flex;flex-wrap:wrap;gap:4px}
+.ind-opt{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:5px 10px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:transparent;color:var(--in-text);font:inherit;font-size:12px;cursor:pointer}
+.ind-opt small{font-size:11px;color:var(--in-text-dim)}
+.ind-opt[aria-pressed="true"]{background:var(--in-raised);color:var(--in-own-ink);box-shadow:inset 0 -2px 0 var(--in-own)}
+.ind-custom{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--in-text-dim)}
+.ind-custom input{width:140px}
+.ind-lvls{display:flex;flex-wrap:wrap;gap:8px}
+.ind-lvls label{display:flex;align-items:center;gap:4px;font-size:12px}
+.ind-lvls input{width:48px;text-align:right}
+.ind-src{font-size:12px;color:var(--in-text-dim);white-space:normal}
+.ind-sub{display:block;font-size:12px;color:var(--in-text-dim)}
+.ind-tile-wide{grid-column:1/-1}
+.ind-err{margin:0;font-size:12px;color:var(--in-bad-ink)}
+.ind-hg{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.ind-hg .in-field{min-width:0}
+.ind-unit{font-size:12px;color:var(--in-text-dim);white-space:nowrap}
+.ind-slots{max-width:520px;display:grid;grid-template-columns:minmax(80px,1fr) repeat(3,minmax(70px,110px));gap:6px 8px;align-items:center;font-size:12px}
+.ind-slots .ind-th{color:var(--in-text-dim);font-weight:500}
+.ind-slots input{width:100%;min-width:0}
+.ind-grp{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px solid var(--in-line)}
+.ind-grp>b{font-weight:500;font-size:13px}
+.ind-pl{display:flex;flex-wrap:nowrap;align-items:center;gap:4px 12px}
+.ind-pl .in-input{flex:1 1 auto;min-width:0}
+.ind-pl .ind-unit{flex:none}
+@container (max-width:480px){.ind-row>.in-lab{flex-basis:100%;padding-top:0}.ind-mark{flex-basis:100%;padding-top:0}.ind-slots{grid-template-columns:minmax(60px,1fr) repeat(3,minmax(54px,1fr))}}
+.ind-slotv{display:flex;flex-direction:column;gap:2px;font-family:var(--in-font-mono)}
+.ind-row .in-mymarket{display:flex;align-items:flex-start;gap:8px;white-space:nowrap;margin-top:8px}
+.ind-row .in-mymarket select[size]{max-width:100%;flex:1 1 auto;min-width:0;white-space:normal}
+.ind-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.ind-side>div>div{display:flex;flex-direction:column;gap:6px}
+.ind-grp .in-mymarket{display:flex;align-items:flex-start;gap:8px;white-space:nowrap}
+.ind-grp .in-mymarket select[size]{flex:1 1 auto;min-width:0;max-width:420px;white-space:normal}
+.ind-side>div{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.ind-cap{font-size:11px;color:var(--in-text-dim)}
+.ind-grp>.in-toggle{align-self:flex-start}
+.ind-glob{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:8px 12px}
+.ind-haulform{display:flex;flex-direction:column;gap:8px;width:100%}
+.ind-opt:disabled{opacity:.55;cursor:default}
+</style>
+<style>
+/* ===== board only ===== */
+:root{--c-void:#06080c;--c-fg:#e8eef7;--c-fg-muted:#8595b0;--c-line:#2a3a55;--f-display:"Space Grotesk",system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace}
+body{margin:0;background:var(--c-void);color:var(--c-fg);font:15px/1.5 var(--f-display)}
+.bd-wrap{max-width:1200px;margin:0 auto;padding:28px;display:flex;flex-direction:column;gap:32px}
+.bd-wrap h1{margin:0;font:500 28px/1.2 var(--f-display);letter-spacing:-.02em}
+.bd-intro{margin:6px 0 0;color:var(--c-fg-muted);max-width:70ch}
+.bd-sample{display:inline-block;margin-top:8px;padding:2px 8px;border:1px solid #ffb84d;border-radius:2px;color:#ffb84d;font:500 11px/1.6 var(--f-mono);letter-spacing:.08em;text-transform:uppercase}
+.bd-board{display:flex;flex-direction:column;gap:8px}
+.bd-board h2{margin:0;font:500 11px/1.2 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--c-fg-muted)}
+.bd-board p{margin:0;color:var(--c-fg-muted);font-size:13px}
+.bd-list{display:flex;flex-direction:column;gap:32px;width:100%}
+.bd-pane{width:var(--bd-w,100%);max-width:100%}
+[data-bd-theme="dark"]{--in-window:#080b11;--in-bg:#0b0f17;--in-surface:#121a28;--in-raised:#1b2638;--in-line:#2a3a55;--in-text:#e8eef7;--in-text-muted:#8595b0;--in-text-dim:#7e8da9;--in-ok:#6ed878;--in-warn:#ffb84d;--in-bad:#ff5b6a;--in-own:#7d8bff;--in-radius:2px;--in-font-display:"Space Grotesk",system-ui,sans-serif;--in-font-body:"Space Grotesk",system-ui,sans-serif;--in-font-mono:"JetBrains Mono",ui-monospace,monospace}
+[data-bd-theme="light"]{--in-window:#eff1f5;--in-bg:#ffffff;--in-surface:#f4f5f9;--in-raised:#e6e9ef;--in-line:#ccd0da;--in-text:#1f2330;--in-text-muted:#4c5266;--in-text-dim:#5c6378;--in-ok:#1a7f2e;--in-warn:#8f5b00;--in-bad:#c4182c;--in-own:#3a4bd6;--in-radius:2px;--in-font-display:"Space Grotesk",system-ui,sans-serif;--in-font-body:"Space Grotesk",system-ui,sans-serif;--in-font-mono:"JetBrains Mono",ui-monospace,monospace}
+
+/* board only: item states forced for the drawing */
+.bd-hover .in-copy-name{opacity:1;color:var(--in-text);border-color:var(--in-own)}
+.bd-focus .in-copy-name{opacity:1;outline:2px solid var(--in-own);outline-offset:1px}
+.bd-open .in-px-tip{display:flex;position:static;margin-top:4px}
+.bd-ir{display:flex;align-items:center;padding:6px 12px}
+</style>
+<style>
+/* board only (IND-STEP0 2026-12-20): copies of plugin rules this board draws; the new ind-* rules are the plugin CSS group ind-step0 above */
+.in-notice{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px;padding:8px 12px;border-bottom:1px solid var(--in-line);border-left:3px solid var(--in-own);background:var(--in-surface);font-size:12px;color:var(--in-text-muted)}
+.in-notice[data-k="warn"]{border-left-color:var(--in-warn)}
+.in-notice[data-k="bad"]{border-left-color:var(--in-bad)}
+.in-notice>div{display:flex;flex-direction:column;gap:3px;flex:1 1 300px;min-width:0}
+.in-notice b{font-weight:600;color:var(--in-text)}
+.in-notice[data-k="warn"] b{color:var(--in-warn-ink)}
+.in-notice[data-k="bad"] b{color:var(--in-bad-ink)}
+.in-nact{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+/* board only: fixed-size panes keep their size and scroll sideways */
+.bd-pane[data-bd-fix]{max-width:none;min-height:var(--bd-h)}
+.bd-board:has(>.bd-pane[data-bd-fix]){overflow-x:auto}
+</style>
+<style>
+/* board only (IND-STEP0 round 2): copies of plugin rules this board draws */
+.in-facts{display:flex;flex-direction:column;gap:3px;margin:2px 0 0;padding:0 0 0 16px}
+.in-facts li::marker{color:var(--in-warn)}
+.in-toggle{display:inline-flex;border:1px solid var(--in-line);border-radius:var(--in-radius);overflow:hidden}
+.in-toggle button{all:unset;cursor:pointer;padding:3px 10px;font-size:12px;color:var(--in-text-muted)}
+.in-toggle button[aria-pressed="true"]{background:var(--in-raised);color:var(--in-own-ink);box-shadow:inset 0 -2px var(--in-own)}
+.in-err{font-size:12px;color:var(--in-bad-ink)}
+</style>
+</head>
+<body>
+<script>
+/* ===== board script (board only): builds the markup the plugin emits ===== */
+var ICONS={back:'<path d="M15 6l-6 6 6 6"/>',cube:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',sheet:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M4 16V5a1 1 0 011-1h11"/>',search:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',alert:'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',check:'<path d="M5 12l5 5 9-10"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',retry:'<path d="M20 12a8 8 0 11-2.3-5.7"/><path d="M20 4v5h-5"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 018 0v3"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
+var SPRITE='<svg class="in-sprite" aria-hidden="true">'+Object.keys(ICONS).map(function(k){return '<symbol id="in-i-'+k+'" viewBox="0 0 24 24">'+ICONS[k]+'</symbol>'}).join('')+'</svg>';
+function ic(n){return '<svg class="in-ico" aria-hidden="true"><use href="#in-i-'+n+'"/></svg>'}
+
+/* ===== item row (T-B1, 2026-12-08): the same helper on every Industry board that draws items ===== */
+function iconSample(v){var c=v=='bp'?'#2d5fa8':v=='bpc'?'#4a86b8':'#59636e';return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="'+c+'"/><path d="M16 6l9 5v10l-9 5-9-5V11z" fill="#c9d1d9"/><path d="M7 11l9 5 9-5M16 16v10" stroke="#59636e" fill="none"/></svg>')}
+function qa(s){return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
+function cn(s){return String(s).replace(/ × ?\d.*$/,'').replace(/, \d+ jobs?.*$/,'').replace(/ \([^)]*\)$/,'')}
+function thumb(v,wait){v=v||'icon';return '<span class="in-thumb" data-t="item-ico" data-s="'+(wait?'wait':'ready')+'" data-v="'+v+'" aria-hidden="true">'+(wait?ic(v=='icon'?'cube':'sheet'):'<img alt="" src="'+iconSample(v)+'">')+'</span>'}
+function copyBtn(name){return '<button type="button" class="in-copy-name" data-t="copy-name" aria-label="Copy '+qa(name)+'" title="Copy name">'+ic('copy')+'</button>'}
+function item(inner,name,o){o=o||{};return '<span class="in-item" data-t="item">'+thumb(o.v,o.wait)+inner+copyBtn(name)+'</span>'}
+function iname(n,o){return item('<span class="in-name">'+n+'</span>',cn(n),o)}
+function itemSub(nameHtml,name,sub,o){o=o||{};return '<span class="in-item" data-t="item">'+thumb(o.v,o.wait)+'<span class="in-itx"><span class="in-itn">'+nameHtml+copyBtn(name)+'</span>'+sub+'</span></span>'}
+
+/* ===== price trio and my market (T-B2, 2026-12-08): the same helper on every board that draws prices. PX is set per frame ===== */
+var PX={},PXSEP=',',PXID=0;
+var MKT='Amarr VIII (Oris) - Emperor Family Academy';
+function pxP(n){return n>=1e9?(n/1e9).toFixed(2)+'B':n>=1e6?(n/1e6).toFixed(n>=1e8?0:2)+'M':n>=1000?String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,PXSEP):n.toFixed(2)}
+function pxQ(n){return n>=1e6?(n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,'')+'M':n>=1000?(n/1000).toFixed(n>=1e4?0:1).replace(/\.0$/,'')+'k':String(n)}
+function pxN(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,PXSEP)}
+function pxLevels(sell,need,thin){var f=thin?[.12,.08,.05,.02,.01]:[.45,.4,.3];var best=sell*(thin?1.02:.985);return f.map(function(k,i){return [best*(1+i*.004),Math.max(1,Math.round(need*k))]})}
+function pxAge(t,old){return '<span class="in-agechip" data-t="px-age"'+(old?' data-old="1"':'')+'>'+t+'</span>'}
+function priceCell(sell,need,o){o=o||{};var off=!!PX.state,none=!off&&(!!o.none||!!PX.noorders),est=!off&&!none&&(!!o.est||!!PX.est),buy=sell*.966,lv=pxLevels(sell,need,o.thin),sum=0,used=0;
+ lv.forEach(function(l){if(sum<need){sum+=l[1];used++}});var thin=!off&&!est&&!none&&sum<need,mkt=PX.market||MKT,tid='in-px-tip-'+(++PXID);
+ var mine=off?'<span class="in-px-v" data-t="px-mine" data-s="off" title="No prices from '+qa(mkt)+'"><b>M</b>—</span>':none?'<span class="in-px-v" data-t="px-mine" data-s="empty"><b>M</b>No sell orders at '+mkt+'</span>':est?'<span class="in-px-v" data-t="px-mine" data-s="estimate" title="Estimate, order depth not read yet"><b>M</b>'+pxP(lv[0][0])+'</span>':'<span class="in-px-v" data-t="px-mine"'+(thin?' data-s="thin"':'')+' title="My market, read 2 min ago"><b>M</b>'+pxP(lv[0][0])+' ×'+pxQ(lv[0][1])+'</span>';
+ var tip='<span class="in-lvl"><span>S · Jita sell '+pxP(sell)+'</span>'+pxAge('6 min')+'</span><span class="in-lvl"><span>B · Jita buy '+pxP(buy)+'</span>'+pxAge(PX.old?'3 h':'6 min',PX.old)+'</span><span class="in-lvl"><span>M · '+mkt+'</span>'+(off?'':pxAge(est?'estimate':'2 min'))+'</span>';
+ if(none)tip+='<span class="in-need" data-t="px-need" data-s="empty">Needs '+pxN(need)+' · No sell orders at '+mkt+'</span>';
+ if(!off&&!est&&!none){tip+='<span class="in-lvlh">Cheapest levels: price, quantity</span>'+lv.map(function(l){return '<span class="in-lvl" data-t="px-level"><span>'+pxP(l[0])+'</span><span>'+pxN(l[1])+'</span></span>'}).join('')+'<span class="in-need" data-t="px-need"'+(thin?' data-s="thin"':'')+'>'+(thin?'Needs '+pxN(need)+' · '+pxN(sum)+' at or under '+pxP(lv[lv.length-1][0])+' · '+pxN(need-sum)+' short':'Needs '+pxN(need)+' · covered within '+used+' level'+(used>1?'s':''))+'</span>'}
+ return '<span class="in-pxw"'+(thin?' data-s="thin"':'')+'><button type="button" class="in-px" data-t="px" aria-describedby="'+tid+'"><span class="in-px-v" data-t="px-sell" title="Jita sell, read 6 min ago"><b>S</b>'+pxP(sell)+'</span><span class="in-px-v" data-t="px-buy" title="Jita buy, read '+(PX.old?'3 h':'6 min')+' ago"><b>B</b>'+pxP(buy)+'</span>'+mine+'</button><span class="in-px-tip" role="tooltip" id="'+tid+'" data-t="px-tip">'+tip+'</span></span>'}
+function pxOpen(h,which){return h.replace(which=='thin'?'<span class="in-pxw" data-s="thin">':'<span class="in-pxw">',which=='thin'?'<span class="in-pxw bd-open" data-s="thin">':'<span class="in-pxw bd-open">')}
+
+var MMG=[['Trade hubs',['Jita IV - Moon 4 - Caldari Navy Assembly Plant','Amarr VIII (Oris) - Emperor Family Academy','Dodixie IX - Moon 20 - Federation Navy Assembly Plant','Rens VI - Moon 8 - Brutor Tribe Treasury','Hek VIII - Moon 12 - Boundless Creation Factory']],['My facilities',['Sotiyo Home Forge','Azbel Home Alpha','Structure 1000000000001']],['Other station',['Pick a system, then a station…']],['Other structure',['Enter a structure ID…']]];
+function myMarket(){var cur=PX.market||MKT;return '<label class="in-mymarket">My market <select class="in-input" data-t="my-market" aria-label="My market"'+(PX.open?' size="14"':'')+'>'+MMG.map(function(g){return '<optgroup label="'+g[0]+'">'+g[1].map(function(n){return '<option'+(n==cur?' selected':'')+'>'+n+'</option>'}).join('')+'</optgroup>'}).join('')+'</select></label>'
+ +(PX.other=='station'?'<span class="in-mm" data-t="mm-station-pick"><input class="in-input" data-t="mm-system" value="Amarr" aria-label="System"><select class="in-input" data-t="mm-station" aria-label="Station"><option>Amarr VIII (Oris) - Emperor Family Academy</option><option>Amarr III - Imperial Academy</option></select></span>':'')
+ +(PX.other=='structure'?'<span class="in-mm" data-t="mm-structure-pick"><input class="in-input" data-t="mm-structure-id" value="1000000000001" inputmode="numeric" aria-label="Structure ID">'+btn('Use','mm-use')+'</span>':'')}
+function pxRefresh(){return '<button type="button" class="in-btn" data-t="price-refresh" title="Asks again only for values past expiry">Refresh</button>'}
+var MMS={no_scope:['Reading this structure market needs your permission.','<button type="button" class="in-btn" data-t="mm-allow">Allow structure markets</button>'],no_character:['Turn on structure markets for a character in Settings &gt; Characters.',''],no_access:['No market access at this structure for Pilot A (403).',''],gone:['Structure not found (404). Check the ID or pick another market.',''],too_large:['This structure market is too large to read. No partial prices are shown.','']};
+function mktRow(){return '<div class="in-prod" data-t="product">'+myMarket()+'</div>'+mmState()}
+function mmState(){var s=PX.state;return s?'<div class="in-mmstate" role="status" data-t="mm-state" data-s="'+s+'"><span>'+MMS[s][0]+'</span>'+MMS[s][1]+'</div>':''}
+var STRUCT='Structure 1000000000001';
+var PXFRAMES=[
+ ['Price trio · tooltip, covered','Hover or focus the trio. S Jita sell, B Jita buy, M my market best price with the quantity at it. Each value has its own age.',{open1:'ok'}],
+ ['Price trio · tooltip, thin market','Amber when the needed quantity is not covered within 5 levels.',{open1:'thin'}],
+ ['Price trio · depth not read yet','M is the estimate with no quantity; no savings hint.',{est:1}],
+ ['Price trio · no orders at my market','The market has no sell order for the item: M says so, the tooltip repeats it; no savings hint.',{noorders:1,open1:'ok'}],
+ ['Price trio · old value','An expired value keeps its age in amber; Refresh asks again past expiry only.',{old:1,open1:'ok'}],
+ ['My market · picker open','Trade hubs, My facilities, Other station, Other structure. A structure with no known name is "Structure &lt;id&gt;".',{open:1}],
+ ['My market · other station','Pick a system, then a station.',{other:'station',market:'Pick a system, then a station…'}],
+ ['My market · other structure','Structure ID.',{other:'structure',market:'Enter a structure ID…'}],
+ ['My market · no_scope','',{state:'no_scope',market:'Sotiyo Home Forge'}],
+ ['My market · no_character','',{state:'no_character',market:'Sotiyo Home Forge'}],
+ ['My market · no_access (403)','',{state:'no_access',market:'Azbel Home Alpha'}],
+ ['My market · gone (404)','',{state:'gone',market:STRUCT}],
+ ['My market · too_large','Page cap reached: no partial ladder.',{state:'too_large',market:'Sotiyo Home Forge'}]];
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+var FC='<footer class="in-fc" role="contentinfo" data-t="fc-disclaimer">EVE Online and all related materials are the property of Fenris Creations. EVE-Cyno is not affiliated with Fenris Creations.</footer>';
+function root(inner,o){o=o||{};return '<div class="in" data-t="in" data-scheme="'+(o.t||'dark')+'">'+SPRITE+inner+FC+'</div>'}
+function bar(title,sub,tools){return '<div class="in-bar" data-t="bar"><span class="in-title">'+title+'</span>'+(sub?'<span class="in-sub">'+sub+'</span>':'')+'<div class="in-tools">'+(tools||'')+'</div></div>'}
+function btn(label,t,o){o=o||{};return '<button class="in-btn" data-t="'+t+'"'+(o.pri?' data-pri="1"':'')+(o.bad?' data-bad="1"':'')+(o.id?' data-id="'+o.id+'"':'')+(o.dis?' disabled':'')+'>'+(o.ico?ic(o.ico):'')+label+'</button>'}
+function msg(k,t,title,text,extra){return '<div class="in-msg" data-t="'+t+'" data-k="'+k+'"><b>'+title+'</b><span>'+text+'</span>'+(extra||'')+'</div>'}
+function page(title,intro,B){
+ var out='<div class="bd-wrap"><header><h1>'+title+'</h1><p class="bd-intro">'+intro+'</p><span class="bd-sample">Sample data: invented amounts, real SDE item names</span></header><div class="bd-list">';
+ B.forEach(function(b,i){var o=b[2];out+='<section class="bd-board"><h2>'+(i+1)+' · '+b[0]+'</h2>'+(b[1]?'<p>'+b[1]+'</p>':'')+'<div class="bd-pane" data-bd-theme="'+(o.t||'dark')+'"'+(o.fix?' data-bd-fix="1"':'')+' style="--bd-w:'+(o.w||'960px')+';--bd-h:'+(o.h||'auto')+'">'+RENDER(o)+'</div></section>'});
+ document.body.innerHTML=out+'</div></div>';
+}
+
+/* amounts are BigInt hundredths of ISK; the plugin prints every digit, never an exponent or a rounded float */
+function grp(s){var o='';for(var i=0;i<s.length;i++){if(i&&(s.length-i)%3==0)o+=' ';o+=s[i]}return o}
+function isk(h){if(h==null)return '—';var n=BigInt(h),q=n/100n,r=n%100n;return grp(q.toString())+'.'+(r<10n?'0':'')+r.toString()}
+function nq(n){return grp(String(n))}
+var SRC={estimate:'hub estimate',depth:'market depth'};
+var LAB={queued:'Queued',fetching:'Fetching depth',estimate:'Estimate',depth:'Depth',failed:'Failed'};
+var HITS=[['24702','Hurricane','Battlecruiser'],['33157','Hurricane Fleet Issue','Battlecruiser'],['24700','Hurricane Blueprint','not a product']];
+var M=[
+ {id:34,n:'Tritanium',q:2760000,e:412,d:418,s:'depth',a:'1 min ago'},
+ {id:35,n:'Pyerite',q:690000,e:1105,d:1120,s:'depth',a:'1 min ago'},
+ {id:36,n:'Mexallon',q:211000,e:6840,s:'fetching',a:'2 min ago'},
+ {id:37,n:'Isogen',q:66000,e:11250,s:'estimate',a:'2 min ago'},
+ {id:38,n:'Nocxium',q:8400,s:'queued'},
+ {id:39,n:'Zydrine',q:2100,e:143500,s:'failed',a:'2 min ago',err:'ESI refused the request (esi_error). The estimate is kept.'},
+ {id:40,n:'Megacyte',q:1150,e:205000,s:'estimate',a:'2 min ago',note:'Order book too large for depth; the estimate is kept (depth_too_large).'}
+];
+function unit(m,only){return m.s=='depth'?m.d:(only&&m.s!='depth')?null:m.e}
+function row(m,o){var u=unit(m,o.only),tot=u==null?null:BigInt(u)*BigInt(m.q),s=m.s;
+ var src=s=='depth'?SRC.depth:(s=='estimate'||s=='failed'||s=='fetching')&&m.e!=null&&!o.only?SRC.estimate:'';
+ var age=m.a&&u!=null?'<span class="in-agechip" data-t="mat-age"'+(o.old?' data-old="1"':'')+'>'+m.a+'</span>':'';
+ var chipS=o.only&&s=='estimate'?'queued':s;
+ return '<div class="in-row"><div class="in-cols in-prp" data-t="material-row" data-id="'+m.id+'" data-s="'+chipS+'">'+item('<span class="in-name" data-t="mat-name">'+m.n+'</span>',m.n)+'<span class="in-num" data-t="mat-qty">'+nq(m.q)+'</span><span class="in-num" data-t="mat-unit">'+isk(u)+'</span><span class="in-num" data-t="mat-total">'+isk(tot)+'</span>'
+ +'<span class="in-pr-state"><span class="in-chip" data-t="mat-state" data-s="'+chipS+'">'+LAB[chipS]+'</span>'+(src&&u!=null?'<span class="in-dim" data-t="mat-source">'+src+'</span>':'')+age+(chipS=='failed'?btn('Retry','price-retry',{id:m.id,ico:'retry'}):'')+'</span>'
+ +(m.err&&chipS=='failed'?'<p class="in-pr-note" data-t="mat-error" data-k="bad">'+m.err+'</p>':'')+(m.note&&!o.only?'<p class="in-pr-note" data-t="mat-note">'+m.note+'</p>':'')+'</div></div>'}
+var LINE={
+ fill:['fill','Estimates first, depth fills in. 2 of 7 types have depth prices.',22],
+ official:['official','Hub estimates need the official install. This developer-folder install shows depth prices only, so types stay queued until their depth arrives.',30],
+ wait:['wait','Waiting for the market rate limit. The next request starts in 12 s; nothing is lost.',null],
+ offline:['offline','Offline. These are the last prices read; they update when the connection returns.',null],
+ settled:['settled','All 7 types have depth prices.',100]};
+function pline(k){var l=LINE[k];return '<div class="in-pline" data-t="price-line" data-k="'+l[0]+'" role="status"><span>'+l[1]+'</span>'+(l[2]!=null?'<div class="in-prog" data-t="price-progress"'+(l[2]==100?' data-ok="1"':'')+'><i style="width:'+l[2]+'%"></i></div>':'')+'</div>'}
+function mats(rows,o){var sum=0n,miss=0;rows.forEach(function(m){var u=unit(m,o.only);if(u==null)miss++;else sum+=BigInt(u)*BigInt(m.q)});
+ return '<div class="in-rows" data-t="materials"><div class="in-cols in-head in-prp"><span>Material</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>'+rows.map(function(m){return row(m,o)}).join('')
+ +'<div class="in-cols in-prp in-pr-tot" data-t="materials-total"><span>Recipe materials</span><span></span><span></span><span class="in-num" data-t="total-amount">'+isk(sum)+' ISK</span><span></span>'+(miss?'<p class="in-pr-note" data-t="total-note" data-k="warn">'+miss+' of '+rows.length+' types have no price yet; the total is partial.</p>':'')+'</div></div>'}
+function search(val,sel,open){return '<div class="in-psearch"><input class="in-input" data-t="price-search" type="search" aria-label="Search a product" placeholder="Search a product, for example Hurricane" value="'+esc(val||'')+'">'+btn('Search','price-search-go',{ico:'search'})+'</div>'
+ +(open?'<div class="in-hits" data-t="search-results">'+HITS.slice(0,sel==null?3:3).map(function(h,i){return '<span class="in-item" data-t="item"><button class="in-hit" data-t="search-result" data-id="'+h[0]+'"'+(sel===i?' style="outline:2px solid var(--in-own);outline-offset:1px"':'')+'>'+thumb('icon')+'<span class="in-name">'+h[1]+'</span><span class="in-dim in-mono">'+h[2]+'</span></button>'+copyBtn(h[1])+'</span>'}).join('')+'</div>':'')}
+function prod(){return '<div class="in-prod" data-t="product">'+item('<h3 data-t="product-name">Hurricane</h3>','Hurricane')+'<span class="in-sub">Recipe: 7 material types · prices from Jita 4-4</span>'+myMarket()+pxRefresh()+'</div>'+mmState()}
+function RENDER(o){var body,tools='';
+ var b=bar('Industry','Prices',tools);
+ if(o.loading)body=search('Hurricane',0,false)+prod()+'<div class="in-sk" data-t="msg-loading" aria-busy="true"><div class="in-skel in-skel-w6"></div><div class="in-skel"></div><div class="in-skel in-skel-w8"></div></div><p class="in-age">Reading the recipe…</p>';
+ else if(o.err)body=search('Hurricane',0,false)+mktRow()+msg('error','msg-error','The recipe cannot be read','The recipe for this product could not be loaded. Nothing was changed.',btn('Try again','retry',{ico:'retry'}));
+ else if(o.empty)body=search('',null,false)+mktRow()+msg('empty','msg-empty','Search a product','Pick a ship or a component to see the price of each material in its recipe. Estimates arrive first; depth prices replace them as they load.');
+ else if(o.hits){var s0=search('hurri',0,false),s1=search('hurri',0,true);body=s0+mktRow()+s1.slice(s0.length)+'<p class="in-note">Pick a product to price its recipe.</p>'}
+ else{var rows=o.rows||M;body=search('Hurricane',0,false)+prod()+pline(o.line||'fill')+mats(rows,o)}
+ return root(b+'<div class="in-body" data-t="prices-panel">'+body+'</div>',o)}
+var BIG=[{id:11399,n:'Morphite',q:1,e:900719925474099300,s:'depth',d:900719925474099300,a:'just now'},{id:40,n:'Megacyte',q:3,e:300239975158033100,s:'depth',d:300239975158033100,a:'just now'}];
+var ALLD=M.map(function(m){return {id:m.id,n:m.n,q:m.q,e:m.e,d:m.d||Math.round((m.e||1)*1.03),s:'depth',a:'1 min ago'}});
+var B=[
+ ['No product searched yet','Empty state: the search box and one line of guidance.',{empty:1}],
+ ['Search results','Typing lists the products that have a recipe. Types with no recipe are not offered.',{hits:1}],
+ ['Estimates first, depth fills in','The default view. Seven material types: depth for two, depth being fetched for one, an estimate for two (one kept because its order book is too large), one queued with no price yet, one failed with a retry. Each priced row shows its source and its age.',{line:'fill'}],
+ ['All depth, settled','Every type has a depth price. The total is complete.',{line:'settled',rows:ALLD}],
+ ['Developer-folder install: depth prices only','Hub estimates need the official install. Rows have no estimate step: they stay queued, then show depth.',{line:'official',only:1,rows:[M[0],M[1],M[2],M[3],M[4],M[5],M[6]].map(function(m,i){return i<2?m:{id:m.id,n:m.n,q:m.q,s:i==2?'fetching':'queued'}})}],
+ ['Rate-limit wait','The queue waits for the market rate limit and says for how long. Rows keep their state and age.',{line:'wait'}],
+ ['Offline','Last prices stay on screen; their ages turn amber because they stop refreshing.',{line:'offline',old:1}],
+ ['Large amounts','Amounts keep every digit; the total here is 9 007 199 254 740 993.00 ISK, above 2^53.',{line:'settled',rows:BIG}],
+ ['Loading the recipe','Skeletons until the recipe is read.',{loading:1}],
+ ['Error: recipe cannot be read','One action, Try again.',{err:1}],
+ ['Narrow pane (420 px)','Each row stacks: name, then quantity, unit and line total, then the state, source, age and Retry.',{w:'420px'}],
+ ['Light theme','',{t:'light'}]
+];
+/* T-B2: the trio under each priced row */
+PXSEP=' ';
+var row0=row;row=function(m,o){var h=row0(m,o);if(!m.e)return h;var i=h.lastIndexOf('</div>');return h.slice(0,i)+'<div class="in-pxline">'+priceCell(Number(m.e)/100,m.q,{est:!(m.s=='depth'||m.s=='fill'),thin:m.id==35})+'</div>'+h.slice(i)};
+var RENDER_PX0=RENDER;RENDER=function(o){PX=o.px||{};var h=RENDER_PX0(o);if(PX.open1)h=pxOpen(h,PX.open1);PX={};return h};
+PXFRAMES.forEach(function(f){B.push([f[0],f[1],{px:f[2]}])});
+B.push(['Price trio · narrow','',{w:'420px',px:{open1:'thin'}}],['Price trio · light','',{t:'light',px:{open1:'ok'}}]);
+/* D1 F10 (Industry UX batch, 2026-12-11): the project Prices tab with the price basis picker and the re-price dialog */
+function basisPickP(sel){return '<div class="in-field in-basis"><label class="in-lab" for="pb">Price basis</label><select class="in-input" id="pb" data-t="price-basis" aria-label="Price basis"><option value="sell"'+(sel=='sell'?' selected':'')+'>Jita sell</option><option value="buy"'+(sel=='buy'?' selected':'')+'>Jita buy</option><option value="market"'+(sel=='market'?' selected':'')+'>My market: Home</option></select><span class="in-dim" data-t="basis-line">Applies to this project only.</span></div>'}
+function pnav(sel){return '<div class="in-tabs" role="tablist" aria-label="Project pages" data-t="proj-nav">'+[['build','Build'],['jobs','Jobs'],['tree','Tree'],['materials','Materials'],['prices','Prices']].map(function(t){return '<button class="in-tab" role="tab" data-t="proj-nav-'+t[0]+'" aria-selected="'+(sel==t[0])+'">'+t[1]+'</button>'}).join('')+'</div>'}
+function repriceBox(){return '<div class="in-box" data-t="reprice-dialog" role="dialog" aria-modal="true" aria-labelledby="rp-h"><h3 id="rp-h">Re-price this project at Jita buy?</h3><p class="in-note">Jobs stay as they are; costs change.</p><div class="in-bact"><button class="in-btn" data-t="reprice-cancel">Keep Jita sell</button><button class="in-btn" data-t="reprice-confirm" data-pri="1">Re-price</button></div></div>'}
+var RENDER_D0=RENDER;RENDER=function(o){if(!o.f10)return RENDER_D0(o);var inner=bar('Industry','Prices',btn('Projects','back',{ico:'back'}))+pnav('prices')+'<div class="in-body" data-t="prices-panel">'+basisPickP(o.sel||'sell')+pline('fill')+mats(M,{})+'</div>';
+ if(!o.dlg)return root(inner,o);return '<div class="in" data-t="in" data-scheme="'+(o.t||'dark')+'">'+SPRITE+'<div class="in-ovl"><div class="in-ovl-under" aria-hidden="true" inert>'+inner+'</div>'+repriceBox()+'</div>'+FC+'</div>'};
+var D1P=[['D1 · F10a Project Prices tab, price basis picker','The same picker as Build or buy (price-basis), on the project Prices tab. basis-line says it applies to this project only.',{f10:1}],
+ ['D1 · F10b Re-price dialog','Choosing another basis on an existing project asks first: reprice-dialog with reprice-cancel and reprice-confirm. The picker behind it shows the new choice.',{f10:1,dlg:1,sel:'buy'}]];
+D1P.forEach(function(b){B.push(b)});
+D1P.forEach(function(b){var o={};for(var k in b[2])o[k]=b[2][k];o.t='light';B.push([b[0]+' (light)','',o])});
+B.push(['IR · F7 Prices, no product: my market on its own row, other station open','',{empty:1,px:{other:'station'}}],['IR · F7 Prices, search hits, no product yet','',{hits:1}],['IR · F7 Prices, no product, structure market without access','',{empty:1,px:{market:'Structure 1000000000001',state:'no_access'}}],['IR · F7 Prices, no product, narrow','',{empty:1,w:'420px'}],['IR · F7 Prices, no product (light)','',{empty:1,t:'light'}]);
+/* ===== IND-STEP0 (2026-12-20): Phase 2 boards B2-B6. Every new state is drawn dark and light at 1920 x 1080, 1280 x 720 and 560 wide (bd-fix panes keep their size and scroll sideways). Names: Home, Pilot A, Pilot B only. ===== */
+var IND_SZ=[['1920 x 1080','1920px','1080px'],['1280 x 720','1280px','720px'],['560 wide','560px','auto']];
+function indSet(list){var out=[];list.forEach(function(b){IND_SZ.forEach(function(s,si){['dark','light'].forEach(function(th,ti){var o={};for(var k in b[2])o[k]=b[2][k];o.t=th;o.w=s[1];o.h=s[2];o.fix=1;out.push([b[0]+' · '+s[0]+' · '+th,si+ti?'':b[1],o])})})});return out}
+function indSeg(t,labels,on){return '<span class="in-toggle" data-t="'+t+'" role="group">'+labels.map(function(l,i){return '<button aria-pressed="'+(i==on)+'">'+l+'</button>'}).join('')+'</span>'}
+function indNote(t,line,dis,noUndo){return '<div class="in-notice" role="status" data-t="'+t+'" aria-label="'+qa(line)+(noUndo?'':' · Undo')+'">'+ic('clock')+'<div><span>'+line+'</span></div>'+(noUndo?'':'<span class="in-nact">'+btn('Undo','change-undo',{pri:1,dis:dis})+'</span>')+'</div>'}
+function indEdit(t,open){return '<button class="in-btn" data-t="'+t+'" aria-expanded="'+(open?'true':'false')+'">'+(open?'Done':'Edit')+'</button>'}
+var IND_HAUL='850 ISK/m³ · 1.5 % · 350,000 m³ per contract · min 1.2 M';
+var IND_CHIP='<span class="in-chip" data-t="haul-off" data-s="warn">Hauling not included</span>';
+/* R6.1: the hauling Edit form, the four fields of Projects > Defaults (same markup as the Projects board) */
+function indIn(label,unit,val,id,bad,err){return '<div class="in-field" data-t="defaults-field" data-id="'+id+'"><label class="in-lab">'+label+'</label><div class="ind-pl"><input class="in-input" data-t="defaults-'+id+'" inputmode="decimal" value="'+val+'" aria-label="'+label+' ('+unit+')"'+(bad?' aria-invalid="true"':'')+'><span class="ind-unit">'+unit+'</span></div>'+(err?'<span class="ind-err" data-t="defaults-error" role="alert">'+err+'</span>':'')+'</div>'}
+function indHaulForm(m){var e=m=='empty';return '<div class="ind-haulform" data-t="haul-form">'+(e?IND_CHIP:'')+'<div class="ind-hg">'+indIn('Rate','ISK/m³','850','rate')+indIn('Collateral fee','%',e?'150':'1.5','fee',e,e?'Collateral fee is a percentage from 0 to 100.':'')+indIn('Max volume','m³','350000','maxvol')+indIn('Minimum reward','ISK',e?'':'1200000','minreward')+'</div><span class="in-nact">'+btn('Save','haul-save',{pri:1,dis:e})+btn('Cancel','haul-cancel')+'</span></div>'}
+function indHaulCtl(c,v1){if(c.haulEdit)return indHaulForm(c.haulEdit);if(v1)return IND_CHIP+btn('Use my defaults','use-defaults');return (c.noHaul?IND_CHIP:'<span class="in-mono" data-t="assume-haul">'+(c.haulV||IND_HAUL)+'</span>')+btn('Edit','haul-edit')}
+/* R6.2: only Custom has its own Apply */
+function indCustom(h,done){return '<label class="ind-custom"><input class="in-input" data-t="longest-custom" inputmode="numeric" value="'+h+'" aria-label="Custom longest job in hours"><span>hours (1 to 720)</span></label>'+indApply(!done)}
+var IND_SCOPE='<p class="in-note" data-t="home-scope-note">Home is a structure market: sign in with market access to use its orders.</p>';
+
+/* IND-STEP0 round 2: shared helpers of the wizard and prices boards */
+var IND_LJ=[['30 days'],['14 days'],['7 days'],['3 days'],['1 day'],['Custom']];
+var IND_X=[0,1,4,12,40],IND_CX=0;
+function indCur(lj){IND_CX=lj==5?8:IND_X[lj]}
+function indCons(i){if(i==5)return '1 to 720 hours';var d=IND_X[i]-IND_CX,a=Math.abs(d);return d==0?'no change':a+(d>0?' more ':' fewer ')+(a==1?'job':'jobs')}
+var IND_NOPV=0;
+function indOpt(i,on,capd){var o=IND_LJ[i],k=capd?'more than 100,000 jobs':indCons(i);if(IND_NOPV&&i<5)k='';var t=k===''?o[0]:o[0]+' · '+k;return '<button type="button" class="ind-opt" data-t="longest-opt" data-id="'+i+'" aria-pressed="'+on+'"'+(capd?' disabled':'')+' title="'+t+'" aria-label="'+t+'"><b>'+o[0]+'</b><small>'+k+'</small></button>'}
+function indMark(ch,pilots){return '<span class="ind-mark" data-t="assume-mark" data-s="'+(ch?'changed':'default')+'">'+(ch?'Changed for this project · <button type="button" class="in-link" data-t="assume-reset">Reset</button>':pilots?'From your pilots':'From your defaults<span class="in-dim"> · Set on Projects › Defaults</span>')+'</span>'}
+function indMarkLJ(lj){return lj?indMark(1):'<span class="ind-mark"></span>'}
+function indRow(label,ctl,mark,id,note){return '<div class="ind-row" data-t="assume-row" data-id="'+id+'"><span class="in-lab">'+label+'</span><div class="ind-ctl">'+ctl+'</div>'+mark+(note||'')+'</div>'}
+function indApply(on){return btn('Apply','assume-apply',{pri:on,dis:!on})}
+function indLvls(){return '<span class="ind-lvls" data-t="inv-levels">'+[['Science',4],['Science',3],['Encryption',3]].map(function(s,i){return '<label>'+s[0]+' <input class="in-input" data-t="inv-level" data-id="'+i+'" inputmode="numeric" value="'+s[1]+'" aria-label="'+s[0]+' level (0 to 5)"></label>'}).join('')+'</span>'}
+function indJobs(k){return (k==1?'1 job of this plan is':k+' jobs of this plan are')+' already started or delivered; '+(k==1?'it stays':'they stay')+' in the project\'s history.'}
+
+var IND_SL_A=[['Pilot A','10','5','2'],['Pilot B','','','']],IND_SL_B=[['Pilot A','10','5','2'],['Pilot B','4','','']],IND_SL_D=[['Pilot A','3','5','2'],['Pilot B','','2','']];
+function indSlotTxt(p){return p.map(function(r){var v=[r[1],r[2],r[3]],all=!v[0]&&!v[1]&&!v[2];return '<span data-t="assume-slots-pilot">'+r[0]+' '+(all?'No limit':v.map(function(x){return x||'No limit'}).join(' · '))+'</span>'}).join('')}
+function indSlotTbl(p){return '<div class="ind-slots" data-t="slots-table"><span class="ind-th">Pilot</span><span class="ind-th">Manufacturing</span><span class="ind-th">Science</span><span class="ind-th">Reactions</span>'+p.map(function(r){return '<span>'+r[0]+'</span>'+[1,2,3].map(function(i){return '<input class="in-input" data-t="slot-cell" placeholder="No limit" value="'+r[i]+'" aria-label="'+r[0]+' '+['Manufacturing','Science','Reactions'][i-1]+'">'}).join('')}).join('')+'</div>'}
+function indSlots(mode,ch){var p=ch?IND_SL_B:IND_SL_A;return mode=='edit'?indSlotTbl(p):'<span class="ind-slotv" data-t="assume-slots">'+indSlotTxt(mode=='chg'?IND_SL_B:IND_SL_A)+'</span>'}
+var IND_PK=[['Trade hubs',['Jita IV - Moon 4 - Caldari Navy Assembly Plant','Dodixie IX - Moon 20 - Federation Navy Assembly Plant','Rens VI - Moon 8 - Brutor Tribe Treasury','Hek VIII - Moon 12 - Boundless Creation Factory']],['My facilities',['Home','Structure 1000000000001']],['Other station',['Pick a system, then a station…']],['Other structure',['Enter a structure ID…']]];
+function indPicker(){return '<label class="in-mymarket" data-t="assume-home-picker">My market <select class="in-input" data-t="my-market" aria-label="My market" size="12">'+IND_PK.map(function(g){return '<optgroup label="'+g[0]+'">'+g[1].map(function(n){return '<option'+(n=='Home'?' selected':'')+'>'+n+'</option>'}).join('')+'</optgroup>'}).join('')+'</select></label>'}
+function indAsk(k,t,title,text,acts,more){return '<div class="in-notice" role="status" data-t="'+t+'"'+(k?' data-k="'+k+'"':'')+'>'+ic(k?'alert':'clock')+'<div>'+(title?'<b>'+title+'</b>':'')+'<span>'+text+'</span>'+(more||'')+'</div>'+(acts?'<span class="in-nact">'+acts+'</span>':'')+'</div>'}
+
+/* B4 B5: the project Prices basis block (a: inside a project, b: global page) */
+var IND_PSRC=['Home','Jita + haul','Home 1,200,000 · Jita + haul 1,560,000','Jita + haul','Own price','Home','Jita + haul'];
+function indMarkP(ch,none){return none?'<span class="ind-mark"></span>':'<span class="ind-mark" data-t="assume-mark" data-s="'+(ch?'changed':'default')+'">'+(ch?'Changed for this project · <button type="button" class="in-link" data-t="assume-reset">Reset</button>':'From your defaults<span class="in-dim"> · Set on Projects › Defaults</span>')+'</span>'}
+function indRowP(label,ctl,mark,id,note){return '<div class="ind-row" data-t="basis-row" data-id="'+id+'"><span class="in-lab">'+label+'</span><div class="ind-ctl">'+ctl+'</div>'+mark+(note||'')+'</div>'}
+function indSel(buy){return '<select class="in-input" data-t="price-basis-pick" aria-label="Price basis"><option'+(buy?'':' selected')+'>Jita sell</option><option'+(buy?' selected':'')+'>Jita buy</option><option disabled>My market (set one on Projects › Defaults)</option></select>'}
+function indGlobal(none){var s=PX;PX=none?{}:{market:'Sotiyo Home Forge'};var h='<div class="in-prod" data-t="product">'+myMarket()+'</div>';PX=s;return h}
+function indBasis(c){c=c||{};var buy=c.side=='buy',v1=c.old&&!c.applied,hm=c.home===0||v1;
+ if(c.global)return indGlobal(c.global==='none');
+ if(c.assume)return indBlock(c);
+ var h='<section class="ind-assume" data-t="project-basis" aria-label="Project basis"><h4>Project basis</h4>';
+ h+=indRowP('Prices',v1?indSel(buy):indSeg('price-basis',['Jita sell','Jita buy'],buy?1:0),indMarkP(c.chSide,v1),'prices',c.undo&&!c.undoBelow?indNote('basis-change',c.undo):'');
+ var mk=(hm?'<span class="in-mono" data-t="my-market-ro">Not used</span>':'<label class="in-mymarket">My market <span class="in-mono" data-t="my-market-ro">Home</span></label>')+(v1?'':'<span class="in-dim" data-t="my-market-hint">Change for this project in Assumptions</span>');
+  h+=indRowP('Home market',mk,indMarkP(c.chHome,v1),'home');
+  h+=indRowP('Hauling',indHaulCtl(c,v1),indMarkP(c.chHaul,v1),'hauling');
+ h+='</section>';
+ if(c.undo&&c.undoBelow)h+=indNote('basis-change',c.undo);
+ if(!hm)h+=IND_SCOPE;
+ return h}
+/* IND estimate mark (0.7.10): a stored total made before every order book was read shows the chip and the note in the Prices row; Re-price (every project) reads the books at the held side. c.est = number of items whose book was not read. No new class or CSS. */
+function indEst(c){var n=c.est;if(!n)return '';return '<span class="in-chip" data-t="estimate-chip" data-s="esi">Estimate</span><p class="in-note" data-t="estimate-note">Stored total 652.80 B ISK is an estimate: the order '+(n==1?'book':'books')+' of '+n+' '+(n==1?'item':'items')+' '+(n==1?'was':'were')+' not read. Re-price reads '+(n==1?'it':'them')+'.</p>'}
+/* T15: the saved project's Assumptions block. The Prices row holds the Jita sell / Jita buy switch itself. */
+function indBlock(c){var buy=c.side=='buy',v1=c.old&&!c.applied,lj=c.lj==null?0:c.lj,pj=c.custom?5:c.pend==null?lj:c.pend,busy=c.busy,so=c.edit===1||c.edit==='slots',io=c.edit===1||c.edit==='inv',SL=c.sl=='D'?IND_SL_D:c.sl=='B'?IND_SL_B:IND_SL_A;indCur(lj);IND_NOPV=c.nopv?1:0;
+ var l='<div class="ind-opts" role="group" aria-label="Longest job">'+IND_LJ.map(function(_,i){return indOpt(i,i==pj,!!(c.cap&&i==4))}).join('')+'</div>'+(c.custom?indCustom(c.custom):'');
+ if(c.cap)l+='<span class="in-err" data-t="assume-capjobs" role="alert">'+c.cap+'</span>';
+ var ro=v1?'<span class="ind-mark"></span>':null;
+ var home=v1?'<span class="in-mono" data-t="assume-home-ro">Not used</span>':'<span class="in-mono" data-t="assume-home-ro">Home</span><button type="button" class="in-btn" data-t="assume-home-change" aria-expanded="false">Change</button>';
+ var haul=indHaulCtl(c,v1);
+ var slots=(so?indSlotTbl(SL):'<span class="ind-slotv" data-t="assume-slots">'+indSlotTxt(SL)+'</span>')+indEdit('slots-edit',so);
+ var inv=(io?indLvls():'<span class="in-mono" data-t="assume-inv">Science 4 · Science 4 · Encryption 3</span>')+'<span class="in-dim">Lowest level among the ticked pilots. Set your own for this project.</span>'+indEdit('inv-edit',io);
+ var nt=c.undo?indNote('basis-change',c.undo,busy||c.udis,c.noUndo):'';
+ var h='<section class="ind-assume" data-t="assumptions" aria-label="Assumptions"'+(busy?' aria-busy="true"':'')+'><h4>Assumptions</h4>'
+ +indRow('Prices',(v1?indSel(buy):indSeg('price-basis',['Jita sell','Jita buy'],buy?1:0))+indEst(c)+'<button type="button" class="in-btn" data-t="reprice-now">Re-price</button>',ro||indMark(c.chSide),'prices',c.undoRow=='prices'?nt:'')
+ +indRow('Home market',home,ro||indMark(c.chHome),'home')
+ +indRow('Hauling',haul,ro||indMark(c.chHaul),'hauling',c.undoRow=='hauling'?nt:'')
+ +indRow('Slots per pilot',slots,ro||indMark(c.chSlots),'slots',(c.undoRow=='slots'?nt:'')+(c.askRow=='slots'?c.ask:''))
+ +indRow('Longest job',l,indMarkLJ(lj),'longest',(c.undoRow=='longest'?nt:'')+(c.ask&&c.askRow!='slots'?c.ask:''))
+ +indRow('Invention skills',inv,indMark(0,1),'invention')+(c.fail?'<p class="in-note" role="status">'+c.fail+'</p>':'')+'</section>';
+ if(busy)h=h.replace(/<button /g,'<button disabled ').replace(/<input /g,'<input disabled ');
+ return h}
+function indAskT(k){return 'Longest job: 30 days → 7 days. '+indJobs(k)+' Change anyway?'}
+var IND_ASK1=indAsk('warn','replan-prompt','',indAskT(12),btn('Change','replan',{pri:1})+btn('Cancel','replan-cancel'));
+var IND_ASK1S=indAsk('warn','replan-prompt','',indAskT(1),btn('Change','replan',{pri:1})+btn('Cancel','replan-cancel'));
+function indUndoQ(k){return indAsk('warn','undo-ask','','Longest job: 3 days → 30 days. '+indJobs(k)+' Undo anyway?',btn('Undo','undo-ask-undo',{pri:1})+btn('Cancel','undo-ask-cancel'))}
+var IND_LJCHG='Longest job: 30 days → 3 days · finish 19 d 6 h → 12 d 5 h · jobs 253 → 265 · cost 41.80 B ISK → 41.90 B ISK';
+var IND_SLCHG1='Slots per pilot: Pilot B Manufacturing No limit → 4 · finish 19 d 6 h → 18 d 2 h · jobs 253 → 258 · cost 41.80 B ISK → 41.90 B ISK';
+var IND_SLCHG2='Slots per pilot: Pilot A Manufacturing 4 → 3, Pilot B Science No limit → 2 · finish 19 d 6 h → 18 d 2 h · jobs 253 → 258 · cost 41.80 B ISK → 41.90 B ISK';
+var IND_SLASK2=indAsk('warn','replan-prompt','','Slots per pilot: Pilot A Manufacturing 4 → 3, Pilot B Science No limit → 2. '+indJobs(12)+' Change anyway?',btn('Change','replan',{pri:1})+btn('Cancel','replan-cancel'));
+var IND_SLUNDO2=indAsk('warn','undo-ask','','Slots per pilot: Pilot A Manufacturing 3 → 4, Pilot B Science 2 → No limit. '+indJobs(2)+' Undo anyway?',btn('Undo','undo-ask-undo',{pri:1})+btn('Cancel','undo-ask-cancel'));
+var IND_FACTS=[['Job linked','Fermionic Condensates, job','job_linked'],['Step marked done','Ferrofluid, step','step_done_manual'],['Delivery seen','a job','delivered_seen']];
+var IND_ASK2=indAsk('warn','replan-facts','Longest job: 30 days → 7 days. 3 recorded facts no longer fit','The new plan would change these steps. The facts stay in the project\'s history.',btn('Change','replan',{pri:1})+btn('Cancel','replan-later'),'<ul class="in-facts">'+IND_FACTS.map(function(f){return '<li data-t="replan-fact" data-k="'+f[2]+'"><span class="in-mono">'+f[0]+'</span> · '+f[1]+'</li>'}).join('')+'</ul>');
+/* B5 My market read-only state: the variants side by side */
+function indMM(i,name,hint,cap){return '<div data-t="my-market-mount" data-id="'+i+'"><div data-t="my-market-variant"><span class="ind-cap">'+cap+'</span><label class="in-mymarket">My market <span class="in-mono" data-t="my-market-ro">'+name+'</span></label><span class="in-dim" data-t="my-market-hint">'+hint+'</span></div></div>'}
+function indVariants(){return '<div class="ind-side">'+indMM('project','Home','Change for this project in Assumptions','Saved project (Prices, Materials, Build)')+indMM('project-no-home','Not used','Change for this project in Assumptions','Saved project, Home not used')+indMM('draft','Home','Change in Assumptions (Build or buy)','Wizard draft, Review step')+indMM('draft-build','Home','Change in Assumptions','Wizard draft, on Build or buy')+'</div>'}
+function indPrices(o){var c=o.c||{};var save=PX;PX={market:'Home'};var n=0;
+ var m=mats(M,{});if(!c.global)m=m.replace(/<span class="in-pr-state">/g,function(){var s=IND_PSRC[n++%IND_PSRC.length];if(c.old&&!c.applied)s=s=='Own price'?s:'Jita';else if(c.home===0)s=s=='Home'?'Jita + haul':s.replace(/^Home [^·]*· /,'');return '<span class="in-pr-state"><span class="ind-src" data-t="mat-source-cell">'+s+'</span>'});
+ var inner=bar('Industry','Prices',btn('Projects','back',{ico:'back'}))+(c.global?'':pnav('prices'))+(c.variants?'<div class="in-body" data-t="prices-panel">'+indVariants()+'</div>':'<div class="in-body" data-t="prices-panel">'+indBasis(c)+pline('settled')+m+'</div>');
+ PX=save;return root(inner,o)}
+var RENDER_IND=RENDER;RENDER=function(o){return o.ind?indPrices(o):RENDER_IND(o)};
+var IND_P=[
+ ['IND B4 B5 · Project Prices, basis block inside a project','Jita sell / Jita buy switch stays. My market is read-only here: the project\'s own market name and the pointer to its Assumptions. The scope note says what a Home structure market needs. Each price shows its source: Home, Jita + haul, Home plus Jita + haul with both quantities, or Own price.',{ind:1,c:{}}],
+ ['IND B5 · Switched to Jita buy: change line with Undo','The switch is a Changed for this project row with Reset; the change line sits in the changed row and shows the total before and after and an Undo.',{ind:1,c:{side:'buy',chSide:1,undo:'Price basis: Jita sell → Jita buy · Total 4.65 B ISK → 4.51 B ISK'}}],
+ ['IND B4 B5 · Old project: Hauling not included chip and Use my defaults','A v1 or absent basis that differs from the defaults: Prices is the select of today (Jita sell, Jita buy, My market) with no marker; the project has no market of its own, so the My market option is disabled and reads My market (set one on Projects › Defaults). My market reads Not used, with no scope note, no default marker and no pointer to Assumptions; Hauling shows the warn chip and the Use my defaults action, which copies the price defaults only (side, hub, Home, hauling). The material table shows Jita sources only, no Home and no haul.',{ind:1,c:{old:1}}],
+ ['IND B5 · Use my defaults applied: change line with Undo','After the action the project has the defaults: no warn chip, Home on, hauling 850 ISK/m³ · 1.5 % · 350,000 m³ per contract · min 1.2 M, every row From your defaults. The change line below shows before and after of the basis, total before and after, and Undo.',{ind:1,c:{old:1,applied:1,side:'buy',undoBelow:1,undo:'My defaults applied: Jita sell → Jita buy + Home + hauling · Total 4.65 B ISK → 4.51 B ISK'}}],
+ ['IND B5 · Global Prices page: My market picker, stored market selected','Outside any project the page shows the My market picker again (2026-12-21): the select with the stored market chosen, the same picker as the Prices header before a product is chosen. It writes the stored market, the same one Projects › Defaults sets. There is no project basis block here.',{ind:1,c:{global:1}}],
+ ['IND B5 · Global Prices page: no market stored','Outside any project with no market stored the picker has the Settings hub chosen. No basis control is drawn on this page.',{ind:1,c:{global:'none'}}]
+,
+ ['IND B5 · My market read-only, all variants side by side','Inside a saved project, or the wizard draft, the Home of that project or draft with a pointer to Assumptions; only the pointer text differs between the four mounts. Each variant sits in its own mount with its own id. The Prices tab outside any project has no read-only mount: it draws the picker.',{ind:1,c:{variants:1}}],
+ ['IND T15 · Saved project: Assumptions block at defaults (v2)','The block holds the Jita sell / Jita buy switch in its own Prices row (the side shows once). Rows Prices, Home market with Change, Hauling, Slots per pilot with Edit, Longest job (no marker at 30 days: it is not a default), Invention skills with Edit.',{ind:1,c:{assume:1}}],
+ ['IND T15 · Old v1 project: Home Not used, Hauling not included, read-only','Prices is the select of today (Jita sell, Jita buy, My market) with no marker; the My market option is disabled because the project has no market of its own. The Home and Hauling rows are read-only beside Use my defaults; Change is not offered. The head has no assume, so Slots show their live values with no marker; Invention keeps From your pilots; Longest job follows B2. The material table shows Jita sources only.',{ind:1,c:{assume:1,old:1}}],
+ ['IND T15 · Price-only change: change line with Undo','A price-only change applies at once and shows the side switch change line with Undo, inside the changed Prices row.',{ind:1,c:{assume:1,side:'buy',chSide:1,undoRow:'prices',undo:'Prices: Jita sell → Jita buy · Total 4.65 B ISK → 4.51 B ISK'}}],
+ ['IND T15 · Longest job changed and applied: change line with Undo','A longest job preset applies on its click; a slot or invention change applies on blur or Enter. The change line sits in the changed row and names finish, jobs and cost before and after; the row says Changed for this project · Reset (Reset sets 30 days). Undo returns to the earlier plan.',{ind:1,c:{assume:1,lj:2,undoRow:'longest',undo:'Longest job: 30 days → 7 days · finish 19 d 6 h → 14 d 2 h · jobs 253 → 257 · cost 41.80 B ISK → 41.90 B ISK'}}],
+ ['IND T15 · What commits when: Custom hours typed with Apply, Slots and Invention being edited','Four rules. A Longest job preset (30, 14, 7, 3, 1 days) applies on its click, with no Apply, and shows the change line with Undo. Custom opens the hours input and only that input has an Apply: it commits on Apply or Enter, not on blur. A slot cell and an invention level input commit on blur or Enter, with no Apply. The hauling form commits on its Save, all four fields at once. Here Custom is picked with 100 typed (Apply on), and Slots and Invention show their open inputs with no Apply.',{ind:1,c:{assume:1,custom:'100',edit:1}}],
+ ['IND T15 · A change in flight: every row and Undo disabled','While a plan, save or Undo runs, every Assumptions row and Undo is disabled, so a second change cannot start.',{ind:1,c:{assume:1,side:'buy',chSide:1,pend:2,busy:1,undoRow:'prices',undo:'Prices: Jita sell → Jita buy · Total 4.65 B ISK → 4.51 B ISK'}}],
+ ['IND T15 · A refused change: the old value stays, the refusal text shows','A refused change writes nothing and the row keeps its old value (30 days). Here the cap needs more than 100,000 jobs for one item; the red line is the one of the wizard Build or buy panel, and the 1 day option reads "1 day · more than 100,000 jobs" and is disabled.',{ind:1,c:{assume:1,cap:'Avatar: a 1 day longest job would need more than 100,000 jobs. Choose a longer longest job.'}}],
+ ['IND T15 · Hauling: Edit open, four values filled','Edit on the Hauling row opens the four fields of Projects › Defaults, filled with the values of this project: Rate, Collateral fee, Max volume, Minimum reward. Save commits all four at once, with one re-price; Cancel closes the form unchanged.',{ind:1,c:{assume:1,haulEdit:'ok'}}],
+ ['IND T15 · Hauling: one field empty, Hauling not included, one inline error on another field','An empty field is allowed: while any field is empty the form reads Hauling not included. An invalid entry shows its error under its own input and turns Save off; with an empty field and no invalid one, Save stays on. Here Minimum reward is empty and Collateral fee reads 150, so Save is off. Errors: "Rate is a number in ISK per m³, such as 850.", "Collateral fee is a percentage from 0 to 100.", "Max volume is a number in m³ with no spaces or commas, such as 350000.", "Minimum reward is a number in ISK with no spaces or commas, such as 1200000." Only the Collateral fee error is drawn here.',{ind:1,c:{assume:1,haulEdit:'empty'}}],
+ ['IND T15 · Hauling saved: change line with Undo','Save re-prices once. The row shows the new values and says Changed for this project · Reset; the change line shows the hauling before and after, the total before and after, and Undo.',{ind:1,c:{assume:1,chHaul:1,haulV:'900 ISK/m³ · 1.5 % · 350,000 m³ per contract · min 1.2 M',undoRow:'hauling',undo:'Hauling: 850 ISK/m³ · 1.5 % · 350,000 m³ per contract · min 1.2 M → 900 ISK/m³ · 1.5 % · 350,000 m³ per contract · min 1.2 M · Total 4.65 B ISK → 4.68 B ISK'}}],
+ ['IND T15 · Hauling saved empty: Hauling not included','Saved with a field empty, the row reads the Hauling not included chip with Edit; the change line writes the full before value, then Hauling not included, the total before and after, and Undo.',{ind:1,c:{assume:1,chHaul:1,noHaul:1,undoRow:'hauling',undo:'Hauling: 850 ISK/m³ · 1.5 % · 350,000 m³ per contract · min 1.2 M → Hauling not included · Total 4.65 B ISK → 4.43 B ISK'}}],
+ ['IND T15 · Longest job change on a plan with started jobs: ask first','Only when the current plan has jobs started or delivered: the question names how many and says they stay in the history of the project. The picked option, 7 days, is drawn as the pending choice (pressed, 30 days no longer pressed) and the question sits below the row. Change commits it; Cancel restores 30 days.',{ind:1,c:{assume:1,pend:2,ask:IND_ASK1}}],
+ ['IND T15 · Longest job change on a plan with one started job (k = 1): ask first','With one job the copy is singular: 1 job of this plan is already started or delivered. 7 days is the pending pick below the row; Cancel restores 30 days.',{ind:1,c:{assume:1,pend:2,ask:IND_ASK1S}}],
+ ['IND T15 · Same question with recorded facts that would be ignored','The Build page list and its choice: Change or Cancel. The facts stay in the history of the project. 7 days is the pending pick below the row; Cancel restores 30 days.',{ind:1,c:{assume:1,pend:2,ask:IND_ASK2}}],
+ ['IND T15 · Undo asks first: the later plan has started jobs','Undo asks only when the plan after the change has jobs the earlier plan lacks that are started or delivered (k jobs). Undo restores the earlier plan with its job list; Cancel writes nothing and the change line keeps its Undo. While the question is open the change line Undo is disabled; Cancel enables it again. With no such jobs Undo writes at once. 3 days is the current value, so the other options count from it.',{ind:1,c:{assume:1,lj:3,undoRow:'longest',undo:IND_LJCHG,udis:1,ask:indUndoQ(2)}}],
+ ['IND T15 · Undo asks first, one started job (k = 1)','The singular copy: 1 job of this plan is already started or delivered. The change line Undo is disabled while the question is open.',{ind:1,c:{assume:1,lj:3,undoRow:'longest',undo:IND_LJCHG,udis:1,ask:indUndoQ(1)}}],
+ ['IND T15c · Slots per pilot open: table of cells, Done last','Edit on the Slots row opens the table; the button then reads Done, carries aria-expanded true and sits after the cells. The other rows stay closed with Edit and aria-expanded false.',{ind:1,c:{assume:1,edit:'slots'}}],
+ ['IND T15c · Invention skills open: levels, Done last','Edit on the Invention row opens the three level inputs; the button reads Done, carries aria-expanded true and sits after the hint. Slots stays closed.',{ind:1,c:{assume:1,edit:'inv'}}],
+ ['IND T15c · Longest job before the preview has landed: options without counts','The job counts of the options are not read yet: each option shows its name alone, its count line is empty, and its title and aria-label are the name alone. Custom keeps 1 to 720 hours.',{ind:1,c:{assume:1,nopv:1}}],
+ ['IND T15c · Change line without Undo: the head held no summary','When the project head holds no summary there is nothing to restore: the change line stands alone with unknown for the earlier finish, jobs and cost, and no Undo button.',{ind:1,c:{assume:1,lj:2,undoRow:'longest',noUndo:1,undo:'Longest job: 30 days → 7 days · finish unknown → 14 d 2 h · jobs unknown → 257 · cost unknown → 41.90 B ISK'}}],
+ ['IND T15c · Slots changed, one cell: change line with Undo','One cell changed (Pilot B Manufacturing No limit to 4): the change line names the one cell, then finish, jobs and cost before and after; the Slots row says Changed for this project · Reset.',{ind:1,c:{assume:1,sl:'B',chSlots:1,undoRow:'slots',undo:IND_SLCHG1}}],
+ ['IND T15c · Slots changed, two cells: change line with Undo (R10)','A commit that changes two cells reads one prefix, then the parts in pilot order and Manufacturing, Science, Reactions order, joined by a comma; an empty value reads No limit. Undo reverses each part in the same order.',{ind:1,c:{assume:1,sl:'D',chSlots:1,undoRow:'slots',undo:IND_SLCHG2}}],
+ ['IND T15c · Slots, two cells on a plan with started jobs: ask first','The question carries the same two-part copy as the change line, then the started jobs sentence. Change commits it; Cancel puts the cells back.',{ind:1,c:{assume:1,sl:'D',askRow:'slots',ask:IND_SLASK2}}],
+ ['IND T15c · Slots, Undo of two cells asks first','The Undo question reverses each part in the same order: Pilot A Manufacturing 3 to 4, Pilot B Science 2 to No limit. The change line Undo is disabled while it is open.',{ind:1,c:{assume:1,sl:'D',chSlots:1,undoRow:'slots',undo:IND_SLCHG2,udis:1,askRow:'slots',ask:IND_SLUNDO2}}]
+];
+indSet(IND_P).forEach(function(b){B.push(b)});
+var IND_EST=[
+ ['IND MARK · Prices row: stored total is an estimate (12 books not read)','A stored total made before every order book was read: the chip and one line in the Prices row say so, with the stored total and what reads the books. The Re-price button follows the price side on every project, marked or not.',{ind:1,c:{assume:1,est:12}}],
+ ['IND MARK · Prices row: one book not read (singular)','One item: the order book of 1 item was not read. Re-price reads it.',{ind:1,c:{assume:1,est:1}}],
+ ['IND MARK · Prices row: not marked (an older project or every book read), Re-price still there','No chip and no line: the project claims nothing. The button stays.',{ind:1,c:{assume:1}}],
+ ['IND MARK · Re-priced: change line without Undo, the mark is gone','Re-price keeps the price side, jobs, progress and finish. The change line names the side and the total before and after; it has no Undo, because Undo would price at today\'s books again.',{ind:1,c:{assume:1,undoRow:'prices',noUndo:1,undo:'Re-priced at Jita sell \u00b7 Total 652.80 B ISK \u2192 640.10 B ISK'}}],
+ ['IND MARK · Re-price refused: the reason shows, the mark stays','The same refusal text a change of the price side shows today. Total, mark and revision stay.',{ind:1,c:{assume:1,est:12,fail:'Nothing was re-priced: the Home market could not be read.'}}],
+ ['IND MARK · Re-price running: the button is off with the rest of the block','While the write runs every control, Re-price included, is disabled.',{ind:1,c:{assume:1,est:12,busy:1}}]];
+indSet(IND_EST).forEach(function(b){B.push(b)});
+IND_EST.forEach(function(b){B.push([b[0]+' · 420 px','',{ind:1,c:b[2].c,w:'420px'}]);B.push([b[0]+' · 420 px (light)','',{ind:1,c:b[2].c,w:'420px',t:'light'}])});
+
+page('Industry: Prices','Plugin dev.evecyno.industry, the Prices panel for one searched product: the Recipe materials with unit price, line total, price state, source and age. Sample data only; item names are real SDE types.',B);
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-t^="proj-nav-"]');if(!b)return;[].forEach.call(b.parentNode.querySelectorAll('[data-t^="proj-nav-"]'),function(x){x.setAttribute('aria-selected',String(x===b))})});
+</script></body></html>

@@ -1,0 +1,500 @@
+{
+  "id": "dev.evecyno.map",
+  "name": "Map",
+  "version": "0.8.0",
+  "engines": { "eve-cyno-api": "^1.32" },
+  "main": "main.html",
+  "activationEvents": ["onService:evecyno.map"],
+  "background": true,
+  "suspendUnderPressure": true,
+  "icon": "map",
+  "description": "New Eden, region and distance maps with gate routes. Other plugins draw markers and routes on it.",
+  "permissions": { "data": ["sde.universe"], "characters": "all", "esi": ["esi-location.read_location.v1", "esi-ui.write_waypoint.v1"], "windows": true },
+  "contributes": {
+    "services": [
+      {
+        "id": "evecyno.map",
+        "version": "1.3.0",
+        "methods": {
+          "setLayer": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["layerId", "label"],
+              "properties": {
+                "layerId": { "type": "string", "minLength": 1, "maxLength": 32 },
+                "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+                "markers": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/Marker" } },
+                "routes": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/RouteItem" } },
+                "areas": { "$ref": "#/$defs/Areas" }
+              },
+              "$defs": {
+                "Marker": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "system", "kind"],
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+                    "system": { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                    "kind": { "enum": ["report", "hostile", "friendly", "ping", "status", "info"] },
+                    "count": { "type": "integer", "minimum": 0, "maximum": 9999 },
+                    "label": { "type": "string", "maxLength": 24 },
+                    "text": { "type": "string", "maxLength": 200 },
+                    "text2": { "type": "string", "maxLength": 200 },
+                    "tags": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 24 } },
+                    "ships": { "type": "array", "maxItems": 13, "items": { "type": "object", "additionalProperties": false, "required": ["class", "count"], "properties": { "class": { "enum": ["dreadnought", "carrier", "battleship", "battlecruiser", "cruiser", "destroyer", "frigate", "corvette", "shuttle", "freighter", "industrialcommand", "hauler", "mining"] }, "count": { "type": "integer", "minimum": 1, "maximum": 9999 } } } },
+                    "at": { "type": "number", "minimum": 0, "maximum": 8640000000000000 },
+                    "expiresAt": { "type": "number", "minimum": 0, "maximum": 8640000000000000 }
+                  }
+                },
+                "RouteItem": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "type", "legs"],
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+                    "type": { "enum": ["gate", "jump"] },
+                    "legs": { "type": "array", "minItems": 1, "maxItems": 512, "items": { "type": "integer", "minimum": 1, "maximum": 99999999 } },
+                    "label": { "type": "string", "maxLength": 40 },
+                    "expiresAt": { "type": "number", "minimum": 0, "maximum": 8640000000000000 }
+                  }
+                },
+                "Areas": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["legend", "scale", "items"],
+                  "properties": {
+                    "legend": { "type": "string", "maxLength": 60 },
+                    "scale": { "enum": ["heat", "cool", "diverging"] },
+                    "min": { "type": "number" },
+                    "max": { "type": "number" },
+                    "items": {
+                      "type": "array",
+                      "maxItems": 256,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["id", "scope", "ids", "value"],
+                        "properties": {
+                          "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+                          "scope": { "enum": ["system", "constellation", "region"] },
+                          "ids": { "type": "array", "maxItems": 2000, "items": { "type": "integer", "minimum": 1, "maximum": 99999999 } },
+                          "value": { "type": "number" },
+                          "label": { "type": "string", "maxLength": 40 },
+                          "text": { "type": "string", "maxLength": 400 }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["epoch", "accepted", "ignored", "skipped", "skippedCount"],
+              "properties": {
+                "epoch": { "type": "string", "maxLength": 64 },
+                "accepted": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["markers", "routes"],
+                  "properties": { "markers": { "type": "integer", "minimum": 0 }, "routes": { "type": "integer", "minimum": 0 } }
+                },
+                "ignored": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["areas", "jumpRoutes"],
+                  "properties": { "areas": { "type": "integer", "minimum": 0 }, "jumpRoutes": { "type": "integer", "minimum": 0 } }
+                },
+                "skipped": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/Skip" } },
+                "skippedCount": { "type": "integer", "minimum": 0 }
+              },
+              "$defs": {
+                "Skip": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["index", "kind", "code"],
+                  "properties": {
+                    "index": { "type": "integer", "minimum": 0 },
+                    "kind": { "enum": ["marker", "route"] },
+                    "code": { "enum": ["unknown_system", "not_drawn", "expired", "limit", "bad_value"] }
+                  }
+                }
+              }
+            }
+          },
+          "updateMarkers": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["layerId", "markers"],
+              "properties": {
+                "layerId": { "type": "string", "minLength": 1, "maxLength": 32 },
+                "markers": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/Marker" } }
+              },
+              "$defs": {
+                "Marker": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "system", "kind"],
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+                    "system": { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                    "kind": { "enum": ["report", "hostile", "friendly", "ping", "status", "info"] },
+                    "count": { "type": "integer", "minimum": 0, "maximum": 9999 },
+                    "label": { "type": "string", "maxLength": 24 },
+                    "text": { "type": "string", "maxLength": 200 },
+                    "text2": { "type": "string", "maxLength": 200 },
+                    "tags": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 24 } },
+                    "ships": { "type": "array", "maxItems": 13, "items": { "type": "object", "additionalProperties": false, "required": ["class", "count"], "properties": { "class": { "enum": ["dreadnought", "carrier", "battleship", "battlecruiser", "cruiser", "destroyer", "frigate", "corvette", "shuttle", "freighter", "industrialcommand", "hauler", "mining"] }, "count": { "type": "integer", "minimum": 1, "maximum": 9999 } } } },
+                    "at": { "type": "number", "minimum": 0, "maximum": 8640000000000000 },
+                    "expiresAt": { "type": "number", "minimum": 0, "maximum": 8640000000000000 }
+                  }
+                }
+              }
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["epoch", "layerKnown", "accepted", "skipped", "skippedCount"],
+              "properties": {
+                "epoch": { "type": "string", "maxLength": 64 },
+                "layerKnown": { "type": "boolean" },
+                "accepted": { "type": "integer", "minimum": 0 },
+                "skipped": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/Skip" } },
+                "skippedCount": { "type": "integer", "minimum": 0 }
+              },
+              "$defs": {
+                "Skip": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["index", "kind", "code"],
+                  "properties": {
+                    "index": { "type": "integer", "minimum": 0 },
+                    "kind": { "enum": ["marker", "route"] },
+                    "code": { "enum": ["unknown_system", "not_drawn", "expired", "limit", "bad_value"] }
+                  }
+                }
+              }
+            }
+          },
+          "removeMarkers": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["layerId", "ids"],
+              "properties": {
+                "layerId": { "type": "string", "minLength": 1, "maxLength": 32 },
+                "ids": { "type": "array", "maxItems": 1000, "items": { "type": "string", "minLength": 1, "maxLength": 64 } }
+              }
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["epoch", "layerKnown", "removed"],
+              "properties": {
+                "epoch": { "type": "string", "maxLength": 64 },
+                "layerKnown": { "type": "boolean" },
+                "removed": { "type": "integer", "minimum": 0 }
+              }
+            }
+          },
+          "clearLayer": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": { "layerId": { "type": "string", "minLength": 1, "maxLength": 32 } }
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["epoch", "cleared"],
+              "properties": {
+                "epoch": { "type": "string", "maxLength": 64 },
+                "cleared": { "type": "integer", "minimum": 0 }
+              }
+            }
+          },
+          "route": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["from", "to", "type"],
+              "properties": {
+                "from": { "$ref": "#/$defs/SystemRef" },
+                "to": { "$ref": "#/$defs/SystemRef" },
+                "type": { "enum": ["gate", "jump"] },
+                "mode": { "enum": ["fastest", "safest"] },
+                "avoid": { "type": "array", "maxItems": 256, "items": { "type": "integer", "minimum": 1, "maximum": 99999999 } },
+                "ship": { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                "jdc": { "type": "integer", "minimum": 0, "maximum": 5 },
+                "useJumpBridges": { "type": "boolean" },
+                "useConnections": { "type": "boolean" },
+                "maxShip": { "enum": ["small", "medium", "large", "xlarge", "capital"] },
+                "allowEol": { "type": "boolean" }
+              },
+              "$defs": {
+                "SystemRef": {
+                  "anyOf": [
+                    { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                    { "type": "string", "minLength": 1, "maxLength": 64 }
+                  ]
+                }
+              }
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["epoch", "found", "jumps", "legs"],
+              "properties": {
+                "epoch": { "type": "string", "maxLength": 64 },
+                "found": { "type": "boolean" },
+                "jumps": { "type": "integer", "minimum": 0 },
+                "legs": { "type": "array", "maxItems": 512, "items": { "$ref": "#/$defs/Leg" } },
+                "plain": { "type": "integer", "minimum": 0 },
+                "stale": { "type": "boolean" },
+                "sources": { "type": "array", "maxItems": 16, "items": { "type": "string", "maxLength": 80 } }
+              },
+              "$defs": {
+                "Leg": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "name", "security", "band"],
+                  "properties": {
+                    "id": { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                    "name": { "type": "string", "maxLength": 64 },
+                    "security": { "type": "number", "minimum": -1, "maximum": 1 },
+                    "band": { "enum": ["high", "low", "null"] },
+                    "ly": { "type": "number", "minimum": 0 },
+                    "bridge": { "const": true },
+                    "wormhole": { "const": true },
+                    "sig": { "type": "string", "maxLength": 16 }
+                  }
+                }
+              }
+            }
+          },
+          "system": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "maxProperties": 1,
+              "properties": {
+                "id": { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                "name": { "type": "string", "minLength": 1, "maxLength": 64 }
+              }
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["epoch", "id", "name", "security", "trueSecurity", "band", "regionId", "regionName", "constellationId", "constellationName", "drawn", "neighbours"],
+              "properties": {
+                "epoch": { "type": "string", "maxLength": 64 },
+                "id": { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                "name": { "type": "string", "maxLength": 64 },
+                "security": { "type": "number", "minimum": -1, "maximum": 1 },
+                "trueSecurity": { "type": "number", "minimum": -1, "maximum": 1 },
+                "band": { "enum": ["high", "low", "null"] },
+                "regionId": { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                "regionName": { "type": "string", "maxLength": 64 },
+                "constellationId": { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                "constellationName": { "type": "string", "maxLength": 64 },
+                "drawn": { "type": "boolean" },
+                "neighbours": { "type": "array", "maxItems": 16, "items": { "type": "integer", "minimum": 1, "maximum": 99999999 } }
+              }
+            }
+          },
+          "systemsWithin": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "jumps"],
+              "properties": {
+                "id": { "$ref": "#/$defs/SystemRef" },
+                "jumps": { "type": "integer", "minimum": 0, "maximum": 10 }
+              },
+              "$defs": {
+                "SystemRef": {
+                  "anyOf": [
+                    { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                    { "type": "string", "minLength": 1, "maxLength": 64 }
+                  ]
+                }
+              }
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["epoch", "center", "systems"],
+              "properties": {
+                "epoch": { "type": "string", "maxLength": 64 },
+                "center": { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                "systems": { "type": "array", "maxItems": 1024, "items": { "$ref": "#/$defs/Entry" } }
+              },
+              "$defs": {
+                "Entry": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "jumps"],
+                  "properties": {
+                    "id": { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                    "jumps": { "type": "integer", "minimum": 0, "maximum": 10 }
+                  }
+                }
+              }
+            }
+          },
+          "distances": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["from", "to"],
+              "properties": {
+                "from": { "$ref": "#/$defs/SystemRef" },
+                "to": { "type": "array", "minItems": 1, "maxItems": 256, "items": { "type": "integer", "minimum": 1, "maximum": 99999999 } },
+                "mode": { "enum": ["fastest", "safest"] }
+              },
+              "$defs": {
+                "SystemRef": {
+                  "anyOf": [
+                    { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                    { "type": "string", "minLength": 1, "maxLength": 64 }
+                  ]
+                }
+              }
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["epoch", "distances"],
+              "properties": {
+                "epoch": { "type": "string", "maxLength": 64 },
+                "distances": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/Distance" } }
+              },
+              "$defs": {
+                "Distance": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["to", "jumps"],
+                  "properties": {
+                    "to": { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                    "jumps": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] }
+                  }
+                }
+              }
+            }
+          },
+          "setConnections": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["asOf", "credit", "connections"],
+              "properties": {
+                "asOf": { "type": "number", "minimum": 0, "maximum": 8640000000000000 },
+                "credit": { "type": "string", "minLength": 1, "maxLength": 80 },
+                "policy": { "$ref": "#/$defs/Policy" },
+                "connections": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/Connection" } }
+              },
+              "$defs": {
+                "Connection": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "hub", "system", "maxShip", "eol", "expiresAt"],
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+                    "hub": { "enum": ["thera", "turnur"] },
+                    "system": { "type": "integer", "minimum": 1, "maximum": 99999999 },
+                    "sigHub": { "type": "string", "maxLength": 16 },
+                    "sigExit": { "type": "string", "maxLength": 16 },
+                    "maxShip": { "enum": ["small", "medium", "large", "xlarge", "capital"] },
+                    "eol": { "type": "boolean" },
+                    "expiresAt": { "type": "number", "minimum": 0, "maximum": 8640000000000000 }
+                  }
+                },
+                "Policy": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "propose": { "type": "boolean" },
+                    "maxShip": { "enum": ["small", "medium", "large", "xlarge", "capital"] },
+                    "allowEol": { "type": "boolean" },
+                    "minSaving": { "type": "integer", "minimum": 1, "maximum": 50 },
+                    "penalty": { "type": "integer", "minimum": 0, "maximum": 10 },
+                    "minutesPerJump": { "type": "number", "minimum": 0.5, "maximum": 5 },
+                    "bufferMin": { "type": "integer", "minimum": 0, "maximum": 240 }
+                  }
+                }
+              }
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["epoch", "stored", "skipped", "stale"],
+              "properties": {
+                "epoch": { "type": "string", "maxLength": 64 },
+                "stored": { "type": "integer", "minimum": 0, "maximum": 200 },
+                "skipped": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/Skip" } },
+                "stale": { "type": "boolean" }
+              },
+              "$defs": {
+                "Skip": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "code"],
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+                    "code": { "enum": ["unknown_system", "wspace", "limit", "expired"] }
+                  }
+                }
+              }
+            }
+          },
+          "clearConnections": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {}
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["epoch", "cleared"],
+              "properties": {
+                "epoch": { "type": "string", "maxLength": 64 },
+                "cleared": { "type": "integer", "minimum": 0, "maximum": 200 }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "settings": {
+      "type": "object",
+      "title": "Map",
+      "properties": {
+        "jumpBridges": {
+          "type": "string",
+          "title": "Jump bridge network",
+          "description": "One bridge per line, for example C-N4OD --> J5A-IX (a leading structure id is ignored). Works both ways.",
+          "x-multiline": true,
+          "maxLength": 65536,
+          "default": ""
+        },
+        "clickShortcuts": {
+          "type": "boolean",
+          "title": "Click shortcuts on the map",
+          "description": "Shift+click draws a route to a system. Ctrl+click sends it to the character you follow, Ctrl+Shift+click to all online characters. Off: a click only selects; the right-click menu stays.",
+          "default": true
+        },
+        "animateMap": {
+          "type": "boolean",
+          "title": "Animate the map",
+          "description": "The camera eases to a system, the follow mark sends one ring when your character jumps, and layers fade in. Switched off, the map cuts from one view to the next. While Settings, Appearance, Motion is Reduced the map only cross-fades; at Off it cuts.",
+          "default": true
+        }
+      }
+    }
+  }
+}

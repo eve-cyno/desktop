@@ -1,0 +1,67 @@
+{
+  "id": "dev.evecyno.fitmanager",
+  "name": "Fit manager",
+  "version": "0.8.0",
+  "engines": { "eve-cyno-api": "^1.28" },
+  "main": "main.html",
+  "activationEvents": ["onCommand:fm.open", "onCommand:fm.import", "onCommand:fm.search", "onCommand:fm.compare", "onService:evecyno.fit"],
+  "icon": "wrench",
+  "description": "Manage fits of your characters, corporation and alliance, browse community fits, and check every number with the fitting engine.",
+  "permissions": {
+    "characters": "all",
+    "esi": ["esi-fittings.read_fittings.v1"],
+    "network": ["https://data.eve-cyno.dev"],
+    "files": true,
+    "fit": true,
+    "clipboard": ["read"],
+    "database": { "quotaMB": 256 },
+    "services": { "evecyno.aichat": "^1" },
+    "optional": { "esi": ["esi-skills.read_skills.v1", "esi-clones.read_implants.v1", "esi-clones.read_clones.v1", "esi-fittings.write_fittings.v1"], "network": ["https://images.evetech.net"] }
+  },
+  "contributes": {
+    "services": [{
+      "id": "evecyno.fit", "version": "1.0.0",
+      "methods": {
+        "packGet": {
+          "params": {"type": "object", "additionalProperties": false},
+          "result": {"type": "object", "required": ["packVersion", "interface", "provider", "domainNote", "tools", "templates"], "properties": {"packVersion": {"const": 1}, "interface": {"type": "string"}, "provider": {"type": "string"}, "domainNote": {"type": "string"}, "tools": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/Tool"}}, "templates": {"type": "array", "maxItems": 32, "items": {"type": "object", "required": ["id", "title", "slots", "text"], "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "slots": {"type": "array", "maxItems": 16, "items": {"type": "string"}}, "text": {"type": "string"}}}}}, "$defs": {"Tool": {"type": "object", "required": ["name", "description", "privacy", "inputSchema"], "properties": {"name": {"type": "string", "maxLength": 64}, "description": {"type": "string"}, "privacy": {"enum": ["public", "library", "character"]}, "inputSchema": {"type": "object"}}}}}
+        },
+        "toolsList": {
+          "params": {"type": "object", "additionalProperties": false},
+          "result": {"type": "object", "required": ["tools"], "properties": {"tools": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/Tool"}}}, "$defs": {"Tool": {"type": "object", "required": ["name", "description", "privacy", "inputSchema"], "properties": {"name": {"type": "string", "maxLength": 64}, "description": {"type": "string"}, "privacy": {"enum": ["public", "library", "character"]}, "inputSchema": {"type": "object"}}}}}
+        },
+        "toolsCall": {
+          "params": {"type": "object", "required": ["tool"], "properties": {"tool": {"type": "string", "minLength": 1, "maxLength": 64}, "args": {"type": "object"}}, "additionalProperties": false},
+          "result": {"type": "object", "required": ["status", "class"], "properties": {"status": {"enum": ["ok", "not_shared", "invalid_args", "no_engine", "not_found", "too_large", "busy", "timeout"]}, "class": {"enum": ["public", "library", "character"]}, "data": {}, "notes": {"type": "string"}, "truncated": {"type": "boolean"}}}
+        },
+        "contextGet": {
+          "params": {"type": "object", "required": ["task"], "properties": {"task": {"type": "string", "minLength": 1, "maxLength": 32}, "args": {"type": "object"}}, "additionalProperties": false},
+          "result": {"type": "object", "required": ["status", "text"], "properties": {"status": {"enum": ["ok", "not_shared", "invalid_args", "no_engine", "not_found", "too_large", "busy", "timeout"]}, "text": {"type": "string"}, "data": {}}}
+        },
+        "sharedCharacters": {
+          "params": {"type": "object", "additionalProperties": false},
+          "result": {"type": "object", "required": ["characters"], "properties": {"characters": {"type": "array", "maxItems": 64, "items": {"type": "object", "required": ["ref", "label"], "properties": {"ref": {"type": "string"}, "label": {"type": "string"}}}}}}
+        },
+        "proposalSubmit": {
+          "params": {"type": "object", "required": ["title", "kind"], "properties": {"title": {"type": "string"}, "kind": {"enum": ["refit", "downgrade", "convert", "edit"]}, "baseRef": {"type": "string", "maxLength": 64}, "draftId": {"type": "string", "maxLength": 64}, "eft": {"type": "string"}, "skillRef": {"type": "string", "maxLength": 64}, "characterRefs": {"type": "array", "maxItems": 64, "items": {"type": "string", "maxLength": 64}}, "note": {"type": "string"}, "askId": {"type": "string", "maxLength": 200}}},
+          "result": {"type": "object", "required": ["status"], "properties": {"status": {"enum": ["queued", "invalid"]}, "proposalId": {"type": "string"}, "reason": {"type": "string"}}}
+        },
+        "askUpdate": {
+          "params": {"type": "object", "required": ["askId", "state"], "properties": {"askId": {"type": "string", "minLength": 1, "maxLength": 200}, "state": {"enum": ["running", "question", "done", "failed"]}, "step": {"type": "string"}, "question": {"type": "string"}, "answer": {"type": "string"}, "reason": {"type": "string"}, "jobId": {"type": "string", "maxLength": 64}}, "additionalProperties": false},
+          "result": {"type": "object", "required": ["status"], "properties": {"status": {"enum": ["ok", "unknown_ask"]}}}
+        }
+      }
+    }],
+    "commands": [
+      { "id": "fm.open", "title": "Open Fit manager" }, { "id": "fm.import", "title": "Fit manager: Import fits" },
+      { "id": "fm.search", "title": "Fit manager: Search fits" },
+      { "id": "fm.compare", "title": "Fit manager: Compare picked fits" }
+    ],
+    "settings": { "type": "object", "title": "Fit manager", "properties": {
+      "communitySearch": { "type": "boolean", "default": true, "title": "Search community fits", "description": "Ask data.eve-cyno.dev when you search. Off: your library only." },
+      "autoRefreshEsi": { "type": "integer", "minimum": 0, "maximum": 240, "x-unit": "minutes", "default": 30, "title": "Re-read in-game fittings every", "description": "0: only when you open a character or press Refresh." },
+      "defaultSkills": { "type": "string", "enum": ["allV", "lastCharacter"], "x-enumLabels": ["All skills V", "Last character used"], "default": "allV", "title": "Skills for a new editor" },
+      "showPrices": { "type": "boolean", "default": false, "title": "Show prices", "description": "Uses data API calls, which count against the keyless limit. Sends only item names and counts." }
+    } }
+  }
+}

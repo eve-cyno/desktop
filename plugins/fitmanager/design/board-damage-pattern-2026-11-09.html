@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.fitmanager ("Fit manager"), damage pattern picker (P11, T11.5; addendum: element that had no board).
+Design board, not product code. Drawn 2026-11-09. Revised 2026-11-09: the picker is the ONLY control; the pick is stored in ui:v1, it is not a host setting (spec 20).
+Spec: the fit-manager spec, sections 12 (EHP "Uniform damage" label until E8), 20 (damagePattern: plugin-owned, ui:v1, not a host setting), 18.3; plan P11, T11.5. API: FitDamagePatternId = uniform | em | thermal | kinetic | explosive (packages/plugin-api, 1.16.0).
+Tokens, CSS blocks: as the other Fit manager boards; groups core and rail copied byte for byte; this board adds NO group and NO class of its own.
+States: DP-1 closed (default), DP-2 menu open, DP-3 after a choice. Sample EHP figures are invented.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fit manager board: damage pattern</title>
+<style>
+/* ===== (1) theme mapping: board only. The plugin writes these on :root from eveCyno.theme (ThemeInfo), 1:1 like Map:
+   --fm-window=colors.window --fm-bg=colors.background --fm-surface=colors.surface --fm-raised=colors.raised --fm-line=colors.line
+   --fm-text=colors.text --fm-text-muted=colors.textMuted --fm-text-dim=colors.textDim --fm-ok=colors.ok --fm-warn=colors.warn --fm-bad=colors.bad
+   --fm-own=colors.own --fm-radius=radius (with unit) --fm-font-display/-body/-mono=fonts.*; data-scheme="dark|light" (ThemeInfo.scheme) and
+   data-density="normal|compact" (ThemeInfo.density) go on .fm. Dark = Cyno (tokens.css of the design-system Artifact); light = the light
+   block of the map boards (theme package values). ===== */
+.bd-frame[data-bd-theme="dark"]{--fm-window:#030507;--fm-bg:#06080c;--fm-surface:#0b0f17;--fm-raised:#121a28;--fm-line:#2a3a55;--fm-text:#e8eef7;--fm-text-muted:#8595b0;--fm-text-dim:#7e8da9;--fm-ok:#6ed878;--fm-warn:#ffb84d;--fm-bad:#ff5b6a;--fm-own:#7d8bff;--fm-radius:2px;--fm-font-display:"Space Grotesk",system-ui,sans-serif;--fm-font-body:"Space Grotesk",system-ui,sans-serif;--fm-font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace;color-scheme:dark}
+.bd-frame[data-bd-theme="light"]{--fm-window:#dce0e8;--fm-bg:#eff1f5;--fm-surface:#e6e9ef;--fm-raised:#ccd0da;--fm-line:#acb0be;--fm-text:#4c4f69;--fm-text-muted:#5c5f77;--fm-text-dim:#6c6f85;--fm-ok:#40a02b;--fm-warn:#df8e1d;--fm-bad:#d20f39;--fm-own:#1e66f5;--fm-radius:6px;--fm-font-display:"Figtree",system-ui,sans-serif;--fm-font-body:"Figtree",system-ui,sans-serif;--fm-font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace;color-scheme:light}
+/* ===== (2) plugin CSS to port byte for byte: reads only --fm-*. Split in groups; a group is identical on every board that carries it. ===== */
+/* --- fm group: core (sha256/16 8f3c597980264c63) --- */
+.fm{--fm-fs:13px;--fm-fs-s:max(11px,calc(var(--fm-fs) - 2px));--fm-row:26px;--fm-pad:8px;
+  --fm-t-high:#4ad6f5;--fm-t-mid:#9aa5ff;--fm-t-low:#ffb84d;--fm-t-rig:#5fd0a8;--fm-t-sub:#d0a6ff;
+  --fm-r-em:#59a8ff;--fm-r-th:#ff6a5c;--fm-r-ki:#b9c4d0;--fm-r-ex:#ffcf3d;--fm-dark-ink:#06080c;
+  --fm-ok-ink:var(--fm-ok);--fm-warn-ink:var(--fm-warn);--fm-bad-ink:var(--fm-bad);--fm-own-ink:var(--fm-own);--fm-pri-ink:#030507;
+  --fm-scrim:rgba(3,5,8,.62);--fm-shadow:0 10px 28px rgba(0,0,0,.45);
+  container:fm/inline-size;position:relative;display:flex;flex-direction:column;height:100%;min-width:0;min-height:0;box-sizing:border-box;overflow:hidden;
+  background:var(--fm-bg);color:var(--fm-text);font:var(--fm-fs)/1.4 var(--fm-font-body);border:1px solid var(--fm-line);border-radius:var(--fm-radius)}
+.fm[data-scheme="light"]{--fm-t-high:#0a7d8c;--fm-t-mid:#4f5bd5;--fm-t-low:#9a6400;--fm-t-rig:#1f8a5e;--fm-t-sub:#7a45c9;
+  --fm-ok-ink:color-mix(in srgb,var(--fm-ok) 70%,#000);--fm-warn-ink:color-mix(in srgb,var(--fm-warn) 58%,#000);--fm-bad-ink:color-mix(in srgb,var(--fm-bad) 85%,#000);--fm-own-ink:color-mix(in srgb,var(--fm-own) 80%,#000);--fm-pri-ink:#fff;
+  --fm-scrim:rgba(76,79,105,.38);--fm-shadow:0 10px 28px rgba(76,79,105,.28)}
+.fm[data-density="compact"]{--fm-fs:12px;--fm-row:21px;--fm-pad:5px}
+.fm *,.fm *::before,.fm *::after{box-sizing:border-box}
+.fm button,.fm input,.fm textarea,.fm select{font:inherit;color:inherit}
+.fm button{cursor:pointer}
+.fm :focus-visible{outline:2px solid var(--fm-own);outline-offset:2px}
+.fm [dir="auto"]{unicode-bidi:isolate}
+.fm p{margin:0}
+.fm [data-tier="h"]{--fm-tc:var(--fm-t-high)}.fm [data-tier="m"]{--fm-tc:var(--fm-t-mid)}.fm [data-tier="l"]{--fm-tc:var(--fm-t-low)}.fm [data-tier="r"]{--fm-tc:var(--fm-t-rig)}.fm [data-tier="s"]{--fm-tc:var(--fm-t-sub)}.fm [data-tier="d"]{--fm-tc:var(--fm-text-muted)}
+.fm-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.fm-mono{font-family:var(--fm-font-mono);font-variant-numeric:tabular-nums}
+.fm-muted{color:var(--fm-text-muted)}
+.fm-small{font-size:var(--fm-fs-s)}
+.fm-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+/* top bar */
+.fm-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:6px 8px;background:var(--fm-surface);border-bottom:1px solid var(--fm-line)}
+.fm-title{margin:0 6px 0 2px;font:600 14px/1 var(--fm-font-display);white-space:nowrap}
+.fm-search{display:flex;align-items:center;gap:6px;flex:1 1 220px;min-width:140px;height:28px;padding:0 8px;background:var(--fm-bg);border:1px solid var(--fm-line);border-radius:var(--fm-radius);color:var(--fm-text-muted)}
+.fm-search:focus-within{border-color:var(--fm-own)}
+.fm-search input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--fm-text)}
+.fm .fm-search input:focus-visible{outline:none}
+.fm-search input::placeholder{color:var(--fm-text-muted)}
+.fm-kbd{font:var(--fm-fs-s)/1.3 var(--fm-font-mono);border:1px solid var(--fm-line);border-radius:3px;padding:0 4px;color:var(--fm-text-muted)}
+.fm-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);color:var(--fm-text);white-space:nowrap}
+.fm-btn:hover{border-color:var(--fm-text-muted)}
+.fm-btn.is-sm{height:24px;padding:0 8px;font-size:var(--fm-fs-s)}
+.fm-btn.is-pri{background:var(--fm-own);border-color:var(--fm-own);color:var(--fm-pri-ink);font-weight:600}
+.fm-btn.is-bad{border-color:var(--fm-bad);color:var(--fm-bad-ink)}
+.fm-btn.is-ghost{border-color:transparent;background:none;color:var(--fm-own-ink)}
+.fm-btn[disabled],.fm-btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.fm-btn[aria-pressed="true"],.fm-btn[aria-expanded="true"]{border-color:var(--fm-own);background:var(--fm-raised)}
+.fm-n{font:600 var(--fm-fs-s)/1.4 var(--fm-font-mono);padding:0 5px;border-radius:8px;background:var(--fm-raised);color:var(--fm-text)}
+.fm-btn.is-pri .fm-n{background:var(--fm-pri-ink);color:var(--fm-own)}
+.fm-ib{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:var(--fm-radius);background:none;color:var(--fm-text-muted)}
+.fm-ib:hover{background:var(--fm-raised);color:var(--fm-text)}
+.fm-ib[disabled]{opacity:.55;cursor:not-allowed}
+.fm-drawer-btn{display:none}
+.fm-vtabs{display:none}
+/* layout */
+.fm-main{position:relative;display:grid;grid-template-columns:minmax(250px,30%) minmax(0,1fr) minmax(220px,24%);flex:1 1 auto;min-height:0}
+.fm-main.has-dock{grid-template-columns:minmax(230px,24%) minmax(0,1fr) minmax(200px,21%) minmax(220px,23%)}
+.fm-pane{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--fm-bg)}
+.fm-pane+.fm-pane{border-left:1px solid var(--fm-line)}
+.fm-ph{display:flex;align-items:center;gap:6px;min-height:30px;padding:4px 8px;font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fm-text-muted);border-bottom:1px solid var(--fm-line)}
+.fm-ph>.fm-acts{margin-left:auto}
+.fm-scroll{flex:1 1 auto;min-height:0;overflow:auto}
+.fm-nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fm-shipn{color:var(--fm-text-muted)}
+.fm-cnt{margin-left:auto;font:var(--fm-fs-s)/1 var(--fm-font-mono);font-variant-numeric:tabular-nums;color:var(--fm-text-muted)}
+.fm-face{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--fm-line);background:linear-gradient(135deg,var(--fm-raised),var(--fm-surface));font:600 9px/1 var(--fm-font-display);color:var(--fm-text)}
+.fm-face.is-lg{width:28px;height:28px;font-size:11px}
+/* badges and chips: text always, colour never alone */
+.fm-bdg,.fm-chip{display:inline-flex;align-items:center;gap:3px;flex:none;height:18px;padding:0 6px;border:1px solid var(--fm-line);border-radius:9px;background:var(--fm-bg);color:var(--fm-text-muted);font:500 var(--fm-fs-s)/1 var(--fm-font-body);white-space:nowrap}
+.fm-chip{border-radius:var(--fm-radius)}
+.fm-bdg i,.fm-chip i{font-style:normal}
+[data-tone="warn"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-warn);color:var(--fm-warn-ink);background:color-mix(in srgb,var(--fm-warn) 12%,var(--fm-bg))}
+[data-tone="bad"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-bad);color:var(--fm-bad-ink);background:color-mix(in srgb,var(--fm-bad) 10%,var(--fm-bg))}
+[data-tone="ok"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-ok);color:var(--fm-ok-ink);background:color-mix(in srgb,var(--fm-ok) 10%,var(--fm-bg))}
+[data-tone="own"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-own);color:var(--fm-own-ink);background:color-mix(in srgb,var(--fm-own) 10%,var(--fm-bg))}
+/* messages, empty states, banners, tooltips, toasts */
+.fm-msg{display:flex;flex-direction:column;gap:6px;margin:8px;padding:9px 11px;border:1px solid var(--fm-line);border-left-width:3px;border-radius:var(--fm-radius);background:var(--fm-surface)}
+.fm-msg[data-tone="warn"]{border-left-color:var(--fm-warn)}.fm-msg[data-tone="bad"]{border-left-color:var(--fm-bad)}.fm-msg[data-tone="ok"]{border-left-color:var(--fm-ok)}.fm-msg[data-tone="own"]{border-left-color:var(--fm-own)}
+.fm-msg-t{font-weight:600}
+.fm-empty{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:380px;margin:auto;padding:24px;text-align:center;color:var(--fm-text-muted)}
+.fm-empty h3{margin:0;font:600 15px/1.25 var(--fm-font-display);color:var(--fm-text)}
+.fm-empty .fm-acts{justify-content:center}
+.fm-banner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 10px;border-bottom:1px solid var(--fm-line);background:color-mix(in srgb,var(--fm-own) 8%,var(--fm-surface));font-size:var(--fm-fs-s)}
+.fm-banner[data-tone="warn"]{background:color-mix(in srgb,var(--fm-warn) 13%,var(--fm-surface))}
+.fm-banner[data-tone="bad"]{background:color-mix(in srgb,var(--fm-bad) 10%,var(--fm-surface))}
+.fm-banner>p{flex:1 1 220px}
+.fm-tip{max-width:300px;padding:7px 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow);font-size:var(--fm-fs-s);color:var(--fm-text);white-space:normal}
+.fm-tip ul{margin:4px 0 0;padding-left:16px}
+.fm-tip .fm-acts{margin-top:6px}
+.fm-toast{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:7px 10px;border:1px solid var(--fm-line);border-left:3px solid var(--fm-ok);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow);font-size:var(--fm-fs-s)}
+.fm-toast[data-tone="warn"]{border-left-color:var(--fm-warn)}.fm-toast[data-tone="bad"]{border-left-color:var(--fm-bad)}.fm-toast[data-tone="own"]{border-left-color:var(--fm-own)}
+.fm-toast>p{flex:1 1 180px}
+/* the window's own toast (export and answers of actions) overlays the panes above the status lines: it never pushes them down */
+.fm>div>div:has(>.fm-toast){position:absolute;right:8px;bottom:72px;z-index:40;width:min(420px,calc(100% - 16px))}
+.fm-spin{display:inline-block;flex:none;width:12px;height:12px;border:2px solid var(--fm-line);border-top-color:var(--fm-own);border-radius:50%;animation:fm-rot .8s linear infinite}
+@keyframes fm-rot{to{transform:rotate(360deg)}}
+/* menus and popovers */
+.fm-menu{min-width:210px;padding:4px 0;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow)}
+.fm-menu-h{padding:5px 10px;font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--fm-text-muted)}
+.fm-menu-h>.fm-nm{display:block;text-transform:none;letter-spacing:0}
+.fm-mi{display:flex;align-items:center;gap:8px;width:100%;min-height:28px;padding:4px 10px;border:0;background:none;text-align:left;color:var(--fm-text)}
+.fm-mi:hover,.fm-mi.is-active{background:var(--fm-surface)}
+.fm-mi[aria-disabled="true"]{color:var(--fm-text-muted);opacity:.55;cursor:not-allowed}
+.fm-mi[aria-checked="true"]::after{content:"\2713";margin-left:auto;color:var(--fm-own-ink)}
+.fm-mi .fm-k{margin-left:auto;font:var(--fm-fs-s)/1 var(--fm-font-mono);color:var(--fm-text-muted)}
+.fm-mi-s{display:block;font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-menu hr{margin:4px 0;border:0;border-top:1px solid var(--fm-line)}
+.fm-menu-note{padding:2px 10px 6px 30px;font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-pop{display:flex;flex-direction:column;gap:8px;width:300px;max-width:100%;padding:10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow)}
+.fm-eft{margin:0;padding:8px 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);font:var(--fm-fs-s)/1.55 var(--fm-font-mono);white-space:pre;overflow:auto;color:var(--fm-text)}
+.fm-eft mark{background:color-mix(in srgb,var(--fm-warn) 25%,transparent);color:inherit}
+.fm-sw{position:relative;flex:none;width:30px;height:18px;padding:0;border:1px solid var(--fm-line);border-radius:9px;background:var(--fm-raised)}
+.fm-sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--fm-text-muted);transition:left .15s}
+.fm-sw[aria-checked="true"]{background:var(--fm-own);border-color:var(--fm-own)}
+.fm-sw[aria-checked="true"]::after{left:14px;background:var(--fm-pri-ink)}
+.fm-swl{display:flex;align-items:flex-start;gap:8px;font-size:var(--fm-fs-s)}
+/* status line */
+.fm-status{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:25px;padding:3px 10px;border-top:1px solid var(--fm-line);background:var(--fm-surface);font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-status>.fm-btn{margin-left:auto}
+.fm-dot{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;background:var(--fm-text-muted)}
+.fm-dot[data-tone="ok"]{background:var(--fm-ok)}.fm-dot[data-tone="warn"]{background:var(--fm-warn)}.fm-dot[data-tone="bad"]{background:var(--fm-bad)}
+/* narrow and very narrow */
+@container fmed (max-width:540px){.fm-ed-b{grid-template-columns:minmax(0,1fr)}.fm-ed-b>.fm-sl{border-left:0;border-top:1px solid var(--fm-line)}}
+@container fm (max-width:899px){
+  .fm-main,.fm-main.has-dock{display:flex;flex-direction:column;overflow:auto}
+  .fm-main>.fm-pane{flex:none;overflow:visible}
+  .fm-main>.fm-pane+.fm-pane{border-left:0;border-top:1px solid var(--fm-line)}
+  .fm-main>.fm-tree-pane{position:absolute;left:0;top:0;bottom:0;z-index:12;width:min(300px,86%);overflow:hidden;border-right:1px solid var(--fm-line);box-shadow:var(--fm-shadow)}
+  .fm-main>.fm-tree-pane[data-open="false"]{display:none}
+  .fm-main>.fm-dock{position:sticky;bottom:0;z-index:11;max-height:46%;overflow:hidden;border-top:1px solid var(--fm-line);box-shadow:var(--fm-shadow)}
+  .fm-drawer-btn{display:inline-flex}
+}
+@container fm (max-width:559px){
+  .fm-vtabs{display:flex;border-bottom:1px solid var(--fm-line);background:var(--fm-surface)}
+  .fm-vtabs>.fm-tab{flex:1;height:30px;border-radius:0}
+  .fm-main>.fm-tree-pane{position:static;width:auto;box-shadow:none;border-right:0}
+  .fm-main>.fm-tree-pane[data-open="false"]{display:flex}
+  .fm[data-panel="library"] .fm-main>.fm-pane:not(.fm-tree-pane),.fm[data-panel="editor"] .fm-main>.fm-pane:not(.fm-ed-pane),.fm[data-panel="stats"] .fm-main>.fm-pane:not(.fm-rail-pane){display:none}
+  .fm[data-panel] .fm-main>.fm-dock{display:flex}
+  .fm-drawer-btn{display:none}
+  .fm-bar>.fm-search{order:9;flex-basis:100%}
+}
+@media (prefers-reduced-motion:reduce){.fm *,.fm *::before,.fm *::after{animation:none!important;transition:none!important}}
+/* --- fm group: rail (sha256/16 14bccb45170f3170) --- */
+/* stats rail */
+.fm-rail{display:flex;flex-direction:column;min-height:0;overflow:hidden auto;background:var(--fm-surface)}
+.fm-rail-h{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;padding:7px 10px;border-bottom:1px solid var(--fm-line)}
+.fm-skl{display:inline-flex;align-items:center;gap:6px;font:600 var(--fm-fs)/1.2 var(--fm-font-display)}
+.fm-skl .fm-face{width:18px;height:18px}
+.fm-rail-h>.fm-btn{flex:none;margin-left:auto}
+.fm-skl{flex:1 1 9em;min-width:0}
+.fm-skl>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-rail-h>.fm-chip{display:block;flex:none;line-height:16px}
+.fm-blk{padding:7px 10px;border-bottom:1px solid var(--fm-line)}
+.fm-blk-h{display:flex;align-items:center;gap:6px;margin:0 0 6px;font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fm-text-muted)}
+.fm-blk-h>.fm-flag:first-of-type{margin-left:auto}
+.fm-blk.is-bad{background:color-mix(in srgb,var(--fm-bad) 7%,var(--fm-surface))}
+.fm-blk.is-bad>.fm-blk-h{color:var(--fm-bad-ink)}
+.fm-flag{display:inline-flex;align-items:center;height:17px;padding:0 5px;border:1px dashed var(--fm-text-muted);border-radius:3px;background:none;font:500 var(--fm-fs-s)/1 var(--fm-font-body);letter-spacing:0;text-transform:none;color:var(--fm-text);cursor:help}
+.fm-flag[data-flag="nm"]{border-style:dotted}
+.fm-res{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:2px 8px;margin-bottom:6px}
+.fm-res-k{font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-res-v{justify-self:end;font:var(--fm-fs-s)/1.2 var(--fm-font-mono);font-variant-numeric:tabular-nums}
+.fm-res-v b{font-weight:600}
+.fm-meter{grid-column:1/-1;height:5px;border:1px solid var(--fm-line);border-radius:3px;background:var(--fm-bg);overflow:hidden}
+.fm-meter>i{display:block;width:var(--v,0%);height:100%;background:var(--fm-own);transition:width .2s}
+.fm-res.is-over .fm-meter>i{background:var(--fm-bad)}
+.fm-res.is-soft .fm-meter>i{background:var(--fm-warn)}
+.fm-over{grid-column:1/-1;font-size:var(--fm-fs-s);font-weight:600;color:var(--fm-bad-ink)}
+.fm-res.is-soft .fm-over{color:var(--fm-warn-ink)}
+.fm-big{font:600 18px/1.15 var(--fm-font-display);font-variant-numeric:tabular-nums}
+.fm-big small{font-size:var(--fm-fs-s);font-weight:400;color:var(--fm-text-muted)}
+.fm-kv{display:flex;justify-content:space-between;gap:8px;padding:1px 0;font-size:var(--fm-fs-s)}
+.fm-kv>span{color:var(--fm-text-muted)}
+.fm-kv>b{font:600 var(--fm-fs-s)/1.3 var(--fm-font-mono);font-variant-numeric:tabular-nums}
+.fm-kv.is-over{flex-wrap:wrap}.fm-kv.is-over>b{color:var(--fm-bad-ink)}
+.fm-kv>.fm-over{flex-basis:100%;text-align:right}
+.fm-rgrid{display:grid;grid-template-columns:18px 1fr repeat(4,30px);align-items:center;gap:3px;margin:4px 0;font:var(--fm-fs-s)/1.3 var(--fm-font-mono)}
+.fm-rgrid>span{color:var(--fm-text-muted)}
+.fm-rc{padding:1px 0;border-radius:2px;text-align:center;font-weight:600;color:var(--fm-dark-ink)}
+.fm-rc[data-dmg="em"]{background:var(--fm-r-em)}.fm-rc[data-dmg="th"]{background:var(--fm-r-th)}.fm-rc[data-dmg="ki"]{background:var(--fm-r-ki)}.fm-rc[data-dmg="ex"]{background:var(--fm-r-ex)}
+.fm-rail[aria-busy="true"] .fm-blk{opacity:.42}
+.fm-viol{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
+.fm-viol>li{display:grid;grid-template-columns:12px 1fr;gap:6px;font-size:var(--fm-fs-s)}
+.fm-viol>li::before{content:"\00D7";font-weight:700;color:var(--fm-bad-ink)}
+.fm-viol>li[data-sev="soft"]::before{content:"!";color:var(--fm-warn-ink)}
+/* the what-if table fits the rail: fixed layout, the skill name is cut with an ellipsis, the level columns and fields are narrow */
+.fm-rail .fm-tbl{table-layout:fixed}
+.fm-rail .fm-tbl th,.fm-rail .fm-tbl td{overflow:hidden;text-overflow:ellipsis}
+.fm-rail .fm-tbl th{white-space:normal;overflow-wrap:anywhere;text-overflow:clip;vertical-align:bottom;line-height:1.2}
+.fm-rail .fm-tbl th.n,.fm-rail .fm-tbl td.n{width:5.6em}
+.fm-rail .fm-tbl th:last-child,.fm-rail .fm-tbl td:last-child{width:4.6em}
+.fm-rail .fm-lvl{width:100%;max-width:36px;padding:2px}
+/* ===== (3) board only, not ported: .bd-* chrome, [data-bd-theme] blocks, inline --a / --v / --i values (the plugin sets them from data) ===== */
+*{box-sizing:border-box}
+body{margin:0;background:#0d1117;color:#e6edf3;font:14px/1.45 system-ui,sans-serif}
+.bd-head{padding:18px 24px;border-bottom:1px solid #30363d}.bd-head h1{margin:0 0 6px;font-size:20px}.bd-head p{margin:0 0 4px;max-width:1040px;color:#9da7b3}
+.bd-label{display:inline-block;margin:0 0 8px;padding:2px 8px;border:1px solid #d29922;border-radius:4px;color:#e3b341;font-size:12px}
+.bd-nav{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 24px;border-bottom:1px solid #30363d;background:#0d1117}
+.bd-nav a{padding:2px 9px;border:1px solid #30363d;border-radius:12px;color:#9da7b3;text-decoration:none;font-size:12px}
+.bd-nav a:hover,.bd-nav a:focus-visible{color:#fff;border-color:#8b949e;outline:none}
+.bd-theme{display:inline-flex;margin-left:auto;border:1px solid #30363d;border-radius:6px;overflow:hidden}
+.bd-theme button{padding:3px 10px;border:0;background:none;color:#9da7b3;font:12px system-ui,sans-serif;cursor:pointer}
+.bd-theme button[aria-pressed="true"]{background:#30363d;color:#fff}
+.bd-theme button:focus-visible{outline:2px solid #58a6ff;outline-offset:-2px}
+.bd-board{padding:20px 24px;border-bottom:1px solid #30363d;scroll-margin-top:44px}
+.bd-board h2{margin:0 0 4px;font-size:16px}.bd-board>p{margin:0 0 12px;max-width:1040px;color:#9da7b3}
+.bd-pair{display:flex;flex-wrap:wrap;align-items:flex-start;gap:18px}
+.bd-cell{flex:0 0 auto;max-width:100%}
+.bd-cell>small{display:block;margin-bottom:6px;color:#8b949e;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.bd-frame{position:relative;overflow:hidden;background:var(--fm-window)}
+.bd-frame.is-pad{padding:14px}
+.bd-note{max-width:1040px;margin-top:12px;color:#9da7b3;font-size:13px}.bd-note b,.bd-note code{color:#e6edf3}
+.bd-tag{display:inline-block;align-self:flex-start;margin:0 2px;padding:0 5px;border-radius:3px;background:#d29922;color:#0d1117;font:700 10px/16px ui-monospace,monospace;font-style:normal;letter-spacing:0;text-transform:none;white-space:nowrap;vertical-align:middle}
+.bd-ghost{display:grid;place-items:center;flex:1;margin:10px;border:1px dashed var(--fm-line);border-radius:var(--fm-radius);color:var(--fm-text-muted);font-size:12px;text-align:center}
+.bd-kbd{outline:2px solid var(--fm-own)!important;outline-offset:-2px}
+.bd-stack{display:flex;flex-direction:column;gap:10px}
+.bd-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+.bd-host{width:440px;max-width:100%;padding:14px 16px;border:1px solid var(--fm-line);background:var(--fm-surface);color:var(--fm-text);font:13px/1.45 system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.bd-host h4{margin:0 0 8px;font-size:14px}.bd-host p{margin:0 0 8px;color:var(--fm-text-muted)}.bd-host ul{margin:0 0 8px;padding-left:18px}
+.bd-host .bd-hb{display:flex;justify-content:flex-end;gap:8px}
+.bd-host button{height:28px;padding:0 12px;border:1px solid var(--fm-line);border-radius:4px;background:var(--fm-bg);color:var(--fm-text);font:inherit}
+.bd-host button.pri{border-color:var(--fm-bad);background:var(--fm-bad);color:#030507}
+.bd-frame[data-bd-theme="light"] .bd-host button.pri{color:#fff}
+.bd-host label{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px}
+.bd-hostmark{display:inline-block;margin:0 0 8px;padding:1px 6px;border:1px dashed var(--fm-text-muted);color:var(--fm-text-muted);font-size:11px}
+[data-bd-show="dark"] .bd-cell[data-bd-t="light"],[data-bd-show="light"] .bd-cell[data-bd-t="dark"]{display:none}
+</style></head><body>
+<header class="bd-head"><span class="bd-label">Design board, not product code · drawn 2026-11-09 (P11)</span>
+<h1>Fit manager: damage pattern picker (P11)</h1><p>Which damage the EHP figure assumes. Five patterns, as shipped; the NPC presets are not shown. Every cell is drawn in dark and light.The wording is final; the pick is kept in ui:v1 (plugin-owned, not a host setting).</p></header>
+<nav class="bd-nav" aria-label="Board sections"><a href="#closed">DP-1, DP-3</a><a href="#open">DP-2</a><span class="bd-theme" role="group" aria-label="Themes shown"><button type="button" value="both" aria-pressed="true">Both</button><button type="button" value="dark" aria-pressed="false">Dark</button><button type="button" value="light" aria-pressed="false">Light</button></span></nav>
+<main>
+<section class="bd-board" id="closed"><h2>DP-1 The picker in the Tank block, DP-3 after a choice</h2><p>The Tank block of the stats rail gets one row under the EHP figure: "Damage pattern" and a menu button that names the pattern in use. The button shows the pick kept in <code>ui:v1</code> (plugin-owned, default Uniform damage; not a host setting, see the port note); the old small label "EHP · Uniform damage" of spec 12 moves into this button. The five patterns are exactly the engine's <code>FitDamagePatternId</code> (uniform, em, thermal, kinetic, explosive); the 16 NPC presets wait on an open question and are not shown. Sample EHP figures are invented.</p><div class="bd-pair"><div class="bd-cell"><small>DP-1 · default, closed</small><div class="bd-frame" data-bd-theme="dark" style="width:300px"><div class="fm" data-scheme="dark"><section class="fm-pane fm-rail-pane" aria-label="Stats"><div class="fm-rail"><header class="fm-rail-h"><span class="fm-skl"><span dir="auto">All skills V</span></span><button class="fm-btn is-sm" aria-haspopup="menu">Skills</button></header><div class="fm-blk"><h3 class="fm-blk-h">Damage</h3><div class="fm-big">512 <small>DPS</small></div><div class="fm-kv"><span>Volley</span><b>1,840</b></div></div><div class="fm-blk"><h3 class="fm-blk-h">Tank<button class="fm-flag" data-flag="est" aria-label="Estimated: details">Estimated</button></h3><div class="fm-big">68,400 <small>EHP</small></div><div class="fm-kv"><span>Damage pattern</span><button class="fm-btn is-sm" aria-haspopup="menu" aria-expanded="false">Uniform damage ▾</button></div><div class="fm-rgrid" role="table" aria-label="Resists in percent"><span role="columnheader"></span><span role="columnheader">HP</span><span role="columnheader">EM</span><span role="columnheader">TH</span><span role="columnheader">KI</span><span role="columnheader">EX</span><span>S</span><b>7,840</b><span class="fm-rc" data-dmg="em">72</span><span class="fm-rc" data-dmg="th">80</span><span class="fm-rc" data-dmg="ki">76</span><span class="fm-rc" data-dmg="ex">74</span></div></div></div></section></div></div></div><div class="bd-cell"><small>DP-3 · Thermal chosen (stored in ui:v1), EHP recomputed</small><div class="bd-frame" data-bd-theme="dark" style="width:300px"><div class="fm" data-scheme="dark"><section class="fm-pane fm-rail-pane" aria-label="Stats"><div class="fm-rail"><header class="fm-rail-h"><span class="fm-skl"><span dir="auto">All skills V</span></span><button class="fm-btn is-sm" aria-haspopup="menu">Skills</button></header><div class="fm-blk"><h3 class="fm-blk-h">Damage</h3><div class="fm-big">512 <small>DPS</small></div><div class="fm-kv"><span>Volley</span><b>1,840</b></div></div><div class="fm-blk"><h3 class="fm-blk-h">Tank<button class="fm-flag" data-flag="est" aria-label="Estimated: details">Estimated</button></h3><div class="fm-big">74,900 <small>EHP</small></div><div class="fm-kv"><span>Damage pattern</span><button class="fm-btn is-sm" aria-haspopup="menu" aria-expanded="false">Thermal damage ▾</button></div><div class="fm-rgrid" role="table" aria-label="Resists in percent"><span role="columnheader"></span><span role="columnheader">HP</span><span role="columnheader">EM</span><span role="columnheader">TH</span><span role="columnheader">KI</span><span role="columnheader">EX</span><span>S</span><b>7,840</b><span class="fm-rc" data-dmg="em">72</span><span class="fm-rc" data-dmg="th">80</span><span class="fm-rc" data-dmg="ki">76</span><span class="fm-rc" data-dmg="ex">74</span></div></div></div></section></div></div></div></div><div class="bd-note"><b>Texts.</b> <i class="bd-tag">approved</i> NEW, plugin-owned: row label <code>Damage pattern</code>; button names <code>EM damage</code>, <code>Thermal damage</code>, <code>Kinetic damage</code>, <code>Explosive damage</code> (<code>Uniform damage</code> exists, spec 12). While EHP recomputes the figure is dimmed as for any recompute (spec 12 rule), never mixed with the old one.</div></section>
+
+<section class="bd-board" id="open"><h2>DP-2 The menu open</h2><p>A radio menu (the pattern of the Skills menu, SK-1): the header is the picker's title, one checked item, arrow keys move, Escape closes and returns focus to the button. One note under the items says what changes.</p><div class="bd-pair"><div class="bd-cell"><small>DP-2 · menu open, keyboard focus on Thermal</small><div class="bd-frame" data-bd-theme="dark" style="width:300px"><div class="fm" data-scheme="dark"><section class="fm-pane fm-rail-pane" aria-label="Stats"><div class="fm-rail"><header class="fm-rail-h"><span class="fm-skl"><span dir="auto">All skills V</span></span><button class="fm-btn is-sm" aria-haspopup="menu">Skills</button></header><div class="fm-blk"><h3 class="fm-blk-h">Damage</h3><div class="fm-big">512 <small>DPS</small></div><div class="fm-kv"><span>Volley</span><b>1,840</b></div></div><div class="fm-blk"><h3 class="fm-blk-h">Tank<button class="fm-flag" data-flag="est" aria-label="Estimated: details">Estimated</button></h3><div class="fm-big">68,400 <small>EHP</small></div><div class="fm-kv"><span>Damage pattern</span><button class="fm-btn is-sm" aria-haspopup="menu" aria-expanded="true">Uniform damage ▾</button></div><div class="fm-menu" role="menu" aria-label="Damage pattern for EHP"><div class="fm-menu-h">Damage pattern for EHP</div><button class="fm-mi" role="menuitemradio" aria-checked="true"><span>Uniform damage</span></button><button class="fm-mi" role="menuitemradio" aria-checked="false"><span>EM damage</span></button><button class="fm-mi bd-kbd" role="menuitemradio" aria-checked="false"><span>Thermal damage</span></button><button class="fm-mi" role="menuitemradio" aria-checked="false"><span>Kinetic damage</span></button><button class="fm-mi" role="menuitemradio" aria-checked="false"><span>Explosive damage</span></button><hr><p class="fm-menu-note" style="padding-left:10px">Changes EHP only. DPS and the other numbers stay the same.</p></div><div class="fm-rgrid" role="table" aria-label="Resists in percent"><span role="columnheader"></span><span role="columnheader">HP</span><span role="columnheader">EM</span><span role="columnheader">TH</span><span role="columnheader">KI</span><span role="columnheader">EX</span><span>S</span><b>7,840</b><span class="fm-rc" data-dmg="em">72</span><span class="fm-rc" data-dmg="th">80</span><span class="fm-rc" data-dmg="ki">76</span><span class="fm-rc" data-dmg="ex">74</span></div></div></div></section></div></div></div><div class="bd-cell"><small>DP-2 · menu open, Thermal checked</small><div class="bd-frame" data-bd-theme="dark" style="width:300px"><div class="fm" data-scheme="dark"><section class="fm-pane fm-rail-pane" aria-label="Stats"><div class="fm-rail"><header class="fm-rail-h"><span class="fm-skl"><span dir="auto">All skills V</span></span><button class="fm-btn is-sm" aria-haspopup="menu">Skills</button></header><div class="fm-blk"><h3 class="fm-blk-h">Damage</h3><div class="fm-big">512 <small>DPS</small></div><div class="fm-kv"><span>Volley</span><b>1,840</b></div></div><div class="fm-blk"><h3 class="fm-blk-h">Tank<button class="fm-flag" data-flag="est" aria-label="Estimated: details">Estimated</button></h3><div class="fm-big">74,900 <small>EHP</small></div><div class="fm-kv"><span>Damage pattern</span><button class="fm-btn is-sm" aria-haspopup="menu" aria-expanded="true">Thermal damage ▾</button></div><div class="fm-menu" role="menu" aria-label="Damage pattern for EHP"><div class="fm-menu-h">Damage pattern for EHP</div><button class="fm-mi" role="menuitemradio" aria-checked="false"><span>Uniform damage</span></button><button class="fm-mi" role="menuitemradio" aria-checked="false"><span>EM damage</span></button><button class="fm-mi" role="menuitemradio" aria-checked="true"><span>Thermal damage</span></button><button class="fm-mi" role="menuitemradio" aria-checked="false"><span>Kinetic damage</span></button><button class="fm-mi" role="menuitemradio" aria-checked="false"><span>Explosive damage</span></button><hr><p class="fm-menu-note" style="padding-left:10px">Changes EHP only. DPS and the other numbers stay the same.</p></div><div class="fm-rgrid" role="table" aria-label="Resists in percent"><span role="columnheader"></span><span role="columnheader">HP</span><span role="columnheader">EM</span><span role="columnheader">TH</span><span role="columnheader">KI</span><span role="columnheader">EX</span><span>S</span><b>7,840</b><span class="fm-rc" data-dmg="em">72</span><span class="fm-rc" data-dmg="th">80</span><span class="fm-rc" data-dmg="ki">76</span><span class="fm-rc" data-dmg="ex">74</span></div></div></div></section></div></div></div></div><div class="bd-note"><b>Texts.</b> <i class="bd-tag">approved</i> Header <code>Damage pattern for EHP</code> (the title the host form used to carry, reused). NEW: the note <code>Changes EHP only. DPS and the other numbers stay the same.</code><br><b>Port note (revised 2026-11-09).</b> DP-1 and DP-2: the pick is stored in <code>ui:v1</code> (key <code>damagePattern</code>), not as a setting: <code>damagePattern</code> is not in the manifest and has no entry in the host settings form, so this picker is the only control. One value everywhere, kept across windows and restarts, no per-window state. The menu shows the stored value checked. EHP recomputes from the new value (editor and Fly as).</div></section></main>
+<script>
+/* Board only: draws every cell twice (dark, then light), and the Both / Dark / Light switch. Not ported. */
+(function(){
+var A=['aria-labelledby','aria-describedby','aria-controls','for'];
+document.querySelectorAll('.bd-cell').forEach(function(c){
+ var l=c.cloneNode(true);c.setAttribute('data-bd-t','dark');l.setAttribute('data-bd-t','light');
+ l.querySelectorAll('[data-bd-theme]').forEach(function(f){f.setAttribute('data-bd-theme','light')});
+ l.querySelectorAll('.fm[data-scheme]').forEach(function(f){f.setAttribute('data-scheme','light')});
+ l.querySelectorAll('[id]').forEach(function(e){e.id+='-l'});
+ l.querySelectorAll('[name]').forEach(function(e){e.name+='-l'});
+ l.querySelectorAll(A.map(function(a){return '['+a+']'}).join(',')).forEach(function(e){A.forEach(function(a){var v=e.getAttribute(a);if(v)e.setAttribute(a,v.split(' ').map(function(x){return x+'-l'}).join(' '))})});
+ var s=c.querySelector('small'),t=l.querySelector('small');if(s){s.textContent+=' \u00b7 dark';t.textContent+=' \u00b7 light'}
+ c.after(l)});
+var n=document.querySelector('.bd-theme');
+n.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;document.body.setAttribute('data-bd-show',b.value);n.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))})});
+})();
+</script>
+</body></html>

@@ -1,0 +1,9 @@
+{
+  "id": "dev.evecyno.test.ai",
+  "name": "AI test",
+  "version": "0.1.0",
+  "engines": { "eve-cyno-api": "^1.4" },
+  "main": "index.html",
+  "activationEvents": ["onStartup"],
+  "permissions": { "ai": true, "network": ["https://data.eve-cyno.dev"] }
+}

@@ -1,0 +1,61 @@
+// Throwaway: dumps GetReprocessingYield (50 %) golden rows as JSON. Read-only use of the data module.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+
+	"eve-cyno.dev/go/data/sde"
+)
+
+type c struct{ T, Q int }
+
+func main() {
+	s, err := sde.Open(os.Args[1])
+	if err != nil {
+		panic(err)
+	}
+	defer s.Close()
+	cases := []c{
+		{1230, 10000}, {1230, 250}, {1230, 99}, {62516, 1000}, {1228, 12345}, {22, 500}, {62568, 100}, {1223, 300},
+		{45494, 1000}, {62474, 400}, {11396, 700}, {16264, 5}, {28433, 3}, {30370, 20}, {62399, 7},
+		{25715, 2}, {587, 3}, {17480, 1}, {222, 1250}, {210, 99}, {210, 101}, {34, 1000}, {1230, 100},
+	}
+	type outc struct {
+		TypeID   int      `json:"typeId"`
+		Quantity int      `json:"quantity"`
+		Portion  int      `json:"portion"`
+		Batches  int      `json:"batches"`
+		Left     int      `json:"leftover"`
+		Status   string   `json:"status"`
+		Expected [][2]int `json:"expected"`
+	}
+	type pk struct {
+		Portion   int      `json:"portion"`
+		Materials [][2]int `json:"materials"`
+	}
+	out := []outc{}
+	pack := map[int]pk{}
+	for _, k := range cases {
+		portion := s.PortionSize(k.T)
+		batches, left := k.Q/portion, k.Q%portion
+		o := outc{TypeID: k.T, Quantity: k.Q, Portion: portion, Batches: batches, Left: left}
+		base := s.GetReprocessingYield(k.T, 1, 100)
+		sort.Slice(base, func(i, j int) bool { return base[i][0] < base[j][0] })
+		pack[k.T] = pk{portion, base}
+		if portion > 1 && batches == 0 {
+			o.Status = "below_one_batch"
+		} else if y := s.GetReprocessingYield(k.T, batches, 50.0); len(y) == 0 {
+			o.Status = "not_reprocessable"
+		} else {
+			o.Status = "ok"
+			sort.Slice(y, func(i, j int) bool { return y[i][0] < y[j][0] })
+			o.Expected = y
+		}
+		out = append(out, o)
+	}
+	b, _ := json.MarshalIndent(map[string]any{"cases": out, "pack": pack}, "", " ")
+	fmt.Println(string(b))
+}

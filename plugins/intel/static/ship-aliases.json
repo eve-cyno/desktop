@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "aliases": {
+    "augor": "Augoror",
+    "confesso": "Confessor",
+    "dictors": "group:Interdictor",
+    "drakes": "Drake",
+    "exeq": "Exequror",
+    "gilas": "Gila",
+    "heretics": "Heretic",
+    "hyperions": "Hyperion",
+    "inq": "Inquisitor",
+    "kiki": "Kikimora",
+    "metamorph": "Metamorphosis",
+    "pod": "Capsule",
+    "pods": "Capsule",
+    "probes": "Probe",
+    "retri": "Retribution",
+    "retributions": "Retribution",
+    "ruptures": "Rupture",
+    "shuttle": "group:Shuttle",
+    "shuttles": "group:Shuttle",
+    "vaga": "Vagabond",
+    "vargus": "Vargur"
+  }
+}

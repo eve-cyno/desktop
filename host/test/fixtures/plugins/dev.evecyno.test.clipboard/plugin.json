@@ -1,0 +1,12 @@
+{
+  "id": "dev.evecyno.test.clipboard",
+  "name": "Fixture clipboard",
+  "version": "1.0.0",
+  "engines": {
+    "eve-cyno-api": "^1.0"
+  },
+  "main": "index.html",
+  "permissions": {
+    "clipboard": ["read"]
+  }
+}

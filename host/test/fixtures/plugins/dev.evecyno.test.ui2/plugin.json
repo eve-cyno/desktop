@@ -1,0 +1,12 @@
+{
+  "id": "dev.evecyno.test.ui2",
+  "name": "Fixture UI two",
+  "version": "0.0.1",
+  "engines": { "eve-cyno-api": "^1.0" },
+  "main": "index.html",
+  "activationEvents": ["onCommand:ui2.open"],
+  "contributes": {
+    "commands": [{ "id": "ui2.open", "title": "Open two" }]
+  },
+  "permissions": {}
+}

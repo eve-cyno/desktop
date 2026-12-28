@@ -1,0 +1,643 @@
+/** Error codes a rejected call carries. */
+export type ErrorCode = 'not_permitted' | 'bad_params' | 'not_found' | 'unavailable' | 'timeout' | 'rate_limited' | 'too_large' | 'service_conflict' | 'internal';
+/** Shape a rejected call carries. */
+export interface HostError {
+    code: ErrorCode;
+    message: string;
+}
+/** A capability a plugin can test for in `host.capabilities().features`. */
+export type Feature = 'characters' | 'esi' | 'logs' | 'storage' | 'commands' | 'settings' | 'status' | 'tile' | 'services' | 'notifications' | 'clipboard' | 'windows' | 'overlays' | 'thumbnails' | 'hotkeys' | 'theme' | 'ai' | 'account' | 'files';
+/** A property of `eveCyno`: every feature, plus `host` which is always there. */
+export type Namespace = 'host' | Feature;
+export interface Capabilities {
+    /** Host API version. */
+    api: string;
+    /** True when the namespace exists for this plugin: granted by the user and implemented by this host. */
+    features: Record<Feature, boolean>;
+    /** Interfaces this plugin may call, interface id -> installed version. */
+    services: Record<string, string>;
+}
+export interface CharacterInfo {
+    id: number;
+    name: string;
+}
+export interface EsiGetParams {
+    characterId: number;
+    path: string;
+}
+export interface EsiResult {
+    status: number;
+    body: unknown;
+}
+export interface GamelogLine {
+    characterId: number;
+    line: string;
+}
+/**
+ * Texts a plugin shows in the host UI (status text, tooltip, tile text and context) are plain one-line text: no newline, no
+ * control, bidi or zero-width characters, at least one visible character. A text that breaks the rule is `bad_params`.
+ */
+export interface StatusItemParams {
+    /** One of the ids in `contributes.statusItems`; any other id is `not_found`. */
+    id: string;
+    /** 1 to 80 characters. */
+    text: string;
+    /** 1 to 200 characters. */
+    tooltip?: string;
+    /** One of the plugin's own command ids (clicking the item runs it); any other id is `not_found`. */
+    command?: string;
+}
+/** How the host marks a tile: `normal` is plain, `attention` and `alert` draw the eye (1.0.0-beta.4; replaces `info | warn | alert`). */
+export type TileSeverity = 'normal' | 'attention' | 'alert';
+/**
+ * The summary on the plugin's tile (1.0.0-beta.4). Longer text is cut to the limit and ends with "…"; more than 3 lines,
+ * a control character or an unknown severity is `bad_params`. Every call replaces the whole summary.
+ */
+export interface TileSummaryParams {
+    /** 1 to 40 characters. */
+    title?: string;
+    /** At most 3 lines of 1 to 60 characters. */
+    lines?: string[];
+    /** Default `normal`. */
+    severity?: TileSeverity;
+    /** 1 to 8 characters. */
+    badge?: string;
+}
+/** Namespaces the host reserves but does not implement in API 1.0 yet; `features.<name>` stays false. */
+export type Reserved = Record<string, never>;
+export interface HostNamespace {
+    capabilities(): Promise<Capabilities>;
+}
+/** A named set of characters the user made in the host. Member ids only: no character names. */
+export interface CharacterGroup {
+    id: string;
+    name: string;
+    /** Only the characters this plugin may see (its grant, and the vault). */
+    characterIds: number[];
+}
+export interface CharactersNamespace {
+    list(): Promise<CharacterInfo[]>;
+    /** The user's character groups, each narrowed to the characters this plugin may see; a group with none of them is left out. */
+    groups(): Promise<CharacterGroup[]>;
+}
+/** Needs `permissions.characters` other than `none` and at least one granted scope in `permissions.esi`. */
+export interface EsiNamespace {
+    get(params: EsiGetParams): Promise<EsiResult>;
+}
+/** A kind of EVE client log. The manifest's `permissions.logs` lists the kinds a plugin asks for. */
+export type LogKind = 'gamelogs' | 'chatlogs';
+/**
+ * Needs `permissions.characters` other than `none` and a `permissions.logs` kind that the user granted and this host streams.
+ * API 1.0 streams `gamelogs` only; the namespace is absent for a plugin granted `chatlogs` alone.
+ */
+export interface LogsNamespace {
+    /**
+     * Starts the gamelog stream; lines arrive through `onLine`. A kind that is not in the plugin's grant (or that the host does not
+     * stream yet, such as `chatlogs` in API 1.0) fails with `not_permitted`, like a method that does not exist.
+     */
+    subscribe(params: {
+        kind: LogKind;
+    }): Promise<true>;
+    onLine(handler: (line: GamelogLine) => void): void;
+}
+/** A text change on the system clipboard. */
+export interface ClipboardChange {
+    text: string;
+}
+/**
+ * Present when the plugin was granted `permissions.clipboard: ["read"]`. Text only.
+ *
+ * Call `subscribe()` once per page, then handle `onChanged`. The user decides per plugin whether the clipboard is watched (default: off):
+ * `subscribe()` answers `{ enabled: false }` while it is off, and events start when the user switches it on; nothing needs to be
+ * subscribed again. The host reads the clipboard every 500 ms, only while at least one subscribed plugin is switched on.
+ *
+ * An event is a change from now on: the text on the clipboard when watching starts is not sent. A text longer than 16 KiB (UTF-8) is not
+ * sent. Nothing is sent while an EVE sign-in is in progress (the clipboard may carry the user's password), and the text on the clipboard when
+ * the sign-in ends counts as already seen. A copy that carries the password-manager hint is withheld: detection is checked on Linux for a hint written by Electron (no automatic test covers real password managers) and not verified on Windows yet, and managers that set no hint (browser extensions) are not covered. macOS delivers no clipboard events at all (fail closed). Subscriptions are per page: one ends with the page.
+ */
+export interface ClipboardNamespace {
+    subscribe(): Promise<{
+        enabled: boolean;
+    }>;
+    onChanged(handler: (change: ClipboardChange) => void): void;
+}
+/**
+ * Small, config-like data kept by the host for this plugin (bulk data belongs in IndexedDB inside the plugin's own page,
+ * which lives in its own isolated partition).
+ *
+ * - Keys match `[A-Za-z0-9._:-]{1,128}` and must not start with `__` (reserved for the host); anything else is `bad_params`.
+ * - Values are strict JSON: null, booleans, finite numbers (`-0` is stored as `0`), strings, arrays and plain objects. Anything
+ *   else (a function, `BigInt`, `undefined`, `NaN`, a `Date`, a cycle) is `bad_params`.
+ * - A value is at most 1 MiB as JSON (`too_large`). The whole store is limited by `permissions.storage.quotaMB` (default 5,
+ *   at most 20), which also counts the host's own data for this plugin such as its settings; a write past it is `too_large`
+ *   and changes nothing.
+ * - `get` of a missing key resolves `null`.
+ * - Every node of a value lies at most 64 levels below its root (a scalar inside 64 nested arrays passes, inside 65 it is `bad_params`); an own `__proto__` key is `bad_params`; every value within 1 MiB passes the node rule.
+ * - Writes are acknowledged once they are in memory and reach the disk within 250 ms (at once when the plugin is unloaded or
+ *   the app quits); a crash can lose the last 250 ms.
+ * - `unavailable` when the file is locked by another program, and for `set` and `delete` after the host failed to write
+ *   the file (disk full, no permission): reads keep working and writes resume once a retry (every 5 s) succeeds.
+ */
+export interface StorageNamespace {
+    get(params: {
+        key: string;
+    }): Promise<unknown>;
+    set(params: {
+        key: string;
+        value: unknown;
+    }): Promise<true>;
+    delete(params: {
+        key: string;
+    }): Promise<boolean>;
+    keys(): Promise<string[]>;
+}
+export interface CommandsNamespace {
+    /** Runs one of this plugin's own commands (`contributes.commands`): the plugin gets its own `onCommand` event. Another id is `not_found`. */
+    execute(params: {
+        id: string;
+    }): Promise<true>;
+    /** The user (or the command palette, or a status item) invoked one of this plugin's commands. */
+    onCommand(handler: (command: {
+        id: string;
+    }) => void): void;
+}
+export interface SettingsNamespace {
+    /**
+     * All settings: the `default` of each property of `contributes.settings`, overlaid with what the user set. Only the user
+     * changes settings (in the host UI); a value is checked against the contributed schema before it is stored.
+     */
+    get(): Promise<Record<string, unknown>>;
+    /** A setting was changed by the user; read the new value with `get()`. */
+    onChanged(handler: (change: {
+        key: string;
+    }) => void): void;
+}
+export interface StatusNamespace {
+    set(params: StatusItemParams): Promise<true>;
+}
+export interface TileNamespace {
+    /**
+     * The host shows at most one update per plugin every 2 seconds: later calls inside the window are coalesced and the
+     * newest one is shown when the window ends. The last summary is kept across restarts.
+     */
+    setSummary(params: TileSummaryParams): Promise<void>;
+    /** Title-bar context text, 1 to 30 characters. */
+    setContext(params: {
+        text: string;
+    }): Promise<true>;
+}
+/**
+ * Inter-plugin services. The host brokers every call: the consumer needs the user's consent for that provider
+ * (`permissions.services`), params and results are checked against the provider's contributed schemas, and only JSON crosses.
+ * A call fails with `not_permitted` (no consent, no installed provider for the interface, another provider than the consented one,
+ * a version outside the consented range),
+ * `not_found` (unknown method), `bad_params`, `too_large` (over 256 KiB), `rate_limited` (8 calls in flight per consumer,
+ * 20 per second per consumer and provider), `timeout` (30 s), `unavailable` (the provider crashed or is gone) or `internal`
+ * (the provider failed or returned a result that breaks its schema).
+ */
+export interface ServicesNamespace {
+    /** Calls `method` of `interface` (an id such as `intel.hostiles`). `params` defaults to `{}`. */
+    call(params: ServiceCallParams): Promise<unknown>;
+    /**
+     * Provider side: answers calls to a method of an interface this plugin contributes (`contributes.services[]`). Handlers are
+     * keyed by interface and method, so two interfaces may both have a method `get`. A call that arrives before its handler is
+     * registered waits up to 2 s for it, then fails with `not_found`. `consumer` is the id
+     * of the calling plugin, attested by the host. A thrown (or rejected) `{ code, message }` reaches the caller only when `code`
+     * is `bad_params`, `not_found`, `unavailable` or `internal` (any other code becomes `internal`); the message is cut at 200
+     * characters. The return value must be JSON that matches the method's `result` schema.
+     */
+    handle(iface: string, method: string, handler: (params: unknown, consumer: string) => unknown | Promise<unknown>): void;
+}
+export interface ServiceCallParams {
+    interface: string;
+    method: string;
+    params?: unknown;
+}
+/** A rectangle in DIP (device-independent pixels), in virtual-screen coordinates. */
+export interface Rect {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+/**
+ * `client`: an EVE client with a character. `login`: an EVE client at the character-selection screen. `other`: a window of an
+ * application the user added in the host settings (its title is never given to plugins).
+ */
+export type WindowKind = 'client' | 'login' | 'other';
+export interface WindowInfo {
+    /** The window's id: stable while the window lives. Pass it to `focus` and `minimize`. */
+    id: number;
+    kind: WindowKind;
+    /**
+     * An opaque, per-plugin identifier of the character (`client` windows only, `null` otherwise). The same character gives the same
+     * key for this plugin across windows and restarts; another plugin gets another key. Use it to remember per-character state.
+     */
+    key: string | null;
+    /**
+     * The character's name. Present only for a plugin that cannot send data out: no `permissions.network` host, no consumed service
+     * (`permissions.services`), no provided service (`contributes.services`) because the services broker relays data to other
+     * plugins, and neither `permissions.ai` nor `permissions.account`. Any other plugin gets `key` only.
+     */
+    character?: string;
+    /** Present only when the user's vault holds the character and the plugin may see it (`permissions.characters`). */
+    characterId?: number;
+    active: boolean;
+    minimized: boolean;
+    bounds: Rect;
+}
+export interface DisplayInfo {
+    id: number;
+    bounds: Rect;
+    workArea: Rect;
+    scaleFactor: number;
+    primary: boolean;
+}
+/**
+ * The EVE windows on the desktop. Present when the plugin was granted any of `windowThumbnails`, `hotkeys` or `overlays`.
+ *
+ * Window changes are sent as events to a plugin that called `subscribe()`; the host polls only while at least one plugin is
+ * subscribed. Subscriptions are per page: one ends with the page that made it (reload, crash or stop; an overlay page's with its overlay).
+ *
+ * `focus`, `focusLastOther` and `minimize` of the active window each need a user gesture in the plugin's own page: a mouse
+ * press or a non-repeating key press, at most 1 second before the call (one gesture, one call; a plugin keeps at most 4).
+ * Without one they fail with `not_permitted` ("no user gesture"). Minimizing a window that is not active needs none.
+ * An id that is not a listed window is `not_found`.
+ */
+export interface WindowsNamespace {
+    list(): Promise<WindowInfo[]>;
+    displays(): Promise<DisplayInfo[]>;
+    /**
+     * Starts `onChanged`, `onActiveChanged` and `onDisplaysChanged` events for this page. Events report changes from now on: call `list()`
+     * after `subscribe()` for the current state.
+     */
+    subscribe(): Promise<true>;
+    focus(params: {
+        id: number;
+    }): Promise<true>;
+    /** At most 64 ids (`too_large`). */
+    minimize(params: {
+        ids: number[];
+    }): Promise<true>;
+    /** Focuses the last window that was active and is not an EVE window listed here (`not_found` when there is none). */
+    focusLastOther(): Promise<true>;
+    onChanged(handler: (windows: WindowInfo[]) => void): void;
+    /** `id` is the active listed window, or `null` when another application is active. */
+    onActiveChanged(handler: (event: {
+        id: number | null;
+    }) => void): void;
+    onDisplaysChanged(handler: (displays: DisplayInfo[]) => void): void;
+}
+export interface OverlayCreateParams {
+    /** One of the ids in `contributes.overlays`: it names the plugin page (`entry`) the overlay shows. */
+    type: string;
+    /**
+     * A name the host remembers the overlay's position under (1 to 64 of `A-Za-z0-9._:-`; at most 256 keys per plugin). Creating an
+     * overlay with a key that was used before puts it where it was last placed, as long as that spot is still on a display.
+     */
+    key?: string;
+    /**
+     * Where to open it when no remembered position applies (size 32x18 to 4096x4096). If it is not on a display, the default is used instead:
+     * 384x216, cascaded from the top-left of the primary display.
+     */
+    bounds?: Rect;
+    /** Mouse input passes through the overlay to the window below. Default false. */
+    clickThrough?: boolean;
+    /** The id of another open overlay of this plugin to stack this one over. It then moves by the same amount whenever that overlay is moved. */
+    above?: number;
+}
+export interface OverlayInfo {
+    id: number;
+    type: string;
+    key: string | null;
+    bounds: Rect;
+    /** What the plugin asked for. The host hides an overlay for a while without changing this: while it lies over an active EVE-Cyno window or a permission prompt, and while a host dialog is up. */
+    visible: boolean;
+}
+/**
+ * Overlay windows: small transparent windows of the plugin's own, always on top and never focused (a click on one does not take
+ * focus from the game). Each shows one of the plugin's pages (`contributes.overlays`), which has this same `eveCyno` object.
+ * Present when the plugin was granted `overlays`.
+ *
+ * Overlays belong to the plugin's main page: a reload, crash or stop of that page closes all of them, with no event. A plugin has at
+ * most 64 overlays (`too_large`). `bounds` are DIP in virtual-screen coordinates, 32x18 to 4096x4096; `setBounds` needs them on a display.
+ * A move the host makes itself (a display went away, or the user reset its saved spot in Settings) is not remembered under the key; only your own `setBounds` is.
+ *
+ * `onClosed` and `onMoved` are delivered to the main page only, not to overlay pages (as are `commands.onCommand` and `settings.onChanged`).
+ */
+export interface OverlaysNamespace {
+    create(params: OverlayCreateParams): Promise<OverlayInfo>;
+    /** Moves or resizes up to 64 overlays in one call. All of them are checked first: nothing moves when one is refused. */
+    setBounds(params: {
+        items: {
+            id: number;
+            bounds: Rect;
+        }[];
+    }): Promise<true>;
+    update(params: {
+        id: number;
+        visible?: boolean;
+        clickThrough?: boolean;
+    }): Promise<true>;
+    /** Moves the overlay (and the overlays stacked over it) to the front of the other overlays. */
+    raise(params: {
+        id: number;
+    }): Promise<true>;
+    /** Closes the overlay and the overlays stacked over it. */
+    close(params: {
+        id: number;
+    }): Promise<true>;
+    list(): Promise<OverlayInfo[]>;
+    /** In an overlay page: that overlay. In the main page: `null`. */
+    self(): Promise<OverlayInfo | null>;
+    /**
+     * An overlay closed: by `close`, by the system (`closed`) or because its page crashed (`crashed`). Not sent when the main page itself reloads,
+     * crashes or stops. The main page and the overlay pages share one renderer process, so a renderer crash is the main page's: no event then.
+     */
+    onClosed(handler: (event: {
+        id: number;
+        reason: 'closed' | 'crashed';
+    }) => void): void;
+    /** The host moved the overlay: its display went away, or the user reset its saved spot in Settings. */
+    onMoved(handler: (event: {
+        id: number;
+        bounds: Rect;
+    }) => void): void;
+}
+export interface ThumbnailAttachParams {
+    /** An overlay of this plugin (any of its pages may attach to it). */
+    overlayId: number;
+    /** A window id from `windows.list()`. */
+    windowId: number;
+    /** DIP, relative to the overlay's content: at least 16x9 and inside the overlay. */
+    rect: Rect;
+    /** 0.2 to 1. Default 1. */
+    opacity?: number;
+    /** 1 to 30 (frames per second on Linux). Default 15. */
+    fps?: number;
+}
+export interface ThumbnailPointer {
+    slotId: number;
+    type: 'down' | 'up' | 'move' | 'enter' | 'leave' | 'wheel';
+    /** The button that changed (0 left, 1 middle, 2 right); -1 for a move. */
+    button: number;
+    /** The buttons held (bit 0 left, bit 1 right, bit 2 middle). */
+    buttons: number;
+    /** DIP, relative to the slot. */
+    x: number;
+    y: number;
+    /** DIP on the screen: stays meaningful while the overlay moves under the pointer. */
+    screenX: number;
+    screenY: number;
+    ctrl: boolean;
+    shift: boolean;
+    alt: boolean;
+    meta: boolean;
+    /** Only for `wheel`. */
+    deltaY?: number;
+}
+export type ThumbnailState = 'live' | 'unavailable' | 'closed';
+/** A slot's state (`thumbnails.onState`). */
+export type ThumbnailStateEvent = {
+    slotId: number;
+    state: ThumbnailState;
+    /**
+     * 1.0.0-beta.7, only with `live`: the slot is larger than its window now (the window shrank, or the host moved the overlay to a display
+     * with a larger scale), so the host draws the whole window at this size (DIP), at most 1:1 and centred in the slot. Shrink the slot or
+     * the overlay to it, or leave it: a `live` without `clamped` follows when the window is large enough again.
+     */
+    clamped?: {
+        width: number;
+        height: number;
+    };
+};
+/**
+ * Live thumbnails of EVE windows inside your overlays. Present when the plugin was granted `windowThumbnails`.
+ *
+ * A slot is a rectangle of one of your overlays that the host paints with the live window. The host draws it on top of your overlay
+ * page and in a view of its own: your page never receives the pixels (no stream, no canvas), only the pointer events over the slot.
+ * Draw around the slot; to draw over it, open a second overlay with `above`.
+ *
+ * A thumbnail is always the whole window, never cropped or magnified (`bad_params` otherwise): the overlay that holds a slot lies fully on
+ * one display, the slot lies fully inside its overlay (an `overlays.setBounds` that would clip it is refused), and the slot is at most as
+ * large as its window's client area in physical pixels (1:1 at most; smaller is a zoom out). A slot that is larger than its window later
+ * (the window shrank) is drawn at most 1:1 and reported with `clamped` (see `ThumbnailStateEvent`).
+ *
+ * At most 32 slots per plugin (`too_large`). A slot ends with its overlay and with the page that attached it (a reload, crash or stop
+ * ends it, with no event). A pointer press (`down`) over a slot counts as a user gesture for `windows.focus` and `windows.minimize`.
+ * `move` events are limited to 60 per second per slot; the last move before an `up` is always delivered. Events go to the page that attached.
+ */
+export interface ThumbnailsNamespace {
+    /** `not_found` for an overlay that is not yours or a window that is not listed. */
+    attach(params: ThumbnailAttachParams): Promise<{
+        slotId: number;
+    }>;
+    /**
+     * Changes the slot. Passing `windowId` points the slot at that (listed) window again, which also restarts a slot that reported `closed`
+     * or `unavailable`.
+     */
+    update(params: {
+        slotId: number;
+        rect?: Rect;
+        opacity?: number;
+        fps?: number;
+        windowId?: number;
+    }): Promise<true>;
+    detach(params: {
+        slotId: number;
+    }): Promise<true>;
+    onPointer(handler: (event: ThumbnailPointer) => void): void;
+    /**
+     * `live`: pixels are flowing (with `clamped` when the window is drawn smaller than the slot). `unavailable`: the host could not capture
+     * the window, or the capture stopped; `update({ slotId, windowId })` starts it again. `closed`: the window left the list; the slot stays
+     * until you detach it or `update` it with a listed `windowId`. Sent once per change (a new or ended `clamped` is a change).
+     */
+    onState(handler: (event: ThumbnailStateEvent) => void): void;
+}
+export interface HotkeyBinding {
+    /** Your name for the binding (`^[a-z][A-Za-z0-9.-]{0,63}$`), unique in one `register` call. It comes back in `onPressed`. */
+    id: string;
+    /**
+     * Modifiers `Control` (or `Ctrl`), `Alt` and `Shift`, then one key, joined by `+` and not case-sensitive: `Control+Alt+Shift+F9`.
+     * Keys: F1 to F24, A to Z, 0 to 9 and Num0 to Num9. A letter or a top-row digit needs a modifier; an F key does not, and since
+     * 1.0.0-beta.7 neither does a numpad key (`Num5` alone is a chord). Modifiers alone, `Super` and a second key are `invalid`.
+     * Num0 to Num9 are the keypad digits with NumLock on: such a chord fires with NumLock on; with NumLock off the key goes to the focused
+     * window (the game included) as its other meaning (an arrow, Home, End, PgUp, PgDn, Insert). On Windows a numpad chord with `Shift`
+     * does not fire (with NumLock on, Windows turns Shift and a keypad digit into that other key). Note: on Linux, F13 to F24 often have no X keysym (evdev maps them to `XF86Tools` and similar keys), so such a
+     * chord cannot be grabbed; use F1 to F12, a letter or a digit with modifiers where you can.
+     */
+    chord: string;
+    /**
+     * Optional (1.0.0-beta.6): the words Settings shows for the binding instead of its `id`: 1 to 40 characters (code points), not blank,
+     * with no control, format (bidi, zero-width, soft hyphen, tag), lone surrogate or line and paragraph separator character (Unicode Cc, Cf,
+     * Cs, Zl, Zp), else `bad_params`. The host shows it to the user only; it never comes back in a result.
+     */
+    label?: string;
+}
+export interface HotkeyResult {
+    id: string;
+    /** The chord in its canonical spelling (`Control+Alt+Shift+Key`); for `invalid`, the text you sent. */
+    chord: string;
+    ok: boolean;
+    /**
+     * `taken`: another plugin holds the chord, or an earlier binding of the same call has it. `invalid`: not a chord. `os_refused`: the system refused it (another program holds it, the key
+     * does not exist on this keyboard, or the portal failed). `unsupported`: hotkeys do not exist on this operating system.
+     */
+    reason?: 'taken' | 'invalid' | 'os_refused' | 'unsupported';
+    /** The host's choice for the chord: `x11` (a key grab) or `portal` (the desktop's shortcut portal) on Linux, `win32` on Windows. */
+    path?: 'x11' | 'portal' | 'win32';
+    /**
+     * Portal only: the user (or the desktop) has given the shortcut a trigger. `false` means the binding exists but nothing fires until the user
+     * assigns a key in the system's shortcut settings.
+     */
+    assigned?: boolean;
+}
+/**
+ * Global hotkeys: a chord that works while the game has the focus. Present when the plugin was granted `hotkeys`.
+ *
+ * One press is one `onPressed`, however long the key is held (the host filters auto-repeat). A press is a user gesture for the page that
+ * registered it, like a click: `windows.focus` in the handler works (once per press). A chord that no plugin holds is the host's to
+ * place: on Linux the host grabs the key itself and uses the desktop's portal only when the grab fails (or the user chose the portal);
+ * on Windows it uses RegisterHotKey. The host never reads other keystrokes and never sends input.
+ *
+ * Hotkeys belong to the plugin's main page: `register` is refused from an overlay page, and a reload, crash or stop of the main page
+ * releases every chord, with no event. At most 64 bindings (`too_large`); a malformed binding or a repeated id is `bad_params`.
+ */
+export interface HotkeysNamespace {
+    /**
+     * Replaces your whole set of bindings. The answer has one result per binding, in order; a chord that is refused does not fail the
+     * call. A chord you registered before and register again stays registered without a gap. Passing `[]` releases everything.
+     * On the portal path the call can wait for the system's shortcut dialog, for minutes.
+     */
+    register(params: {
+        bindings: HotkeyBinding[];
+    }): Promise<HotkeyResult[]>;
+    /** The results of your last `register`, as they are now. */
+    list(): Promise<HotkeyResult[]>;
+    /** Releases every chord of this plugin. */
+    clear(): Promise<true>;
+    onPressed(handler: (event: {
+        id: string;
+    }) => void): void;
+}
+/**
+ * Present when the plugin was granted `permissions.notifications: true`. The host draws the notification (a toast and an entry in its
+ * notification panel) and owns its buttons: Open, Mute <your plugin> and Dismiss. A plugin cannot add buttons or run code from one.
+ *
+ * `title` is at most 60 characters and `body` at most 200; a longer text is cut and ends with "…" (counted in code points). Both are plain
+ * one-line text (no newline, control, bidi or zero-width characters); anything else, or an unknown severity, is `bad_params`.
+ * At most 3 notifications at once, then one every 10 seconds; more is `rate_limited`. A plugin the user muted gets no toast and its
+ * notifications are listed as read; `show` still resolves. The host keeps the newest 50 notifications in memory. `onOpened` runs when the
+ * user opens one of your notifications (the Open button, or the entry in the panel); the plugin is started first when it is not running.
+ */
+export interface NotificationsNamespace {
+    show(params: {
+        title: string;
+        body?: string;
+        severity?: TileSeverity;
+    }): Promise<{
+        id: string;
+    }>;
+    onOpened(handler: (event: {
+        id: string;
+    }) => void): void;
+}
+/**
+ * Present when the plugin was granted `permissions.files` (1.1.0). The host shows its own OS dialog; the plugin never learns a path or a
+ * file name. Main page only (`not_permitted` from an overlay page). Each call needs a mouse press or a non-repeating key press in the
+ * plugin's main page at most 1 second before it (a thumbnail click or a hotkey press does not count): one gesture, one dialog, else
+ * `not_permitted` ("no user gesture"). One dialog per plugin at a time (`rate_limited`). Overlays are hidden while the dialog is up.
+ * `extensions`: 1 to 4 of the data extensions json, txt, csv, md, xml, yaml, yml, log; default ["txt"] (anything else is `bad_params`).
+ * `suggestedName`: 1 to 64 characters (counted in code points) of display text (no control, bidi or zero-width character), none of
+ * / \ : * ? " < > |, not starting with a dot, not ending with a dot or a space, not a Windows device name (CON, PRN, AUX, NUL, COM0-9,
+ * LPT0-9, alone or with an extension). Its own extension (after the last dot, any case) must be one of the data extensions above; a name
+ * without a dot gets the first of `extensions` (`layout` -> `layout.json`). Anything else is `bad_params`.
+ * `text`: at most 1 MiB as UTF-8 (`too_large`), valid Unicode (a lone surrogate is `bad_params`). The 2 MiB limit on the params of one
+ * call is checked first, in the page, so a text far over 1 MiB can fail there (also `too_large`, "params larger than 2 MiB"); a text of at
+ * most 1 MiB always passes it. The file holds the text as UTF-8 with no BOM and the line endings as given.
+ * `saveText` resolves false when the user cancels; the file is replaced atomically. `openText` resolves null when the user cancels; a
+ * picked file over 1 MiB is `too_large`, one that is not UTF-8 text (or not a regular file) is `unavailable`. One leading BOM is dropped;
+ * line endings come as they are in the file (CRLF stays CRLF). Reading or writing the picked file may take at most 30 seconds (a hung
+ * network drive): then `unavailable` (a write that finishes later may still replace the file). The dialog itself has no time limit.
+ */
+export interface FilesNamespace {
+    /** Text only: writes `text` (at most 1 MiB as UTF-8) to the file the user picks in the save dialog. */
+    saveText(params: {
+        suggestedName: string;
+        text: string;
+        extensions?: string[];
+    }): Promise<boolean>;
+    /** Text only: the content of the file the user picks in the open dialog (UTF-8, at most 1 MiB), never its path or name. */
+    openText(params?: {
+        extensions?: string[];
+    }): Promise<string | null>;
+}
+/**
+ * The host theme as a plugin view sees it (1.0.0-beta.5). The twelve colours are opaque `#rrggbb`. There is no host accent: plugins never draw with ice. `own` is your plugin's palette colour under the theme.
+ */
+export interface ThemeInfo {
+    /** `cyno`, or `pkg:<package id>/<theme id>`. */
+    id: string;
+    name: string;
+    scheme: 'dark' | 'light';
+    density: 'normal' | 'compact';
+    colors: {
+        /** The window behind everything. */
+        window: string;
+        /** The page background. */
+        background: string;
+        /** Cards and panels on the background. */
+        surface: string;
+        /** Raised surfaces (inputs, chips). */
+        raised: string;
+        line: string;
+        text: string;
+        textMuted: string;
+        textDim: string;
+        ok: string;
+        warn: string;
+        bad: string;
+        /** Your plugin's own palette colour (the one on its tile) under this theme. */
+        own: string;
+    };
+    /** The base corner radius in px. */
+    radius: number;
+    /** The resolved CSS font stacks (names only: the host does not give out font files, so bundle the fonts you need). */
+    fonts: {
+        display: string;
+        body: string;
+        mono: string;
+    };
+}
+/**
+ * Read-only. `get` answers the current theme; `onChanged` runs when the user switches theme, accent or fonts. The scheme also
+ * drives `prefers-color-scheme` in your page. No CSS is injected into plugin pages.
+ */
+export interface ThemeNamespace {
+    get(): Promise<ThemeInfo>;
+    onChanged(handler: (theme: ThemeInfo) => void): void;
+}
+export interface EveCyno {
+    host: HostNamespace;
+    storage: StorageNamespace;
+    commands: CommandsNamespace;
+    settings: SettingsNamespace;
+    status: StatusNamespace;
+    tile: TileNamespace;
+    theme: ThemeNamespace;
+    characters?: CharactersNamespace;
+    esi?: EsiNamespace;
+    logs?: LogsNamespace;
+    services?: ServicesNamespace;
+    clipboard?: ClipboardNamespace;
+    windows?: WindowsNamespace;
+    overlays?: OverlaysNamespace;
+    thumbnails?: ThumbnailsNamespace;
+    hotkeys?: HotkeysNamespace;
+    notifications?: NotificationsNamespace;
+    files?: FilesNamespace;
+    ai?: Reserved;
+    account?: Reserved;
+}
+/** The host-provided `eveCyno` global of the current plugin page. */
+export declare function getEveCyno(): EveCyno;

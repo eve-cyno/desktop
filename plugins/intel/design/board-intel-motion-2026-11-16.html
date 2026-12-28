@@ -1,0 +1,165 @@
+<!-- source: claude-design-artifact design-system version 1794793094-3543 project/eve-cyno/project/board-intel-motion.html sha256 c77222c33f47dac51e6404acc6c23c2a0fccca09d8b6a0598627964e7e6f2ab9 -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board, delta: dev.evecyno.intel, motion for the Intel page (proposal M12 of desktop-motion.html, artifact version 1794694839-62ec, accepted 2026-11-16). Drawn 2026-11-16. Task 0 of the desktop motion plan.
+ Not ported. Intel's tests pin plugin-intel.html and board-intel-p2.html (1794682686-c858); this board replaces neither. The block between "<style>\n" and the "board scaffolding" marker is ported, appended to the plugin CSS.
+Everything between "<style>\n" and "board scaffolding only (bd-*)" is the delta, in the plugin's own names: tokens on .in-root, the three levels, four keyframes, the rule group. The block <style id="bd-base"> repeats rules of plugin-intel.html unchanged, board only, so the demo has something to move.
+Plugin pages get no host CSS: the tokens are the plugin's own copies of --dur-1, --dur-3, --dur-cue, --dur-mark, --motion, --loop and --ease-out of tokens.css; every host name is replaced (mo-in > in-in, mo-mark > in-mark, mo-ring > in-ring, mo-ring-b > in-ring-b, --dur-1 > --in-dur-1, and so on); nothing else changed from lines 225-233 of desktop-motion.html.
+  --in-motion and --in-loop are kept so the three levels read the same as the host's; no rule of this group reads them (Intel has no loop and no travel).
+Levels: the plugin reads the resolved level from data-motion="full|reduced|off" on .in-root (the host's eveCyno.theme value; the plugin writes it, as it writes data-scheme). With no data-motion the system setting decides (the @media rule): Reduced.
+  Full: a new row fades in (120 ms) and carries an edge mark in its kind's colour (red report, green clear) that holds 660 ms and fades by 1.2 s; the rows below shift by the one layout a new row costs today, with no slide; a band item that changes state fades its dot (240 ms) and sends one ring (480 ms).
+  Reduced: the row fade and the mark stay; no ring; the dot fades in 120 ms. Off: instant (durations 0 ms), no mark, no ring.
+data-new="a" goes on a new .in-row; data-rev="a|b" goes on a .in-band-item whose state changed in place (the two values name twin keyframes, so the ring plays again). The chevron keeps its 150 ms turn, as today. No smooth scroll; a reader who scrolled away from the top keeps the place.
+Cost class: Compositor (opacity and transform), plus one layout per new row, as today.
+Demo: one pane per level; each has its own buttons; nothing plays by itself. The board's own script builds the markup the plugin emits. All systems, ships, channels and times are sample data.
+Classes used (in-*): in-root in-row in-val in-band-item (rules); in-sprite in-ico in-band in-lab in-sub in-feed in-row-main in-age in-count in-sys in-ships in-tags in-chan in-chev (demo markup, as plugin-intel.html)
+data-t hooks (tests select these): none new (the rules select classes and data attributes only; the demo markup carries none)
+data-state values: listening deaf ok on (on .in-band-item, as plugin-intel.html)
+Other data attributes: data-motion (full reduced off) on .in-root, new; data-new (a), data-rev (a b), data-kind (report clear), data-scheme as plugin-intel.html
+Board only (not ported): classes bd-*, [data-bd-theme] blocks, the block <style id="bd-base">, the board script.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intel motion</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style id="bd-base">
+/* Board only, not ported: the base rules this motion delta sits on, copied unchanged from plugin-intel.html, so the demo draws as the plugin does. */
+html,body{margin:0;height:100%;background:var(--in-bg)}
+.in-root{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;box-sizing:border-box;container-type:inline-size;background:var(--in-bg);color:var(--in-text);font:13px/1.4 var(--in-font-body)}
+.in-root *,.in-root *::before,.in-root *::after{box-sizing:border-box}
+.in-root button,.in-root input,.in-root select,.in-root textarea{font:inherit;color:inherit}
+.in-root button{cursor:pointer}
+.in-root :focus-visible{outline:2px solid var(--in-own);outline-offset:1px}
+.in-sprite{position:absolute;width:0;height:0}
+.in-ico{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.in-band{display:flex;flex:none;background:var(--in-surface);border-bottom:1px solid var(--in-line)}
+.in-band-item{display:flex;flex:1 1 0;flex-direction:column;gap:3px;min-width:0;padding:8px 12px;border-right:1px solid var(--in-line)}
+.in-band-item:last-child{border-right:0}
+.in-lab{font:500 11px/1.2 var(--in-font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--in-text-dim)}
+.in-val{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600}
+.in-val::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--in-dot,var(--in-text-dim))}
+.in-band-item[data-state="listening"],.in-band-item[data-state="ok"],.in-band-item[data-state="on"]{--in-dot:var(--in-ok)}
+.in-band-item[data-state="quiet"]{--in-dot:var(--in-text-muted)}
+.in-band-item[data-state="deaf"],.in-band-item[data-state="missing"],.in-band-item[data-state="problem"],.in-band-item[data-state="none"]{--in-dot:var(--in-warn)}
+.in-band-item[data-state="deaf"] .in-val,.in-band-item[data-state="missing"] .in-val,.in-band-item[data-state="problem"] .in-val{color:var(--in-warn)}
+.in-sub{font-size:12px;line-height:1.3;color:var(--in-text-muted);overflow-wrap:anywhere}
+.in-link{align-self:flex-start;padding:0;border:0;background:none;color:var(--in-own);font-size:12px;text-decoration:underline}
+.in-tools{display:flex;flex:none;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--in-line)}
+.in-select{height:28px;max-width:60%;padding:0 6px;background:var(--in-bg);border:1px solid var(--in-line);border-radius:var(--in-radius);color:var(--in-text-muted)}
+.in-open{margin-left:auto;font:400 12px/1 var(--in-font-mono);color:var(--in-text-muted);font-variant-numeric:tabular-nums}
+.in-feed{flex:1 1 0;min-height:0;margin:0;padding:0;overflow:auto;list-style:none}
+.in-row{border-bottom:1px solid var(--in-line)}
+.in-row-main{display:grid;grid-template-columns:40px 48px 104px minmax(0,1fr) 104px 112px 16px;align-items:center;gap:8px;width:100%;min-height:36px;padding:4px 12px;border:0;background:none;text-align:left}
+.in-row-main:hover{background:var(--in-raised)}
+.in-age{font:400 12px/1 var(--in-font-mono);color:var(--in-text-muted);font-variant-numeric:tabular-nums}
+.in-count{font:600 14px/1 var(--in-font-mono);font-variant-numeric:tabular-nums;color:var(--in-bad)}
+.in-row[data-kind="clear"] .in-count{color:var(--in-ok)}
+.in-row[data-kind="follow-up"] .in-count{color:var(--in-text-dim)}
+.in-row[data-kind="ambiguous"] .in-count{color:var(--in-warn)}
+.in-sys{font:600 14px/1.2 var(--in-font-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-row[data-kind="follow-up"] .in-sys{font-weight:500;color:var(--in-text-muted)}
+.in-ships{min-width:0;color:var(--in-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-tags{display:flex;justify-content:flex-end;gap:4px;min-width:0;overflow:hidden}
+.in-tag{padding:1px 5px;border:1px solid var(--in-line);border-radius:var(--in-radius);font:500 11px/1.3 var(--in-font-mono);color:var(--in-text-muted)}
+.in-chan{min-width:0;font-size:12px;color:var(--in-text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-chev{color:var(--in-text-dim);transition:transform .15s}
+.in-row[data-open="1"] .in-chev{transform:rotate(90deg)}
+.in-chip{height:24px;padding:0 8px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-bg);color:var(--in-text);font:500 12px/1 var(--in-font-mono)}
+.in-chip:hover{border-color:var(--in-own)}
+.in-chip:disabled{opacity:.45;cursor:default;border-color:var(--in-line)}
+</style>
+<style>
+/* ===== plugin CSS (ported byte for byte): reads only --in-*. Delta of 2026-11-16: motion (a new row, the band), tokens and levels under the in- prefix. ===== */
+.in-root{--in-dur-1:120ms;--in-dur-3:240ms;--in-dur-cue:480ms;--in-dur-mark:1200ms;--in-motion:1;--in-loop:running;--in-ease-out:cubic-bezier(0.22, 1, 0.36, 1)}
+.in-root[data-motion="reduced"]{--in-motion:0;--in-dur-1:120ms;--in-dur-3:120ms;--in-dur-cue:0ms;--in-dur-mark:1200ms;--in-loop:paused}
+.in-root[data-motion="off"]{--in-motion:0;--in-dur-1:0ms;--in-dur-3:0ms;--in-dur-cue:0ms;--in-dur-mark:0ms;--in-loop:paused}
+@media (prefers-reduced-motion:reduce){.in-root:not([data-motion]){--in-motion:0;--in-dur-3:120ms;--in-dur-cue:0ms;--in-loop:paused}}
+@keyframes in-in{from{opacity:0}}
+@keyframes in-mark{0%,55%{opacity:1}100%{opacity:0}}
+@keyframes in-ring{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(3.4)}}
+@keyframes in-ring-b{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(3.4)}}
+.in-row{position:relative}
+.in-row[data-new]{animation:in-in var(--in-dur-1) linear}
+.in-row[data-new]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--in-bad);opacity:0;animation:in-mark var(--in-dur-mark) linear}
+.in-row[data-new][data-kind="clear"]::before{background:var(--in-ok)}
+.in-val{position:relative}
+.in-val::before{transition:background-color var(--in-dur-3) linear}
+.in-band-item[data-rev] .in-val::after{content:"";position:absolute;left:-1px;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;border:1px solid var(--in-dot,var(--in-text-dim));opacity:0;animation:in-ring var(--in-dur-cue) var(--in-ease-out)}
+.in-band-item[data-rev="b"] .in-val::after{animation-name:in-ring-b}
+
+/* ===== board scaffolding only (bd-*): not ported ===== */
+*{box-sizing:border-box}
+html,body{height:auto}
+html{background:#0d1017}
+body{margin:0;padding:28px 24px 60px;background:#0d1017;color:#c9d3e3;font:14px/1.5 system-ui,sans-serif}
+.bd-head{max-width:1000px;margin:0 auto 24px}
+.bd-head .eb{font:600 11px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:#8ea0bd}
+.bd-head h1{margin:6px 0 6px;font:600 24px/1.2 system-ui,sans-serif;color:#f1f5fb}
+.bd-head p{margin:0;color:#a9b6cc;max-width:760px}
+.bd-board{max-width:1000px;margin:0 auto 36px}
+.bd-cap{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-bottom:8px}
+.bd-cap b{color:#f1f5fb;font-weight:600}
+.bd-cap span{color:#9fb0c9;font-size:13px}
+.bd-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
+.bd-play{height:26px;padding:0 10px;border:1px solid #2a3340;border-radius:6px;background:#141a24;color:#e8eef7;font:500 12px/1 system-ui,sans-serif;cursor:pointer}
+.bd-play:hover{border-color:#8fd3f0}
+.bd-play:focus-visible{outline:2px solid #8fd3f0;outline-offset:2px}
+.bd-lbl{color:#9fb0c9;font-size:12.5px}
+.bd-frame{max-width:100%;border:1px solid #2a3340;border-radius:8px;overflow:hidden}
+.bd-multi{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.bd-cell{min-width:0;max-width:100%}
+.bd-note{margin:0 0 10px;color:#a9b6cc;font-size:13px;max-width:900px}
+.bd-tbl{display:grid;grid-template-columns:130px minmax(0,1fr);border:1px solid #2a3340;border-radius:6px;overflow:hidden;font-size:13px;max-width:1000px}
+.bd-tbl > div{padding:6px 10px;border-top:1px solid #1d2531;min-width:0;overflow-wrap:anywhere}
+.bd-tbl > .bd-th{border-top:0;background:#141a24;color:#9fb0c9;font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+.bd-tbl .bd-m,.bd-mono{font-family:ui-monospace,monospace;font-size:12px;color:#8fd3f0}
+[data-bd-theme="dark"]{--in-window:#080b11;--in-bg:#0b0f17;--in-surface:#121a28;--in-raised:#1b2638;--in-line:#2a3a55;--in-text:#e8eef7;--in-text-muted:#8595b0;--in-text-dim:#7e8da9;--in-ok:#6ed878;--in-warn:#ffb84d;--in-bad:#ff5b6a;--in-own:#7d8bff;--in-radius:2px;--in-font-display:"Space Grotesk",system-ui,sans-serif;--in-font-body:"Space Grotesk",system-ui,sans-serif;--in-font-mono:"JetBrains Mono",ui-monospace,monospace}
+[data-bd-theme="light"]{--in-window:#eff1f5;--in-bg:#ffffff;--in-surface:#f4f5f9;--in-raised:#e6e9ef;--in-line:#ccd0da;--in-text:#1f2330;--in-text-muted:#4c5266;--in-text-dim:#5c6378;--in-ok:#1a7f2e;--in-warn:#8f5b00;--in-bad:#c4182c;--in-own:#3a4bd6;--in-radius:2px;--in-font-display:"Space Grotesk",system-ui,sans-serif;--in-font-body:"Space Grotesk",system-ui,sans-serif;--in-font-mono:"JetBrains Mono",ui-monospace,monospace}
+</style></head>
+<body>
+<svg class="in-sprite" aria-hidden="true" focusable="false"><defs>
+<symbol id="in-i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+</defs></svg>
+<header class="bd-head"><div class="eb">Plugin delta board &middot; dev.evecyno.intel</div><h1>Intel: motion (M12)</h1><p>A new report fades in with an edge mark and no slide; a band change sends one ring. One pane per level. Sample data only.</p></header>
+<section class="bd-board" id="in-levels"><div class="bd-cap"><b>M12 &middot; feed and status band, three levels</b><span>press the buttons in each pane; a report arrives alternately as a report (red mark) and a clear (green mark)</span></div>
+<div class="bd-multi">
+<div class="bd-cell"><p class="bd-lbl"><b>Full</b> &middot; row fade and edge mark; the band dot fades and one ring goes out</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="row">A report arrives</button><button type="button" class="bd-play" data-play="deaf">The channel goes deaf</button><button type="button" class="bd-play" data-play="listening">Listening again</button><button type="button" class="bd-play" data-play="reset">Reset</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:760px;height:300px"><div class="in-root" data-motion="full" data-scheme="dark">
+<div class="in-band"><div class="in-band-item" data-chan="1" data-state="listening"><span class="in-lab">Channels</span><span class="in-val">Listening</span><span class="in-sub">2 channels, last line 14:02</span></div><div class="in-band-item" data-state="ok"><span class="in-lab">Map</span><span class="in-val">Ready</span><span class="in-sub">Reports show on the map</span></div><div class="in-band-item" data-state="on"><span class="in-lab">Clipboard</span><span class="in-val">On</span><span class="in-sub">A copied report is read</span></div></div>
+<ul class="in-feed"><li class="in-row" data-kind="report"><button type="button" class="in-row-main"><span class="in-age">2m</span><span class="in-count">+4</span><span class="in-sys">1DQ1-A</span><span class="in-ships">Loki, Sabre</span><span class="in-tags"></span><span class="in-chan">Intel South</span><svg class="in-ico in-chev"><use href="#in-i-chev"/></svg></button></li><li class="in-row" data-kind="clear"><button type="button" class="in-row-main"><span class="in-age">6m</span><span class="in-count">clr</span><span class="in-sys">T5ZI-S</span><span class="in-ships"></span><span class="in-tags"></span><span class="in-chan">Intel South</span><svg class="in-ico in-chev"><use href="#in-i-chev"/></svg></button></li><li class="in-row" data-kind="report"><button type="button" class="in-row-main"><span class="in-age">9m</span><span class="in-count">+1</span><span class="in-sys">PUIG-F</span><span class="in-ships">Stiletto</span><span class="in-tags"></span><span class="in-chan">pasted</span><svg class="in-ico in-chev"><use href="#in-i-chev"/></svg></button></li></ul></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Reduced</b> &middot; row fade and edge mark stay; no ring</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="row">A report arrives</button><button type="button" class="bd-play" data-play="deaf">The channel goes deaf</button><button type="button" class="bd-play" data-play="listening">Listening again</button><button type="button" class="bd-play" data-play="reset">Reset</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:760px;height:300px"><div class="in-root" data-motion="reduced" data-scheme="dark">
+<div class="in-band"><div class="in-band-item" data-chan="1" data-state="listening"><span class="in-lab">Channels</span><span class="in-val">Listening</span><span class="in-sub">2 channels, last line 14:02</span></div><div class="in-band-item" data-state="ok"><span class="in-lab">Map</span><span class="in-val">Ready</span><span class="in-sub">Reports show on the map</span></div><div class="in-band-item" data-state="on"><span class="in-lab">Clipboard</span><span class="in-val">On</span><span class="in-sub">A copied report is read</span></div></div>
+<ul class="in-feed"><li class="in-row" data-kind="report"><button type="button" class="in-row-main"><span class="in-age">2m</span><span class="in-count">+4</span><span class="in-sys">1DQ1-A</span><span class="in-ships">Loki, Sabre</span><span class="in-tags"></span><span class="in-chan">Intel South</span><svg class="in-ico in-chev"><use href="#in-i-chev"/></svg></button></li><li class="in-row" data-kind="clear"><button type="button" class="in-row-main"><span class="in-age">6m</span><span class="in-count">clr</span><span class="in-sys">T5ZI-S</span><span class="in-ships"></span><span class="in-tags"></span><span class="in-chan">Intel South</span><svg class="in-ico in-chev"><use href="#in-i-chev"/></svg></button></li><li class="in-row" data-kind="report"><button type="button" class="in-row-main"><span class="in-age">9m</span><span class="in-count">+1</span><span class="in-sys">PUIG-F</span><span class="in-ships">Stiletto</span><span class="in-tags"></span><span class="in-chan">pasted</span><svg class="in-ico in-chev"><use href="#in-i-chev"/></svg></button></li></ul></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Off</b> &middot; instant: no fade, no mark, no ring</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="row">A report arrives</button><button type="button" class="bd-play" data-play="deaf">The channel goes deaf</button><button type="button" class="bd-play" data-play="listening">Listening again</button><button type="button" class="bd-play" data-play="reset">Reset</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:760px;height:300px"><div class="in-root" data-motion="off" data-scheme="dark">
+<div class="in-band"><div class="in-band-item" data-chan="1" data-state="listening"><span class="in-lab">Channels</span><span class="in-val">Listening</span><span class="in-sub">2 channels, last line 14:02</span></div><div class="in-band-item" data-state="ok"><span class="in-lab">Map</span><span class="in-val">Ready</span><span class="in-sub">Reports show on the map</span></div><div class="in-band-item" data-state="on"><span class="in-lab">Clipboard</span><span class="in-val">On</span><span class="in-sub">A copied report is read</span></div></div>
+<ul class="in-feed"><li class="in-row" data-kind="report"><button type="button" class="in-row-main"><span class="in-age">2m</span><span class="in-count">+4</span><span class="in-sys">1DQ1-A</span><span class="in-ships">Loki, Sabre</span><span class="in-tags"></span><span class="in-chan">Intel South</span><svg class="in-ico in-chev"><use href="#in-i-chev"/></svg></button></li><li class="in-row" data-kind="clear"><button type="button" class="in-row-main"><span class="in-age">6m</span><span class="in-count">clr</span><span class="in-sys">T5ZI-S</span><span class="in-ships"></span><span class="in-tags"></span><span class="in-chan">Intel South</span><svg class="in-ico in-chev"><use href="#in-i-chev"/></svg></button></li><li class="in-row" data-kind="report"><button type="button" class="in-row-main"><span class="in-age">9m</span><span class="in-count">+1</span><span class="in-sys">PUIG-F</span><span class="in-ships">Stiletto</span><span class="in-tags"></span><span class="in-chan">pasted</span><svg class="in-ico in-chev"><use href="#in-i-chev"/></svg></button></li></ul></div></div></div>
+</div></section>
+<section class="bd-board" id="in-rules"><div class="bd-cap"><b>Rules</b><span>what the port adds</span></div>
+<div class="bd-tbl"><div class="bd-th">Rule</div><div class="bd-th">Reads</div>
+<div class="bd-m">.in-row[data-new]</div><div>fade <span class="bd-mono">in-in</span> over <span class="bd-mono">--in-dur-1</span>; edge mark <span class="bd-mono">in-mark</span> over <span class="bd-mono">--in-dur-mark</span> in <span class="bd-mono">--in-bad</span> (<span class="bd-mono">--in-ok</span> for a clear)</div>
+<div class="bd-m">.in-val::before</div><div>dot colour transition over <span class="bd-mono">--in-dur-3</span></div>
+<div class="bd-m">.in-band-item[data-rev]</div><div>one ring <span class="bd-mono">in-ring</span> / <span class="bd-mono">in-ring-b</span> over <span class="bd-mono">--in-dur-cue</span>, <span class="bd-mono">--in-ease-out</span></div>
+<div class="bd-m">Waits</div><div>No motion level changes a wait. The feed never slides: a reader who scrolled away keeps the place.</div>
+</div></section>
+<script>
+/* ===== board script (board only): plays the demos ===== */
+(function(){
+'use strict';
+var n=0;
+function row(k,sys,cnt,ships){var li=document.createElement('li');li.className='in-row';li.setAttribute('data-kind',k);li.setAttribute('data-new','a');
+  li.innerHTML='<button type="button" class="in-row-main"><span class="in-age">now</span><span class="in-count"></span><span class="in-sys"></span><span class="in-ships"></span><span class="in-tags"></span><span class="in-chan">Intel South</span><svg class="in-ico in-chev" aria-hidden="true"><use href="#in-i-chev"/></svg></button>';
+  li.querySelector('.in-count').textContent=cnt;li.querySelector('.in-sys').textContent=sys;li.querySelector('.in-ships').textContent=ships;return li}
+function rev(el){el.setAttribute('data-rev',el.getAttribute('data-rev')==='a'?'b':'a')}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-play]');if(!b)return;var c=b.closest('.bd-cell');if(!c)return;
+  var a=b.getAttribute('data-play'),f=c.querySelector('.in-feed'),it=c.querySelector('[data-chan]');
+  if(a==='row'){f.prepend(n++%2?row('clear','PUIG-F','clr',''):row('report','1DQ1-A','+6','Loki, Sabre, Hecate'));while(f.children.length>5)f.lastElementChild.remove();return}
+  if(a==='reset'){c.querySelectorAll('.in-row[data-new]').forEach(function(r){r.remove()});it.removeAttribute('data-rev');it.setAttribute('data-state','listening');it.querySelector('.in-val').textContent='Listening';it.querySelector('.in-sub').textContent='2 channels, last line 14:02';return}
+  if(it.getAttribute('data-state')===a)return;
+  it.setAttribute('data-state',a);
+  it.querySelector('.in-val').textContent=a==='deaf'?'Deaf':'Listening';
+  it.querySelector('.in-sub').textContent=a==='deaf'?'No live log file. Is "Log Chat to File" on?':'2 channels, last line 14:02';
+  rev(it)});
+})();
+</script>
+</body></html>

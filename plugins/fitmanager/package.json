@@ -1,0 +1,9 @@
+{
+  "name": "dev.evecyno.fitmanager",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=4 'build/test/*.test.js' 'build/test/gui/*.test.js'"
+  }
+}

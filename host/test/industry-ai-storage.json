@@ -1,0 +1,79 @@
+{
+ "meta": {
+  "schema": 1,
+  "createdAt": "2026-12-07T08:00:00.000Z",
+  "quotaBytesSeen": 0
+ },
+ "settings": {
+  "assist": true
+ },
+ "fac:01900000-0000-7000-8000-00000000f1f1": {
+  "id": "01900000-0000-7000-8000-00000000f1f1",
+  "label": "Fixture Sotiyo",
+  "kind": "structure",
+  "structureTypeId": 35827,
+  "systemId": 30000021,
+  "security": "null",
+  "rigTypeIds": [],
+  "source": {
+   "label": "user",
+   "systemId": "user",
+   "structureTypeId": "user"
+  }
+ },
+ "proj:01900000-0000-7000-8000-00000000a1a1:rev:1": {
+  "id": "01900000-0000-7000-8000-00000000a1a1",
+  "rev": 1,
+  "baseRev": null,
+  "createdAt": 1796630400000,
+  "sdeBuild": "3682781_20261110",
+  "engineVersion": "2.3.0",
+  "basis": null,
+  "inputsHash": "473236ba6166137bda9d686c8321e5211bce251fdc29da35d04c5605f85f0ff4",
+  "input": {
+   "targets": [
+    {
+     "typeId": 21037,
+     "quantity": 1
+    }
+   ],
+   "pi": "bought",
+   "me": 0,
+   "te": 0,
+   "split": {
+    "maxProductionLimit": false,
+    "thirtyDays": false
+   },
+   "facilities": {
+    "01900000-0000-7000-8000-00000000f1f1": {
+     "structureTypeId": 35827,
+     "rigTypeIds": [],
+     "security": "null",
+     "systemId": 30000021
+    }
+   },
+   "assign": {
+    "activity:1": "01900000-0000-7000-8000-00000000f1f1"
+   },
+   "stockPlaces": [],
+   "reserve": {
+    "reserve": false
+   }
+  }
+ },
+ "proj:index": [
+  {
+   "id": "01900000-0000-7000-8000-00000000a1a1",
+   "name": "Fixture Parts",
+   "status": "active",
+   "priority": 0,
+   "headRev": 1,
+   "createdAt": "2026-12-07T08:00:00.000Z",
+   "summary": {
+    "derived": true,
+    "asOf": "2026-12-07T08:00:00.000Z",
+    "stages": []
+   }
+  }
+ ]
+}

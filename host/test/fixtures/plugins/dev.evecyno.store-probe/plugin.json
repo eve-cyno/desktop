@@ -1,0 +1,10 @@
+{
+  "id": "dev.evecyno.store-probe",
+  "name": "Fixture store probe",
+  "version": "0.0.1",
+  "engines": { "eve-cyno-api": "^1.12" },
+  "main": "index.html",
+  "permissions": {
+    "database": { "quotaMB": 32 }
+  }
+}

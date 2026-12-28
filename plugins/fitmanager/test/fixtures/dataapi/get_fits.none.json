@@ -1,0 +1,4 @@
+{
+  "_note": "NOT VERIFIED. A synthetic get_fits answer for a fit_id the corpus no longer lists: ok true, empty fits (the real server says 'NO FITS FOUND' in text; whether it is ok true or not_found is unknown). Used for LB-14.",
+  "result": { "ok": true, "tool": "get_fits", "text": "NO FITS FOUND", "data": { "total": 0, "fits": [] }, "attribution": [] }
+}

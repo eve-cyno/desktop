@@ -1,0 +1,10 @@
+{
+  "id": "dev.evecyno.test.multiclient",
+  "name": "Multiclient test",
+  "version": "0.1.0",
+  "engines": { "eve-cyno-api": "^1.0" },
+  "main": "index.html",
+  "activationEvents": ["onStartup"],
+  "permissions": { "windowThumbnails": true, "hotkeys": true, "overlays": true },
+  "contributes": { "overlays": [{ "id": "thumb", "entry": "overlay.html" }, { "id": "badge", "entry": "badge.html" }] }
+}

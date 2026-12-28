@@ -1,0 +1,106 @@
+<!-- source: claude-design-artifact design-system version 221 project/eve-cyno/project/board-multiclient-inset-frame.html sha256 9764bd17bcbfb047f636bcb2b56a19e68a672603274e7c8e1260d13fd66554d3 -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board, delta: dev.evecyno.multiclient, the active-client highlight drawn INSET over the picture (ask 2; decision A of q22 and q23, 2026-11-26).
+ Not published to the Artifact yet. Multi-client's tests pin its own boards; this board does not replace them.
+Why: the host paints the live client window ABOVE the thumbnail page, so a ring on the thumbnail page (the old .mc-ov-frame, a border that reserved the highlight width around the picture) is covered or shrinks the picture. The ring now lives on the second, click-through "frame layer" overlay (.mc-ovb), which the host paints above the thumbnail. No host API change.
+Everything between "<style>\n" and "board scaffolding only (bd-*)" is the delta; ported into plugins/multiclient/static/overlay.css as the last group. It also changes base lines of overlay.css, which the plugin test pins by exact replacement (the list is the "Edits to the base" paragraph below).
+Edits to the base (each exact, once): the .mc-ov-frame rule and its active, hl=0 and hover rules are removed; the strip no longer steps in (left:0;right:0, top:0 or bottom:0, was the highlight width); the level rules on .mc-ov-frame are removed and the pulse keyframes stay; the tokens --mc-fr-alert and --mc-fr-attn move from .mc-ov to .mc-ovb-frame; .mc-ovb's --mc-ovb-top and --mc-ovb-bot, the badge corners' left and right offset (4px), their max-width (100% - 8px) and the two-corner max-width (50% - 6px) lose the highlight width; the selection-tick block on .mc-ov-frame::after and the two motion lines for .mc-ov-frame are removed (the data-selected strip box-shadow stays).
+Behaviour: the ring is .mc-ovb-frame, a child of .mc-ovb, covering the whole slot (inset:0, border var(--mc-hl-width), radius var(--mc-radius)). Active: the bound window is the active window. Hover: white ring when not active. data-hl="0" hides only the active colour. Alert: dashed, Attention: dotted, both over an ink under-layer; Full pulses the alert 5 times, Reduced and Off do not. Selected: corner ticks. A closed slot gets no active or status ring; an unavailable slot keeps its ring. No highlight reserves space: the picture is full size at every width.
+Classes used (mc-*): mc-ovb mc-ovb-frame (rules and demo markup, as the plugin); mc-ov-frame (removed from the thumbnail page; the class stays in earlier boards)
+data-t hooks (tests select these): bframe (on .mc-ovb-frame, new)
+data-state values: live unavailable closed (on .mc-ovb-frame, as the thumbnail page); data-level alert attention (as the plugin)
+Other data attributes: data-active data-hover data-selected data-hl on .mc-ovb-frame (as on .mc-ov before); data-motion (as the motion board) on .mc-ovb
+Cost class: Layout and paint of one border box per shown thumbnail, in the layer page; no new window per thumbnail beyond the layer that status badges already used (the cap LIMITS.badgeOverlays applies).
+Board only (not ported): classes bd-*, [data-bd-theme] blocks, the block <style id="bd-base">, the demo.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-client inset frame</title>
+<style id="bd-base">
+/* Board only, not ported: the base rules this delta sits on, as they stand in plugins/multiclient/static/overlay.css after this delta (the frame layer root and the pulse keyframes). */
+.mc-ovb{--mc-st-ink:#05070b;--mc-st-alert:#ff6b78;--mc-st-alert2:#ff9aa4;--mc-st-attn:#ffb84d;--mc-st-ok:#6ed878;--mc-st-rep:#5cc8ff;--mc-st-muted:#b8c3d6;
+  --mc-ovb-top:0px;--mc-ovb-bot:var(--mc-band,0px);
+  position:relative;width:100%;height:100%;overflow:hidden;box-sizing:border-box;container-type:inline-size;pointer-events:none;
+  user-select:none;-webkit-user-select:none;font:600 13px/1.25 var(--mc-font-body)}
+.mc-ovb *,.mc-ovb *::before,.mc-ovb *::after{box-sizing:border-box}
+@keyframes mc-fr-pulse{50%{border-color:color-mix(in srgb,var(--mc-fr-alert) 35%,transparent)}}
+.bd-pic{position:absolute;inset:0;background:linear-gradient(160deg,#1c2a44,#0e1626 60%,#2a1a30)}
+.bd-pic b{position:absolute;left:10px;top:50%;font:500 11px/1 ui-monospace,monospace;color:#8ea0bd}
+</style>
+<style>
+/* ===== board: inset frame 2026-11-26 (board-inset-frame-2026-11-26.html): the highlight ring is drawn INSET over the picture, on the click-through frame layer (the second overlay, .mc-ovb), because the host paints the live slot above the thumbnail page ===== */
+/* The ring is a child of .mc-ovb and covers the whole slot: a wider highlight never shrinks the picture, and with the highlight off nothing is reserved. The strip and the badge corners no longer step in by the highlight width. The level rules come after the highlight rules and have the same weight, so they win over the active, highlight-off and hover borders. The ink under-layer (masked to the border ring) shows through the gaps of the dashes and dots. */
+.mc-ovb-frame{--mc-fr-alert:var(--mc-st-alert);--mc-fr-attn:var(--mc-st-attn);position:absolute;inset:0;border:var(--mc-hl-width,2px) solid transparent;border-radius:var(--mc-radius);pointer-events:none}
+.mc-ovb-frame[data-active="1"]{border-color:var(--mc-hl-color,#4aa3ff)}
+.mc-ovb-frame[data-hl="0"][data-active="1"]{border-color:transparent}
+.mc-ovb-frame[data-hover="1"]:not([data-active="1"]){border-color:rgba(255,255,255,.55)}
+.mc-ovb-frame[data-level][data-state]{background:var(--mc-st-ink);mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0)}
+.mc-ovb-frame[data-level="alert"][data-state]{border-color:var(--mc-fr-alert);border-style:dashed;animation:mc-fr-pulse 1.2s steps(2,jump-none) 5}
+.mc-ovb-frame[data-level="attention"][data-state]{border-color:var(--mc-fr-attn);border-style:dotted}
+/* the alert pulse keeps the levels of the motion board: Full only; Reduced and Off stop it, and, with no level set, the system setting does */
+.mc-ovb[data-motion="reduced"] .mc-ovb-frame[data-level="alert"][data-state],.mc-ovb[data-motion="off"] .mc-ovb-frame[data-level="alert"][data-state]{animation:none}
+@media (prefers-reduced-motion:reduce){.mc-ovb:not([data-motion]) .mc-ovb-frame[data-level="alert"][data-state]{animation:none}}
+/* The selection cue never touches the border colour: four corner ticks in --mc-text with a 1 px --mc-bg under-stroke are painted on the border ring itself (leg 12 px, thickness the highlight width); they replace only the corner 12 px of the ring, the edges keep the highlight or status colour. */
+.mc-ovb-frame[data-selected="1"]::after{content:"";position:absolute;inset:calc(-1 * var(--mc-hl-width,2px));pointer-events:none;--w:var(--mc-hl-width,2px);
+  background:
+    linear-gradient(var(--mc-text),var(--mc-text)) 0 0/12px var(--w) no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 0 0/var(--w) 12px no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 100% 0/12px var(--w) no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 100% 0/var(--w) 12px no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 0 100%/12px var(--w) no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 0 100%/var(--w) 12px no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 100% 100%/12px var(--w) no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 100% 100%/var(--w) 12px no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 0 0/13px calc(var(--w) + 1px) no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 0 0/calc(var(--w) + 1px) 13px no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 100% 0/13px calc(var(--w) + 1px) no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 100% 0/calc(var(--w) + 1px) 13px no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 0 100%/13px calc(var(--w) + 1px) no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 0 100%/calc(var(--w) + 1px) 13px no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 100% 100%/13px calc(var(--w) + 1px) no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 100% 100%/calc(var(--w) + 1px) 13px no-repeat}
+
+/* ===== board scaffolding only (bd-*): not ported ===== */
+*{box-sizing:border-box}
+html,body{height:auto}
+html{background:#0d1017}
+body{margin:0;padding:28px 24px 60px;background:#0d1017;color:#c9d3e3;font:14px/1.5 system-ui,sans-serif}
+.bd-head{max-width:1000px;margin:0 auto 24px}
+.bd-head .eb{font:600 11px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:#8ea0bd}
+.bd-head h1{margin:6px 0 6px;font:600 24px/1.2 system-ui,sans-serif;color:#f1f5fb}
+.bd-head p{margin:0;color:#a9b6cc;max-width:760px}
+.bd-board{max-width:1000px;margin:0 auto 36px}
+.bd-cap{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-bottom:8px}
+.bd-cap b{color:#f1f5fb;font-weight:600}
+.bd-cap span{color:#9fb0c9;font-size:13px}
+.bd-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
+.bd-play{height:26px;padding:0 10px;border:1px solid #2a3340;border-radius:6px;background:#141a24;color:#e8eef7;font:500 12px/1 system-ui,sans-serif;cursor:pointer}
+.bd-play:hover{border-color:#8fd3f0}
+.bd-play:focus-visible{outline:2px solid #8fd3f0;outline-offset:2px}
+.bd-lbl{color:#9fb0c9;font-size:12.5px}
+.bd-frame{max-width:100%;border:1px solid #2a3340;border-radius:8px;overflow:hidden}
+.bd-multi{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.bd-cell{min-width:0;max-width:100%}
+.bd-note{margin:0 0 10px;color:#a9b6cc;font-size:13px;max-width:900px}
+.bd-tbl{display:grid;grid-template-columns:130px minmax(0,1fr);border:1px solid #2a3340;border-radius:6px;overflow:hidden;font-size:13px;max-width:1000px}
+.bd-tbl > div{padding:6px 10px;border-top:1px solid #1d2531;min-width:0;overflow-wrap:anywhere}
+.bd-tbl > .bd-th{border-top:0;background:#141a24;color:#9fb0c9;font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+.bd-tbl .bd-m,.bd-mono{font-family:ui-monospace,monospace;font-size:12px;color:#8fd3f0}
+.bd-frame[data-bd-theme="dark"]{--mc-radius:2px;--mc-hl-width:2px;--mc-hl-color:#4aa3ff;--mc-warn:#ffb84d;--mc-font-body:"Space Grotesk", system-ui, sans-serif;--mc-label-px:12px;background:repeating-linear-gradient(135deg,#0a0e15 0 10px,#0c121b 10px 20px);color-scheme:dark}
+.bd-ovs{display:flex;flex-wrap:wrap;gap:16px;padding:16px;justify-content:center}
+.bd-ov{position:relative;width:250px;height:158px;background:#06080c}
+</style></head>
+<body>
+<header class="bd-head"><div class="eb">Plugin delta board &middot; dev.evecyno.multiclient</div><h1>Multi-client: inset frame</h1><p>The highlight ring is drawn inset, over the picture, on the click-through frame layer. A wider highlight covers more of the picture and never shrinks it. Sample text only.</p></header>
+<section class="bd-board" id="mc-frames"><div class="bd-cap"><b>Ring states</b><span>one thumbnail slot each; the grey block is the live picture</span></div>
+<div class="bd-multi">
+<div class="bd-cell"><p class="bd-lbl"><b>Active</b> &middot; the ring sits over the picture edge; the picture keeps its full size</p><div class="bd-frame" data-bd-theme="dark" style="width:250px"><div class="bd-ov"><div class="bd-pic"><b>picture</b></div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-state="live"></div></div></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Active, wide</b> &middot; a 6 px highlight covers 6 px of the picture; nothing shrinks, nothing is reserved</p><div class="bd-frame" data-bd-theme="dark" style="width:250px"><div class="bd-ov"><div class="bd-pic"><b>picture</b></div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-state="live" style="--mc-hl-width:6px"></div></div></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Hover</b> &middot; a white ring on a slot that is not active</p><div class="bd-frame" data-bd-theme="dark" style="width:250px"><div class="bd-ov"><div class="bd-pic"><b>picture</b></div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-hover="1" data-state="live"></div></div></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Highlight off</b> &middot; the active colour is hidden; the hover ring and the status levels stay</p><div class="bd-frame" data-bd-theme="dark" style="width:250px"><div class="bd-ov"><div class="bd-pic"><b>picture</b></div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-hl="0" data-state="live"></div></div></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Alert</b> &middot; dashed, with the ink under-layer; 5 stepped pulses at Full only</p><div class="bd-frame" data-bd-theme="dark" style="width:250px"><div class="bd-ov"><div class="bd-pic"><b>picture</b></div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-level="alert" data-state="live"></div></div></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Attention</b> &middot; dotted, with the ink under-layer</p><div class="bd-frame" data-bd-theme="dark" style="width:250px"><div class="bd-ov"><div class="bd-pic"><b>picture</b></div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-level="attention" data-state="live"></div></div></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Selected</b> &middot; four corner ticks in the text colour on the ring</p><div class="bd-frame" data-bd-theme="dark" style="width:250px"><div class="bd-ov"><div class="bd-pic"><b>picture</b></div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-selected="1" data-state="live"></div></div></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Unavailable</b> &middot; the ring is drawn for a slot that has no picture; a closed slot gets no active or status ring</p><div class="bd-frame" data-bd-theme="dark" style="width:250px"><div class="bd-ov"><div class="bd-pic"><b>picture</b></div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-state="unavailable"></div></div></div></div></div>
+</div></section>
+</body></html>

@@ -1,0 +1,42 @@
+PASS precondition: Thera is first-party through the seeded install record
+PASS precondition: the probe consumer is not first-party and not built-in
+PASS precondition: no record of the probe in market/installed.json
+PASS Settings: the Thera settings page opens
+ROWS [{"label":"Propose routes","help":"Offer a faster route through Thera or Turnur when there is one.","kind":"toggle","value":"true"},{"label":"Minimum saving","help":"Propose only when the route is at least this many jumps shorter. Each wormhole counts as one extra jump.","kind":"number","value":"5"},{"label":"Allow end of life","help":"A connection under 4 hours left may be proposed.","kind":"toggle","value":"false"},{"label":"Ship size","help":"The largest ship the wormholes must let through. The same setting as Fits my ship.","kind":"select","value":"Large"},{"label":"Hub","help":"","kind":"other","value":""},{"label":"Space","help":"","kind":"select","value":"All space"},{"label":"Fits my ship","help":"","kind":"toggle","value":"false"},{"label":"Hide end of life","help":"Leave out connections with under 4 hours left.","kind":"toggle","value":"false"},{"label":"Sort by","help":"","kind":"other","value":""}]
+PASS step 1: the four proposal rows come first, in order: Propose routes | Minimum saving | Allow end of life | Ship size
+PASS step 1: every proposal row has a help text: 63,104,48,82
+PASS step 1: switch states (Propose routes on, Allow end of life off): true false
+INFO the Settings pane draws 9 Thera rows: Propose routes | Minimum saving | Allow end of life | Ship size | Hub | Space | Fits my ship | Hide end of life | Sort by
+SHIPMENU ["Small","Medium","Large","Extra large","Capital"]
+PASS step 1: Ship size lists Small .. Capital in order: Small | Medium | Large | Extra large | Capital
+PASS step 2: Minimum saving field takes 13
+PASS step 2: the Save button is there and pressed
+PASS step 2: Ship size reads Medium and Minimum saving 13 after Save: Medium / 13
+PASS step 3: no ship select in the filter bar
+PASS step 3: the label reads Fits my ship (Medium) after the Settings change: Fits my ship (Medium)
+PASS step 3: the one plain settings line: Route proposal settings are in Settings, under Thera and Turnur connections.
+PASS step 6: the connections source row is on the Layers panel
+PASS step 6: the source row names a count: 2 connections
+PASS step 6: the hide button takes keyboard focus
+PASS step 6: focus is still on the hide button after a data push
+PASS step 6: hide toggle marks the row hidden: 2 connections hidden
+PASS step 6: show again restores the row: 2 connections
+PASS step 2: Minimum saving 13 reached the Map (saving 12 is not offered): null
+PASS step 2: Minimum saving back to 5 through the form
+PASS step 2: the proposal is back at Minimum saving 5: {"state":"offer","text":"Via Thera: 8 jumps instead of 22 (wormholes, as of 21:12 UTC)."}
+PROPOSAL {"state":"offer","text":"Via Thera: 8 jumps instead of 22 (wormholes, as of 21:12 UTC)."}
+PASS step 4: the one-line proposal with the saving: Via Thera: 8 jumps instead of 22 (wormholes, as of 21:12 UTC).
+PASS step 4: Show draws the proposal
+PASS step 4: showing state lists steps with wormhole legs: showing steps=4
+PASS step 4: one Send next leg under the list and no button of its own on a step: send=1 perStep=0
+PROPOSAL-CONN {"state":"offer","text":"No gate route. Via Thera: 5 jumps (wormholes, as of 21:12 UTC)."}
+PASS step 5: connection-only pair offers "No gate route. Via Thera: N jumps (...)": No gate route. Via Thera: 5 jumps (wormholes, as of 21:12 UTC).
+PASS step 5: Not now gives "No gate route" and an Undo: dismissed / No gate routewith these systems avoided
+PASS step 5: Undo brings the offer back: {"state":"offer","text":"No gate route. Via Thera: 5 jumps (wormholes, as of 21:12 UTC)."}
+NEITHER {"p":null,"head2":"No routewith these systems avoided"}
+PASS step 5: no gate route and no connection route gives "No route": null / No routewith these systems avoided
+PROBE {"ok":false,"code":"internal","message":"connections are accepted only from built-in or first-party plugins"}
+PASS step 7: the probe consumer calling setConnections is refused with the trust message: {"ok":false,"code":"internal","message":"connections are accepted only from built-in or first-party plugins"}
+NOTE step 7: the code the consumer sees is 'internal' (Map throws bad_params)
+PASS step 7: no source row came from the probe: dev.evecyno.thera
+SUMMARY failed=0

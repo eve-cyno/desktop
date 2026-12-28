@@ -1,0 +1,9 @@
+{
+  "_note": "NOT VERIFIED. The shape of the tools() answer for list_fits and get_fits as the plugin assumes it. The argument names (source, ship_name, tag, filament_type for list_fits; ship_name, activity, source, limit, fit_id, include_eft for get_fits) are read from the tool descriptions in eve-cyno-data catalog/catalog.go, not from the live inputSchema of data.eve-cyno.dev. T14 must read dataapi.tools() once against the real host and replace this file. Synthetic descriptions.",
+  "tools": [
+    { "name": "list_fits", "description": "List community fits by exact filters: source, ship, tag or filament.",
+      "inputSchema": { "type": "object", "properties": { "source": { "type": "string" }, "ship_name": { "type": "string" }, "tag": { "type": "string" }, "filament_type": { "type": "string" } } } },
+    { "name": "get_fits", "description": "Community fits for a ship, by activity, cost and source, with author credit.",
+      "inputSchema": { "type": "object", "properties": { "ship_name": { "type": "string" }, "activity": { "type": "string" }, "source": { "type": "string" }, "limit": { "type": "integer" }, "fit_id": { "type": "string" }, "include_eft": { "type": "boolean" } } } }
+  ]
+}

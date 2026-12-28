@@ -1,0 +1,14 @@
+{
+  "name": "dev.evecyno.assets",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && node scripts/test.mjs",
+    "test:large": "node scripts/build.mjs && node scripts/test.mjs --large",
+    "exit:m1": "node scripts/build.mjs && node scripts/m1-exit.mjs",
+    "exit:m2": "node scripts/m2-exit.mjs",
+    "exit:m3": "node scripts/m3-exit.mjs"
+  }
+}

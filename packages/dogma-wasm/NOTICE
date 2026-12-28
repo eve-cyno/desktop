@@ -1,0 +1,12 @@
+EVE-Cyno dogma WASM module (@eve-cyno/dogma-wasm)
+Copyright (c) 2026 Bythlak
+
+EVE Online and all related materials are the property of Fenris Creations. EVE-Cyno is not affiliated with Fenris Creations.
+
+Contact: Discord https://discord.gg/XZzkH38dt9 or in-game eve:Bythlak.
+
+The static data (SDE) inside dogma.wasm is Fenris Creations data, used under the EVE Developer License Agreement. It is not covered by the MIT licence of the code below.
+
+The module computes the fits that a plugin page gives it, like the host fit service. It sends no game input, automates nothing and reads no screen.
+
+worker.js, client.js and the EVE-Cyno code in dogma.wasm are under the PolyForm Strict License 1.0.0 (LICENSE); wasm_exec.js and the Go runtime and standard library are under Go's BSD-3-Clause licence, and the data module code under MIT, both below.

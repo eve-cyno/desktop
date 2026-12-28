@@ -1,0 +1,1219 @@
+<!-- source: claude-design-artifact design-system version 1795032757-8b6a project/eve-cyno/project/desktop-motion.html sha256 87cafa421eb3d8f2274ea5bfb7cd84e41f3ebf45a4718842c442ef0076c61fa8 -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno desktop: motion. PROPOSAL board, drawn 2026-11-14: subtle animations for the desktop app and its plugins,
+the Map included; the cost is measured and the user gets a switch between animations on and off.
+Status: Q1-Q7 decided 2026-11-14. Ported: tokens, switch, M1, M4-M6, M8, M9, M12, M15 (first slice, 2026-11-16/18). Later slice: M2, M3, M7, M10, M11, M13, M14, M16. The plugin delta boards are board-aichat-motion.html (M9), board-intel-motion.html (M12), board-fitmanager-motion.html (M10), board-assets-motion.html (M11) and board-multiclient-motion.html (M13).
+  A ported host rule moves to tokens.css and desktop-host.css. A plugin rule to be ported moves to that plugin's own board first (plugin CSS groups are pinned by hash)
+  and is rewritten there with the tokens under the plugin's prefix; plugins get no host CSS.
+Stylesheets: tokens.css, desktop-host.css, desktop-host-boards.css, as on every canonical desktop-host board. Three blocks of this page's own:
+  <style id="mo-motion">   the proposal for the host: motion tokens, the data-motion levels, the shared keyframes and one rule group per proposal M1 to M8. Port candidates.
+  <style id="mo-plugins">  the plugin panes: per plugin a short excerpt of its own rules (copied from its board; marked) and the proposed motion rules in the plugin's
+                           class names (M9 to M13). Sketches: on this page they read the host token names; in a plugin they read the plugin's own copies.
+  <style id="mo-board">    board only (mo-b-*, the Cyno values a plugin sets from ThemeInfo, the multi-client stand-in, the theme cards of the Settings frame). Not ported.
+Hooks the port needs (named in each board's spec): data-rev="a|b" on an element whose content was replaced in place (the two values name twin keyframes, so the fade runs
+  again), data-new="a|b" on a list row that is new or changed, .mo-leave on a surface that is closing (kept in the DOM for --dur-1), .mo-move on an element that slides to a
+  new cell, .mo-page on the page body the renderer swaps, .snav-mark (one new element in the settings section list), .wait round a loading mark, .busy on the title bar.
+Script: board only. It plays the demos, sets data-motion on <html> from the bar and from the Settings frame, and draws the Map sample: a synthetic graph (not SDE data)
+  with the plugin's strategy, a cached static layer, an overlay per frame and frames only on demand.
+The board follows prefers-reduced-motion itself: with no level picked it resolves to Reduced when the system asks for it. Nothing plays by itself; every demo has a button.
+Cost classes (the tags on each board): Compositor = only transform and opacity change. Paint = a colour or shadow on a small box, no layout. Layout = one layout pass at the
+  start or end, never one per frame. Canvas = frames of the Map's own loop.
+All character, corporation, system and fit names, texts and numbers on this page are sample data.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVE-CYNO Desktop motion, proposal</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="desktop-host.css"><link rel="stylesheet" href="desktop-host-boards.css">
+<style id="mo-motion">
+/* ===== Host rules. The first slice's groups are ported (the repo's desktop-host.css); since B10 the Artifact's own tokens.css and desktop-host.css carry them as well. ===== */
+
+/* ---------- motion tokens (for tokens.css, next to --ease-out and --ease-in-out) ---------- */
+:root, [data-motion="full"] {
+  --dur-1: 120ms;     /* feedback and every exit: hover, press, switch, a text swap, a surface closing */
+  --dur-2: 180ms;     /* small surfaces arriving: menu, toast, palette, page body, a card, the section mark */
+  --dur-3: 240ms;     /* large surfaces and the map camera: dialog, permission prompt, ease to a system */
+  --dur-cue: 480ms;   /* one ring on a mark a few pixels wide, seen in the corner of the eye */
+  --dur-mark: 1200ms; /* the "this row changed" edge mark: holds 660 ms, then fades */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);  /* exits only. Entrances keep --ease-out; a move between two places on screen keeps --ease-in-out */
+  --travel-1: 4px;    /* rows, steps */
+  --travel-2: 8px;    /* surfaces: dialog, palette, toast, page body, card */
+  --motion: 1;        /* 1: things may travel. 0: they change in place */
+  --loop: running;    /* loops (spinner, skeleton, caret, the working mark) run only in Full */
+}
+/* The host writes the resolved level on the root of every host page: data-motion = "full" | "reduced" | "off". Scopes nest, like data-theme. */
+[data-motion="reduced"] { --motion: 0; --dur-1: 120ms; --dur-2: 120ms; --dur-3: 120ms; --dur-cue: 0ms; --dur-mark: 1200ms; --loop: paused; }
+[data-motion="off"]     { --motion: 0; --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; --dur-cue: 0ms; --dur-mark: 0ms; --loop: paused; }
+/* a page the host has not reached yet (first paint) still follows the system */
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion]) { --motion: 0; --dur-2: 120ms; --dur-3: 120ms; --dur-cue: 0ms; --loop: paused; } }
+
+/* ---------- shared keyframes: opacity and transform only. The -b twins restart a fade on an element that stays in the DOM (data-rev, data-new). ---------- */
+@keyframes mo-in     { from { opacity: 0; } }
+@keyframes mo-in-b   { from { opacity: 0; } }
+@keyframes mo-rise   { from { opacity: 0; transform: translateY(calc(var(--travel-2) * var(--motion))); } }       /* arrives from below */
+@keyframes mo-rise-b { from { opacity: 0; transform: translateY(calc(var(--travel-2) * var(--motion))); } }
+@keyframes mo-rise-1 { from { opacity: 0; transform: translateY(calc(var(--travel-1) * var(--motion))); } }
+@keyframes mo-drop   { from { opacity: 0; transform: translateY(calc(var(--travel-2) * var(--motion) * -1)); } }  /* comes out of the bar above it */
+@keyframes mo-pop    { from { opacity: 0; transform: scale(calc(1 - 0.04 * var(--motion))); } }                    /* grows from its anchor corner */
+@keyframes mo-out    { to   { opacity: 0; } }
+@keyframes mo-ring   { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(3.4); } }      /* one ring, once */
+@keyframes mo-ring-b { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(3.4); } }
+@keyframes mo-mark   { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes mo-mark-b { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes mo-wait   { 50% { opacity: .45; } }
+
+/* ---------- feedback (no board of its own): colours over --dur-1; the switch knob moves by transform, not by left ---------- */
+.btn, .qa, .ib, .chip, .ri, .snav .si, .stabs span, .menu .mi, .tb-b, .seg2 span, .opt, .thm, .tog, .rad, .chk, .inp, .sel { transition: color var(--dur-1) linear, background-color var(--dur-1) linear, border-color var(--dur-1) linear; }
+.tog::after { transition: transform calc(var(--dur-1) * var(--motion)) var(--ease-out), background-color var(--dur-1) linear; }
+.tog.on::after { left: 2px; transform: translateX(16px); }
+/* loops that exist today: they run only in Full and rest in their first frame otherwise */
+.i.spin, .cyno-mark.pulse, .watch::before { animation-play-state: var(--loop); }
+/* a lifted row or card (Characters, keyboard lift): its background and shadow follow the level */
+.orow.lift, .card.lift { transition: background-color var(--dur-1) ease-out, box-shadow var(--dur-1) ease-out; }   /* the whole shorthand: it also replaces the older reduced-motion line that set transition: none. The app's pf-sh sweep (.av.px.ld, desktop-host.css) is dead and goes */
+
+/* ---------- Home tile: new summary, new severity ---------- */
+.tile { transition: background-color var(--dur-1) linear, border-color var(--dur-3) var(--ease-out); }
+.tile.alert:not(.lifted) { box-shadow: none; }   /* the glow moves to ::after, so only an opacity changes */
+.tile::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0; box-shadow: 0 0 22px var(--c-bad-glow, rgba(255,91,106,.16)), inset 0 0 0 1px var(--c-bad-wash, rgba(255,91,106,.07)); transition: opacity var(--dur-3) var(--ease-out); }
+.tile.alert::after { opacity: 1; }
+.tile[data-rev] :is(.tt, .tl, .bdg, .sev) { animation: mo-in var(--dur-1) var(--ease-out); }
+.tile[data-rev="b"] :is(.tt, .tl, .bdg, .sev) { animation-name: mo-in-b; }
+
+/* ---------- Home reorder: neighbours slide (the renderer sets the start offset, then adds .mo-move) ---------- */
+.tiles .tile.mo-move { transition: transform calc(var(--dur-2) * var(--motion)) var(--ease-in-out); }
+
+/* ---------- Page and tab changes ---------- */
+.main > .mo-page { animation: mo-rise var(--dur-2) var(--ease-out); }
+.main > .mo-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }   /* the layout of the wrapper the renderer adds */
+.main > .mo-page > * { position: relative; }   /* the host's .main > * { position: relative; } no longer reaches the wrapped children */
+.spage[data-rev] { animation: mo-rise var(--dur-2) var(--ease-out); }
+.spage[data-rev="b"] { animation-name: mo-rise-b; }
+.snav { position: relative; }
+.snav .si { position: relative; }
+.snav:has(> .snav-mark) .si.on { background: none; box-shadow: none; }   /* the mark draws the highlight; a nav without a mark keeps its own */
+.snav-mark { position: absolute; left: 10px; right: 10px; top: 16px; height: 34px; border-radius: var(--radius-lg, 6px); background: color-mix(in srgb, var(--c-ice) 12%, transparent); box-shadow: inset 2px 0 0 var(--c-ice); transform: translateY(calc(var(--at, 0) * 36px)); transition: transform calc(var(--dur-2) * var(--motion)) var(--ease-in-out); pointer-events: none; }
+
+/* ---------- Menus, palette, hover card, dialogs ---------- */
+.menu, .hcard { transform-origin: var(--mo-origin, 0 0); animation: mo-pop var(--dur-1) var(--ease-out); }
+.pal, .npanel { animation: mo-drop var(--dur-2) var(--ease-out); }
+.scrim { animation: mo-in var(--dur-2) linear; }
+.dlg { animation: mo-rise var(--dur-3) var(--ease-out); }
+.scrim.mo-leave, .toast.mo-leave { animation: mo-out var(--dur-1) var(--ease-in) forwards; pointer-events: none; }
+
+/* ---------- Permission prompt ---------- */
+.tb { transition: background-color var(--dur-3) var(--ease-out), border-color var(--dur-3) var(--ease-out); }
+.tb .ctx.rq { animation: mo-in var(--dur-2) linear; }
+.scrim.below > .dlg, .scrim.nb > .dlg { animation-name: mo-drop; }
+
+/* ---------- Toasts (inside the toast's own window) ---------- */
+.toast { animation: mo-rise var(--dur-2) var(--ease-out); }
+.toast[data-edge="top"] { animation-name: mo-drop; }
+
+/* ---------- Loading and empty states ---------- */
+.wait { animation: mo-in var(--dur-2) linear 300ms backwards; }   /* a loading mark shows only when the wait passes 300 ms */
+.skel { animation: mo-wait 1.4s var(--ease-in-out) infinite; animation-play-state: var(--loop); }
+.av.px.ld { animation: mo-wait 1.4s var(--ease-in-out) infinite; animation-play-state: var(--loop); }   /* the portrait placeholder: the same opacity pulse; it replaces the background-position sweep (pf-sh) */
+.empty { animation: mo-in var(--dur-2) linear; }
+
+/* ---------- Top bar status ---------- */
+.sd { position: relative; transition: background-color var(--dur-3) linear, box-shadow var(--dur-3) linear; }
+.sti[data-rev] .sd::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 1px solid var(--sc, var(--c-ok)); opacity: 0; animation: mo-ring var(--dur-cue) var(--ease-out); }
+.sti[data-rev="b"] .sd::after { animation-name: mo-ring-b; }
+.tb .cyno-mark { animation: none; }   /* the title bar mark rests ... */
+.tb.busy .cyno-mark { animation: cyno-pulse 3s var(--ease-in-out) infinite; animation-play-state: var(--loop); }   /* ... and pulses only while the host works */
+</style>
+<style id="mo-plugins">
+/* ===== plugin panes. Each plugin has its own stylesheet and theme variables; nothing here is host CSS. ===== */
+
+/* ---------- AI Chat: excerpt of the plugin CSS (plugin-aichat.html, unchanged) ---------- */
+.ac-root{--ac-r-sm:calc(var(--ac-radius)*1.5);--ac-r-md:calc(var(--ac-radius)*2);--ac-r-lg:calc(var(--ac-radius)*3);
+  --ac-gap:12px;--ac-pad:16px;--ac-ctl:32px;--ac-fs:13px;--ac-fs-s:max(11px,calc(var(--ac-fs) - 2px));--ac-fs-m:max(11px,calc(var(--ac-fs) - 1px));
+  box-sizing:border-box;display:flex;flex-direction:column;container-type:inline-size;background:var(--ac-bg);color:var(--ac-text);font:400 var(--ac-fs)/1.5 var(--ac-font-body);min-height:100%}
+.ac-root *,.ac-root *::before,.ac-root *::after{box-sizing:border-box}
+.ac-ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ac-root button,.ac-root input,.ac-root select,.ac-root textarea{font:inherit;color:inherit}
+.ac-btn{display:inline-flex;align-items:center;gap:6px;height:var(--ac-ctl);padding:0 12px;background:var(--ac-raised);border:1px solid var(--ac-line);border-radius:var(--ac-r-md);font-weight:500;cursor:pointer;white-space:nowrap}
+.ac-btn.ac-sm{height:calc(var(--ac-ctl) - 6px);padding:0 9px;font-size:var(--ac-fs-m)}
+.ac-msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:var(--ac-gap);padding:var(--ac-pad)}
+.ac-msg{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ac-msg[data-role="user"]{align-self:flex-end;max-width:min(82%,640px)}
+.ac-msg[data-role="assistant"]{align-self:stretch;max-width:760px}
+.ac-msg[data-role="user"] .ac-text{padding:8px 12px;background:var(--ac-raised);border:1px solid var(--ac-line);border-radius:var(--ac-r-lg)}
+.ac-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.ac-caret{display:inline-block;width:7px;height:1em;margin-left:2px;vertical-align:-2px;background:var(--ac-own);animation:ac-blink 1s steps(2,start) infinite}
+@keyframes ac-blink{to{visibility:hidden}}
+.ac-writing{display:inline-flex;align-items:center;gap:6px;color:var(--ac-text-muted)}
+.ac-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ac-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ac-step{display:flex;flex-direction:column;gap:5px;min-width:0;padding:6px 10px;background:var(--ac-surface);border:1px solid var(--ac-line);border-radius:var(--ac-r-md)}
+.ac-step-h{display:flex;align-items:center;gap:8px;min-width:0}
+.ac-step-h .ac-ico{color:var(--ac-ok)}
+.ac-step-tool{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--ac-font-mono);font-size:var(--ac-fs-m);font-variant-ligatures:none}
+.ac-step-status{color:var(--ac-text-muted);font-size:var(--ac-fs-m);white-space:nowrap}
+/* ---------- M9 AI Chat: PROPOSAL (sketch) ---------- */
+.ac-step { animation: mo-rise-1 var(--dur-1) var(--ease-out); }
+.ac-foot > * { animation: mo-in var(--dur-1) linear; }
+.ac-caret { animation-play-state: var(--loop); }
+
+/* ---------- Fit manager: excerpt of the plugin CSS (groups core and dock of the Fit manager boards, unchanged) ---------- */
+.fm *,.fm *::before,.fm *::after{box-sizing:border-box}
+.fm button,.fm input,.fm textarea,.fm select{font:inherit;color:inherit}
+.fm p{margin:0}
+.fm-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);color:var(--fm-text);white-space:nowrap}
+.fm-btn.is-sm{height:24px;padding:0 8px;font-size:var(--fm-fs-s)}
+.fm-btn.is-pri{background:var(--fm-own);border-color:var(--fm-own);color:var(--fm-pri-ink);font-weight:600}
+.fm-ib{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:var(--fm-radius);background:none;color:var(--fm-text-muted)}
+.fm-spin{display:inline-block;flex:none;width:12px;height:12px;border:2px solid var(--fm-line);border-top-color:var(--fm-own);border-radius:50%;animation:fm-rot .8s linear infinite}
+@keyframes fm-rot{to{transform:rotate(360deg)}}
+.fm-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fm-dock{display:flex;flex-direction:column;min-height:0;background:var(--fm-surface)}
+.fm-dock-h{display:flex;align-items:center;gap:4px;min-height:34px;padding:4px 8px;border-bottom:1px solid var(--fm-line)}
+.fm-dock-h h2{margin:0 auto 0 0;font:600 var(--fm-fs)/1.2 var(--fm-font-display)}
+.fm-dock-l{display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0;padding:8px;overflow:auto}
+.fm-card{display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:1px solid var(--fm-line);border-left:3px solid var(--fm-own);border-radius:var(--fm-radius);background:var(--fm-bg)}
+.fm-card[data-state="bad"]{border-left-color:var(--fm-bad)}
+.fm-card[data-state="accepted"]{border-left-color:var(--fm-ok)}
+.fm-card[data-state="checking"]{border-left-style:dashed}
+.fm-card-t{font-weight:600}
+.fm-card-m{font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-card-n{font:var(--fm-fs-s)/1.5 var(--fm-font-mono);font-variant-numeric:tabular-nums}
+.fm-card-s{font-size:var(--fm-fs-s)}
+/* ---------- M10 Fit manager: PROPOSAL (sketch) ---------- */
+.fm-card { animation: mo-rise var(--dur-2) var(--ease-out); transition: border-color var(--dur-1) linear; }
+.fm-card-n, .fm-card .fm-acts { animation: mo-in var(--dur-1) linear; }
+.fm-card.mo-move { transition: transform calc(var(--dur-2) * var(--motion)) var(--ease-in-out); }
+.fm-card.mo-leave { animation: mo-out var(--dur-1) var(--ease-in) forwards; pointer-events: none; }
+.fm-spin { animation-play-state: var(--loop); }
+
+/* ---------- Assets: excerpt of the plugin CSS (plugins/assets, unchanged) ---------- */
+.as *,.as *::before,.as *::after{box-sizing:border-box}
+.as-status{position:relative;display:flex;flex-direction:column;gap:2px;padding:6px 12px;border-bottom:1px solid var(--as-line);background:var(--as-bg);font:12px/1.45 var(--as-font-mono);color:var(--as-text-muted);font-variant-numeric:tabular-nums}
+.as-sline{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.as-row{display:grid;grid-template-columns:var(--as-cols);align-items:center;gap:0 12px;height:var(--as-row-h);padding:0 12px;border-bottom:1px solid var(--as-line-soft)}
+.as-cell{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.as-cell[data-num]{text-align:right;font:12px var(--as-font-mono)}
+/* ---------- M11 Assets: PROPOSAL (sketch) ---------- */
+.as-sline[data-rev] { animation: mo-in var(--dur-1) linear; }
+.as-sline[data-rev="b"] { animation-name: mo-in-b; }
+.as-row { position: relative; }
+.as-row[data-new] { animation: mo-in var(--dur-1) linear; }
+.as-row[data-new]::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--as-own); opacity: 0; animation: mo-mark var(--dur-mark) linear; }
+.as-row[data-new="b"]::before { animation-name: mo-mark-b; }
+.as-prog > i { transform-origin: 0 50%; transition: transform calc(var(--dur-2) * var(--motion)) linear; }   /* a bar with a known end: width 100 %, transform: scaleX(done / total) */
+
+/* ---------- Intel: excerpt of the plugin CSS (plugin-intel.html, unchanged) ---------- */
+.in-root{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;box-sizing:border-box;container-type:inline-size;background:var(--in-bg);color:var(--in-text);font:13px/1.4 var(--in-font-body)}
+.in-root *,.in-root *::before,.in-root *::after{box-sizing:border-box}
+.in-root button,.in-root input,.in-root select,.in-root textarea{font:inherit;color:inherit}
+.in-ico{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.in-band{display:flex;flex:none;background:var(--in-surface);border-bottom:1px solid var(--in-line)}
+.in-band-item{display:flex;flex:1 1 0;flex-direction:column;gap:3px;min-width:0;padding:8px 12px;border-right:1px solid var(--in-line)}
+.in-band-item:last-child{border-right:0}
+.in-lab{font:500 11px/1.2 var(--in-font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--in-text-dim)}
+.in-val{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600}
+.in-val::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--in-dot,var(--in-text-dim))}
+.in-band-item[data-state="listening"],.in-band-item[data-state="ok"],.in-band-item[data-state="on"]{--in-dot:var(--in-ok)}
+.in-band-item[data-state="deaf"],.in-band-item[data-state="missing"],.in-band-item[data-state="problem"],.in-band-item[data-state="none"]{--in-dot:var(--in-warn)}
+.in-band-item[data-state="deaf"] .in-val,.in-band-item[data-state="missing"] .in-val,.in-band-item[data-state="problem"] .in-val{color:var(--in-warn)}
+.in-sub{font-size:12px;line-height:1.3;color:var(--in-text-muted);overflow-wrap:anywhere}
+.in-feed{flex:1 1 0;min-height:0;margin:0;padding:0;overflow:auto;list-style:none}
+.in-row{border-bottom:1px solid var(--in-line)}
+.in-row-main{display:grid;grid-template-columns:40px 48px 104px minmax(0,1fr) 104px 112px 16px;align-items:center;gap:8px;width:100%;min-height:36px;padding:4px 12px;border:0;background:none;text-align:left}
+.in-row-main:hover{background:var(--in-raised)}
+.in-age{font:400 12px/1 var(--in-font-mono);color:var(--in-text-muted);font-variant-numeric:tabular-nums}
+.in-count{font:600 14px/1 var(--in-font-mono);font-variant-numeric:tabular-nums;color:var(--in-bad)}
+.in-row[data-kind="clear"] .in-count{color:var(--in-ok)}
+.in-sys{font:600 14px/1.2 var(--in-font-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-ships{min-width:0;color:var(--in-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-tags{display:flex;justify-content:flex-end;gap:4px;min-width:0;overflow:hidden}
+.in-chan{min-width:0;font-size:12px;color:var(--in-text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-chev{color:var(--in-text-dim);transition:transform .15s}
+/* ---------- M12 Intel: PROPOSAL (sketch) ---------- */
+.in-row { position: relative; }
+.in-row[data-new] { animation: mo-in var(--dur-1) linear; }
+.in-row[data-new]::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--in-bad); opacity: 0; animation: mo-mark var(--dur-mark) linear; }
+.in-row[data-new][data-kind="clear"]::before { background: var(--in-ok); }
+.in-val { position: relative; }
+.in-val::before { transition: background-color var(--dur-3) linear; }
+.in-band-item[data-rev] .in-val::after { content: ""; position: absolute; left: -1px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; border: 1px solid var(--in-dot, var(--in-text-dim)); opacity: 0; animation: mo-ring var(--dur-cue) var(--ease-out); }
+.in-band-item[data-rev="b"] .in-val::after { animation-name: mo-ring-b; }
+
+/* ---------- M13 Multi-client overlay: PROPOSAL (sketch). The overlay rules themselves are in plugin-multiclient-overlay.html; the pane below is a stand-in. ---------- */
+.mc-ov-chip, .mc-ov-seg, .mc-ovb-badge { animation: mo-in var(--dur-1) linear; }
+.mc-ov-chip.mo-leave, .mc-ov-seg.mo-leave, .mc-ovb-badge.mo-leave { animation: mo-out var(--dur-1) linear forwards; }
+</style>
+<style id="mo-board">
+/* ===== board only: not ported ===== */
+/* the app's portrait placeholder gradient (desktop-host.css .av.px.ld), without its pf-sh animation, which the M7 rule above replaces */
+.av.px.ld { background: linear-gradient(100deg, var(--c-nebula) 30%, var(--c-nebula-2) 50%, var(--c-nebula) 70%); background-size: 220% 100%; }
+[hidden] { display: none !important; }
+.mo-b-bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; width: 1282px; max-width: 100%; margin: 0 0 36px; padding: 9px 14px; border: 1px solid var(--c-line); background: var(--c-void-2); }
+.mo-b-bar .seg2 span, .mo-b-click, [data-play], [data-mo-set] { cursor: pointer; user-select: none; }
+.mo-b-read { font: 11px var(--f-mono); letter-spacing: .04em; color: var(--c-fg-muted); }
+.mo-b-h2 { font: 500 24px var(--f-display); letter-spacing: -.02em; margin: 64px 0 6px; }
+.mo-b-lead { color: var(--c-fg-muted); margin: 0 0 24px; max-width: 800px; font-size: 14px; }
+.mo-b-prop { display: grid; grid-template-columns: minmax(0, 1fr) 430px; }
+.mo-b-stage { position: relative; min-width: 0; padding: 14px 20px 22px; display: flex; flex-direction: column; gap: 12px; }
+.mo-b-ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 26px; }
+.mo-b-ctl .lbl { margin-left: 6px; }
+.mo-b-spec { border-left: 1px solid var(--c-line); background: var(--c-void-2); padding: 10px 16px 12px; }
+.mo-b-spec .pr2 { grid-template-columns: 70px minmax(0, 1fr); align-items: start; padding: 6px 0; line-height: 1.5; }
+.mo-b-spec .pr2 .lbl { padding-top: 3px; }
+.mo-b-spec b, .mo-b-txt b, .mo-b-tbl b, .mo-b-q b { color: var(--c-fg); font-weight: 500; }
+.mo-b-spec code, .mo-b-txt code, .mo-b-tbl code, .mo-b-q code { font: 11.5px var(--f-mono); color: var(--c-fg); }
+.mo-b-win { position: relative; overflow: hidden; border: 1px solid var(--c-line); flex: none; }
+.mo-b-txt { padding: 18px 22px 22px; }
+.mo-b-txt p { margin: 0 0 12px; max-width: 900px; color: var(--c-fg-muted); font-size: 13.5px; line-height: 1.6; }
+.mo-b-tbl { display: grid; font-size: 12.5px; color: var(--c-fg-muted); line-height: 1.45; }
+.mo-b-tbl > div { padding: 6px 12px 6px 0; border-bottom: 1px dashed var(--c-line-soft); min-width: 0; }
+.mo-b-tbl > .h { font: 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--c-fg-dim); border-bottom: 1px solid var(--c-line); }
+.mo-b-q { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 3px 10px; padding: 11px 0; border-bottom: 1px dashed var(--c-line-soft); font-size: 13px; line-height: 1.55; color: var(--c-fg-muted); max-width: 980px; }
+.mo-b-q .n { font: 600 11px var(--f-mono); color: var(--c-ice-text); padding-top: 3px; }
+.mo-b-q .rec { grid-column: 2; color: var(--c-fg); }
+.mo-b-q .rec .lbl { margin-right: 8px; color: var(--c-ice-text); }
+.mo-b-pane { position: relative; overflow: hidden; border: 1px solid var(--c-line); flex: none; }
+.mo-b-lv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+/* the Cyno values a plugin sets on its root from ThemeInfo (the dark block of the plugin boards) */
+.mo-b-pane.ac { --ac-bg: #0b0f17; --ac-surface: #121a28; --ac-raised: #1b2638; --ac-line: #2a3a55; --ac-text: #e8eef7; --ac-text-muted: #8595b0; --ac-text-dim: #7e8da9; --ac-ok: #6ed878; --ac-warn: #ffb84d; --ac-bad: #ff5b6a; --ac-own: #bc98f9; --ac-radius: 2px; --ac-font-display: var(--f-display); --ac-font-body: var(--f-body); --ac-font-mono: var(--f-mono); }
+.mo-b-pane.fm { --fm-bg: #06080c; --fm-surface: #0b0f17; --fm-raised: #121a28; --fm-line: #2a3a55; --fm-text: #e8eef7; --fm-text-muted: #8595b0; --fm-ok: #6ed878; --fm-warn: #ffb84d; --fm-bad: #ff5b6a; --fm-own: #cbb94c; --fm-pri-ink: #030507; --fm-radius: 2px; --fm-fs: 13px; --fm-fs-s: 11px; --fm-font-display: var(--f-display); --fm-font-body: var(--f-body); --fm-font-mono: var(--f-mono); color: var(--fm-text); font: 13px/1.4 var(--f-body); }
+.mo-b-pane.as { --as-bg: #0b0f17; --as-surface: #121a28; --as-line: #2a3a55; --as-line-soft: color-mix(in srgb, #2a3a55 55%, transparent); --as-text: #e8eef7; --as-text-muted: #8595b0; --as-own: #5fd0a8; --as-row-h: 28px; --as-cols: minmax(0, 1fr) 80px 220px; --as-font-body: var(--f-body); --as-font-mono: var(--f-mono); background: var(--as-bg); color: var(--as-text); font: 13px/1.4 var(--f-body); }
+.mo-b-pane.in { --in-bg: #0b0f17; --in-surface: #121a28; --in-raised: #1b2638; --in-line: #2a3a55; --in-text: #e8eef7; --in-text-muted: #8595b0; --in-text-dim: #7e8da9; --in-ok: #6ed878; --in-warn: #ffb84d; --in-bad: #ff5b6a; --in-own: #ff8c3d; --in-radius: 2px; --in-font-display: var(--f-display); --in-font-body: var(--f-body); --in-font-mono: var(--f-mono); }
+/* multi-client: a stand-in for the overlay page (simplified; the real rules are in plugin-multiclient-overlay.html) */
+.mc-ov { position: relative; width: 250px; height: 158px; --mc-hl-width: 2px; --mc-band: 23px; font: 500 12px/1 var(--f-body); color: #e8eef7; background: repeating-linear-gradient(135deg, #0a0e15 0 10px, #0c121b 10px 20px); }
+.mc-ov-frame { position: absolute; inset: 0; border: var(--mc-hl-width) solid transparent; pointer-events: none; }
+.mc-ov[data-active="1"] .mc-ov-frame { border-color: #4aa3ff; }
+.mc-ov[data-level="attention"] .mc-ov-frame { border-color: #ffb84d; border-style: dotted; }
+.mc-ov-strip { position: absolute; left: var(--mc-hl-width); right: var(--mc-hl-width); bottom: var(--mc-hl-width); height: var(--mc-band); display: flex; align-items: center; gap: 6px; padding: 0 8px; background: rgba(4,6,10,.92); }
+.mc-ov-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-ov-chip { display: inline-flex; align-items: center; margin-left: auto; padding: 0 6px; border-radius: 2px; background: #ffb84d; color: #05070b; font-weight: 600; line-height: 17px; white-space: nowrap; }
+/* Settings frame: the theme cards of Settings > Appearance, copied from desktop-host-themes.html (existing, unchanged) */
+.thm-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.thm-gh { display: flex; align-items: center; gap: 8px; min-width: 0; font: 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--c-fg-dim); white-space: nowrap; }
+.thm { display: flex; flex-direction: column; gap: 7px; padding: 7px; border: 1px solid var(--c-line); border-radius: var(--r); min-width: 0; }
+.thm.on { border-color: var(--c-ice); background: color-mix(in srgb, var(--c-ice) 7%, transparent); }
+.thm .tn { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
+.thm .tn .tag { margin-left: auto; }
+.thm .ts { font: 10px var(--f-mono); letter-spacing: .04em; color: var(--c-fg-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thm-pv { height: 64px; display: grid; grid-template-columns: 14px 1fr; grid-template-rows: 9px 1fr; background: var(--c-void); border: 1px solid var(--c-line); border-radius: var(--r); overflow: hidden; --c-glass: rgba(11,15,23,.78); }
+.thm-pv .tp-tb { grid-column: 1 / -1; display: flex; align-items: center; padding-left: 4px; background: var(--c-void-2); border-bottom: 1px solid var(--c-line); }
+.thm-pv .tp-mk { width: 4px; height: 4px; transform: rotate(45deg); background: var(--c-ice); }
+.thm-pv .tp-rl { display: flex; flex-direction: column; align-items: center; gap: 5px; padding-top: 6px; background: var(--c-void-2); border-right: 1px solid var(--c-line); }
+.thm-pv .tp-rl span { width: 5px; height: 5px; border-radius: 50%; background: var(--pc); }
+.thm-pv .tp-bd { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 6px; align-content: start; }
+.thm-pv .tp-t { display: grid; gap: 3px; align-content: start; height: 24px; padding: 4px; background: var(--c-glass); border: 1px solid var(--c-line); border-top: 2px solid var(--pc); border-radius: calc(var(--r) / 2); }
+.thm-pv .tp-l { height: 3px; width: 80%; background: var(--c-fg); }
+.thm-pv .tp-l.s { width: 55%; background: var(--c-fg-muted); }
+.thm-pv .tp-g { grid-column: 1 / 3; height: 11px; border: 1px solid color-mix(in srgb, var(--c-ice) 45%, var(--c-line)); border-radius: calc(var(--r) / 2); }
+.thm-pv .tp-b { height: 11px; background: var(--c-ice); border-radius: calc(var(--r) / 2); }
+</style>
+</head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol><symbol id="i-min" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol><symbol id="i-max" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-sad" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m16 8-8 8"/><path d="M16 16H8V8"/></symbol><symbol id="i-pop" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol><symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></symbol><symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20c0-2.8-1.7-5-4.5-5.8"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol><symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9l1-5h14l1 5M4 9v11h16V9M4 9a3 3 0 0 0 5 0 3 3 0 0 0 6 0 3 3 0 0 0 5 0M10 20v-6h4v6"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol><symbol id="i-bellx" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4M3 3l18 18"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-chl" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="i-chr" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol><symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12l6-6"/></symbol><symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></symbol><symbol id="i-vortex" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><circle cx="12" cy="12" r="1"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></symbol><symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 6h12v11H2zM14 9h4l4 4v4h-8"/><circle cx="6.5" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></symbol><symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></symbol><symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol><symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol><symbol id="i-calert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></symbol><symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-pinmap" viewBox="0 0 24 24"><path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1 1M14 10a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1-1"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol><symbol id="i-load" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></symbol><symbol id="i-chd" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol><symbol id="i-kbd" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol><symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"></path></symbol><symbol id="ac-i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol><symbol id="ac-i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol><symbol id="in-i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol></defs></svg>
+<header class="g-head"><span class="eb">Desktop host and plugins / proposal, 2026-11-14</span><h1>Motion</h1><p>Sixteen small motions for the host, the plugins and the Map, the switch that turns them down or off, and the plan to measure them. A proposal: nothing here is ported. Every board plays from its buttons; the bar below sets the motion level for the whole page, the way the host would.</p>
+<nav class="g-nav"><a href="#b-principles">Principles and tokens</a><a href="#s-host">Host M1-M8</a><a href="#s-plugins">Plugins M9-M13</a><a href="#s-map">Map M14-M16</a><a href="#s-switch">The switch</a><a href="#s-measure">Measurement</a><a href="#s-questions">Open questions</a></nav></header>
+
+<div class="mo-b-bar"><span class="lbl">Board motion</span><span class="seg2 tx"><span data-mo-set="system">System</span><span data-mo-set="full">Full</span><span data-mo-set="reduced">Reduced</span><span data-mo-set="off">Off</span></span><span class="mo-b-read" id="mo-now">data-motion follows the system</span></div>
+
+<section class="board" id="b-principles"><div class="cap"><b>Principles and tokens</b><span>what motion is for, the token additions, what moves today, the sixteen at a glance</span><span>1280 wide</span><span class="tag ice">Proposal</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-txt">
+<p><b>Principles.</b> Motion in EVE-Cyno answers one of three questions and nothing else: where did this come from, what just changed, is it still working. A surface arrives from the thing that opened it and travels 8 px at most. A change of state is shown by colour first and by motion second, so the app reads the same with motion off. A loop runs only while work is in progress and stops with it. Entrances take 120 to 240 ms on <code>--ease-out</code>, exits 120 ms, and no animation ever delays a click or a key. Host and plugin pages animate <code>transform</code> and <code>opacity</code> only, so the frames come from the compositor and not from layout. The Map animates only inside its own frame loop and goes back to zero frames. Nothing moves while the app is idle: a window left open beside the game costs what it costs today, or less. The jump-in of the wordmark (the gate lights, the fleet jumps in, 1140 ms) stays a brand moment for first run and About; day-to-day chrome never replays it.</p>
+<div class="g2c" style="margin-top:16px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)">
+<div class="slab tight"><h4>Token additions (tokens.css)</h4>
+<div class="mo-b-tbl" style="grid-template-columns:104px 64px 72px 62px minmax(0,1fr)">
+<div class="h">Token</div><div class="h">Full</div><div class="h">Reduced</div><div class="h">Off</div><div class="h">Used for</div>
+<div><code>--dur-1</code></div><div>120 ms</div><div>120 ms</div><div>0</div><div>feedback, a text swap, every exit</div>
+<div><code>--dur-2</code></div><div>180 ms</div><div>120 ms</div><div>0</div><div>small surfaces arriving, page body, section mark</div>
+<div><code>--dur-3</code></div><div>240 ms</div><div>120 ms</div><div>0</div><div>dialog, permission prompt, map ease</div>
+<div><code>--dur-cue</code></div><div>480 ms</div><div>0</div><div>0</div><div>one ring on a status dot; the map's follow ping</div>
+<div><code>--dur-mark</code></div><div>1200 ms</div><div>1200 ms</div><div>0</div><div>the edge mark on a row that is new or changed</div>
+<div><code>--travel-1</code>, <code>-2</code></div><div>4, 8 px</div><div>0</div><div>0</div><div>distance, multiplied by <code>--motion</code></div>
+<div><code>--motion</code></div><div>1</div><div>0</div><div>0</div><div>1: things may travel; 0: they change in place</div>
+<div><code>--loop</code></div><div>running</div><div>paused</div><div>paused</div><div>play state of every loop</div>
+<div><code>--ease-in</code></div><div style="grid-column:2 / 5">cubic-bezier(0.4, 0, 1, 1)</div><div>exits; <code>--ease-out</code> and <code>--ease-in-out</code> exist</div>
+</div></div>
+<div class="slab tight"><h4>What moves today</h4>
+<div class="mo-b-tbl" style="grid-template-columns:104px minmax(0,1fr)">
+<div class="h">Where</div><div class="h">Motion</div>
+<div>Host</div><div>the title bar and About mark pulse for ever (3 s); spinner 1 s; the Privacy "watching" dot blinks 2 s; portrait placeholder shimmer 1.4 s; a lifted row 120 ms</div>
+<div>AI Chat</div><div>caret blink 1 s</div>
+<div>Assets</div><div>busy bar stripes, skeleton shimmer, chevron 120 ms</div>
+<div>Fit manager</div><div>spinner, skeleton shimmer, switch 150 ms, meter width 200 ms</div>
+<div>Intel, Mining ledger</div><div>the row chevron turns (Intel: 150 ms)</div>
+<div>Map</div><div>loading spinner, thumbnail pulse while loading, group chevron 120 ms; the canvas cuts</div>
+<div>Multi-client</div><div>alert frame: 5 stepped pulses; badges fade 120 ms; switch 120 ms</div>
+<div style="grid-column:1 / -1;border-bottom:0">Nothing enters, leaves or changes with motion. Under <code>prefers-reduced-motion</code> the plugins stop their loops; in the host only the portrait shimmer and the lifted row do. The title bar pulse, the spinner and the Privacy dot keep running: the levels below close that gap.</div>
+</div></div></div>
+<div class="slab tight" style="margin-top:14px"><h4>The sixteen at a glance</h4>
+<div class="mo-b-tbl" style="grid-template-columns:44px 190px minmax(0,1fr) 150px 190px">
+<div class="h">No.</div><div class="h">Where</div><div class="h">What moves</div><div class="h">Time</div><div class="h">Cost class</div>
+<div><b>M1</b></div><div>Home tile</div><div>new summary fades in; alert edge and glow fade</div><div>120 / 240 ms</div><div>Compositor, paint (1 px edge)</div>
+<div><b>M2</b></div><div>Home reorder</div><div>the tiles that give way slide to their cells</div><div>180 ms</div><div>Compositor, one layout read</div>
+<div><b>M3</b></div><div>Page and tab changes</div><div>page body fades in and rises; the section mark slides</div><div>180 ms</div><div>Compositor</div>
+<div><b>M4</b></div><div>Menus, palette, dialogs</div><div>each grows or drops from what opened it; scrim fades</div><div>120 / 180 / 240 ms</div><div>Compositor (scrim blur: watch)</div>
+<div><b>M5</b></div><div>Permission prompt</div><div>the title bar tints, the prompt comes out from under it</div><div>240 ms</div><div>Compositor, paint (title bar)</div>
+<div><b>M6</b></div><div>Toasts</div><div>fade in and 8 px from the screen edge, inside the toast window</div><div>180 / 120 ms</div><div>Compositor</div>
+<div><b>M7</b></div><div>Loading and empty</div><div>a loading mark only after 300 ms; opacity pulse; content fades in</div><div>180 ms, 1.4 s loop</div><div>Compositor</div>
+<div><b>M8</b></div><div>Top bar status</div><div>the dot changes colour and sends one ring; the mark rests</div><div>240 / 480 ms</div><div>Compositor, paint (6 px dot)</div>
+<div><b>M9</b></div><div>AI Chat</div><div>each tool step fades in; streamed text is not animated</div><div>120 ms</div><div>Compositor</div>
+<div><b>M10</b></div><div>Fit manager dock</div><div>a proposal rises in; result colour fades; cards close the gap</div><div>180 / 120 ms</div><div>Compositor, one layout</div>
+<div><b>M11</b></div><div>Assets sync</div><div>status line fades on a change of state; changed rows carry a mark</div><div>120 ms, 1.2 s mark</div><div>Compositor</div>
+<div><b>M12</b></div><div>Intel</div><div>new report: fade and edge mark, no slide; band dot sends one ring</div><div>120 ms, 1.2 s, 480 ms</div><div>Compositor, one layout</div>
+<div><b>M13</b></div><div>Multi-client overlay</div><div>a status fades in and out; the highlight stays instant</div><div>120 ms</div><div>Compositor</div>
+<div><b>M14</b></div><div>Map camera</div><div>ease to a near system; cross-fade to a far one</div><div>240 / 180 ms</div><div>Canvas: about 15 frames, 1 to 2 rebuilds</div>
+<div><b>M15</b></div><div>Map follow</div><div>one ring when the followed character changes system</div><div>480 ms</div><div>Canvas: about 29 overlay frames</div>
+<div><b>M16</b></div><div>Map layers</div><div>the old picture cross-fades to the new one</div><div>240 ms</div><div>Canvas: about 15 frames, 1 rebuild</div>
+</div></div>
+</div></div></section>
+
+<h2 class="mo-b-h2" id="s-host">Host</h2>
+<p class="mo-b-lead">Eight proposals for host pages. Each board: the live demo on the left, the spec on the right. The rules are in <code>&lt;style id="mo-motion"&gt;</code> and use the existing classes.</p>
+
+<!-- ================= M1 ================= -->
+<section class="board" id="b-m1"><div class="cap"><b>M1 &middot; Home tile: new summary, new severity</b><span>the new text fades in; the alert edge and glow fade over 240 ms</span><span class="tag ok">Compositor</span><span class="tag">Paint: 1 px edge, hover tint</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-prop">
+<div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="btn sm g" data-play="m1" data-to="swap">Summary changes</span><span class="btn sm g" data-play="m1" data-to="alert">Alert arrives</span><span class="btn sm g" data-play="m1" data-to="quiet">Alert clears</span><span class="lbl">hover the tile for the tint</span></div>
+<div class="tiles g2" style="padding:0;width:620px">
+<div class="tile c-intel" id="m1-tile" data-rev="a"><div class="th"><span class="pd"></span><span class="pn">Intel</span><span class="ti"><svg class="i"><use href="#i-radar"/></svg></span><span class="bdg tag bad" hidden>3 alerts</span></div><div class="tt">Quiet in Delve</div><ul class="tl"><li>Last report 13:41: 1DQ1-A clear</li><li>Watching Delve, Querious, Citadel</li><li>3 channels listening</li></ul><div class="tf"><span class="sev alert" hidden><svg class="i s"><use href="#i-warn"/></svg>Alert</span><span class="asof">13:58</span></div></div>
+<div class="tile c-fleets"><div class="th"><span class="pd"></span><span class="pn">Fleets</span><span class="ti"><svg class="i"><use href="#i-flag"/></svg></span></div><div class="tt">Strat-op Friday 19:00</div><ul class="tl"><li>Doctrine: Muninn, 38 pilots signed</li><li>Form-up: Jita IV - Moon 4</li><li>Next ping in 2 h 10 min</li></ul><div class="tf"><span class="asof">13:40</span></div></div>
+</div></div>
+<div class="mo-b-spec">
+<div class="pr2"><span class="lbl">Moves</span><span>The new summary fades in over 120 ms; the old text is replaced at once, nothing overlaps and nothing shifts. On a change of severity the edge colour and the alert glow fade over 240 ms. The hover tint takes 120 ms.</span></div>
+<div class="pr2"><span class="lbl">Why</span><span>A tile that changed while you looked elsewhere gives <b>one cue</b>. Today it restyles in a single frame: easy to miss, and an alert looks like a re-render.</span></div>
+<div class="pr2"><span class="lbl">Timing</span><span><code>--dur-1</code> text and hover, <code>--dur-3</code> severity, <code>--ease-out</code>.</span></div>
+<div class="pr2"><span class="lbl">Cost</span><span>Compositor for the text and the glow: the glow moves to <code>.tile::after</code> and only its opacity changes. Paint for the 1 px edge and the tint, on one tile.</span></div>
+<div class="pr2"><span class="lbl">Reduced</span><span>The same fades at 120 ms. <b>Off:</b> instant.</span></div>
+<div class="pr2"><span class="lbl">Port</span><span>The renderer flips <code>data-rev</code> (a, b) on a tile whose summary changed. <code>.tile.alert</code> gives its shadow to <code>::after</code>.</span></div>
+</div></div></div></section>
+
+<!-- ================= M2 ================= -->
+<section class="board" id="b-m2"><div class="cap"><b>M2 &middot; Home reorder: the tiles that give way slide</b><span>while a tile is dragged or moved by keyboard</span><span class="tag ok">Compositor</span><span class="tag warn">Layout: one read per slot</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-prop">
+<div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="btn sm g" data-play="m2">Drop the first tile at the end</span><span class="lbl">the other three slide one cell</span></div>
+<div class="tiles g4 cmp" id="m2" style="padding:0;width:790px">
+<div class="tile c-intel"><div class="th"><span class="pd"></span><span class="pn">Intel</span><span class="ti"><svg class="i"><use href="#i-radar"/></svg></span></div><div class="tt">Quiet in Delve</div><ul class="tl"><li>3 channels listening</li></ul><div class="tf"><span class="asof">13:58</span></div></div>
+<div class="tile c-fleets"><div class="th"><span class="pd"></span><span class="pn">Fleets</span><span class="ti"><svg class="i"><use href="#i-flag"/></svg></span></div><div class="tt">Strat-op Friday</div><ul class="tl"><li>38 pilots signed</li></ul><div class="tf"><span class="asof">13:40</span></div></div>
+<div class="tile c-abyss"><div class="th"><span class="pd"></span><span class="pn">Abyss</span><span class="ti"><svg class="i"><use href="#i-vortex"/></svg></span></div><div class="tt">Last run: 14 m 22 s</div><ul class="tl"><li>T4 Dark, Gila</li></ul><div class="tf"><span class="asof">12:58</span></div></div>
+<div class="tile c-ai"><div class="th"><span class="pd"></span><span class="pn">AI Chat</span><span class="ti"><svg class="i"><use href="#i-spark"/></svg></span></div><div class="tt">Ready</div><ul class="tl"><li>Last: Gila fit</li></ul><div class="tf"><span class="asof">13:12</span></div></div>
+</div></div>
+<div class="mo-b-spec">
+<div class="pr2"><span class="lbl">Moves</span><span>The tiles between the old slot and the new one slide to their new cells (180 ms). The lifted tile, the dashed slot and the drop mark stay as the reorder board draws them.</span></div>
+<div class="pr2"><span class="lbl">Why</span><span>Shows <b>which tiles gave way</b>, so the order after the drop is no surprise. Today the neighbours jump.</span></div>
+<div class="pr2"><span class="lbl">Timing</span><span><code>--dur-2</code>, <code>--ease-in-out</code>: a move between two places on screen.</span></div>
+<div class="pr2"><span class="lbl">Cost</span><span>One layout read when the slot changes (old box, new box), then transforms only. No layout per frame.</span></div>
+<div class="pr2"><span class="lbl">Reduced</span><span>No slide: tiles take their cells at once, as today. <b>Off:</b> the same.</span></div>
+<div class="pr2"><span class="lbl">Port</span><span>Characters rows and cards reorder the same way and can take the same rule.</span></div>
+</div></div></div></section>
+
+<!-- ================= M3 ================= -->
+<section class="board" id="b-m3"><div class="cap"><b>M3 &middot; Page and tab changes</b><span>the page body fades in and rises 8 px; the section mark slides; chrome never moves</span><span class="tag ok">Compositor</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-prop">
+<div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="lbl" style="margin-left:0">click the rail (Intel, Home, Settings); in Settings click a section</span></div>
+<div class="mo-b-win" id="m3" style="width:790px;height:360px"><div class="win">
+<div class="tb"><span class="cyno-mark"></span><span class="nm m">EVE-CYNO</span><span class="drag"></span></div>
+<div class="shell"><div class="rail">
+<div class="ri c-intel" data-play="m3" data-go="intel" title="Intel"><svg class="i"><use href="#i-radar"/></svg></div>
+<div class="rsep"></div>
+<div class="ri host on" data-play="m3" data-go="home" title="Home"><svg class="i"><use href="#i-home"/></svg></div>
+<div class="ri host" data-play="m3" data-go="settings" title="Settings"><svg class="i"><use href="#i-sliders"/></svg></div>
+</div><div class="main"><div class="mo-page"><div class="ph c"><div><h1>Plugins</h1></div><div class="meta"><span>3 enabled</span></div></div><div class="tiles g3 cmp"><div class="tile c-intel"><div class="th"><span class="pd"></span><span class="pn">Intel</span></div><div class="tt">Quiet in Delve</div><ul class="tl"><li>3 channels listening</li></ul></div><div class="tile c-fleets"><div class="th"><span class="pd"></span><span class="pn">Fleets</span></div><div class="tt">Strat-op Friday</div><ul class="tl"><li>38 pilots signed</li></ul></div><div class="tile c-ai"><div class="th"><span class="pd"></span><span class="pn">AI Chat</span></div><div class="tt">Ready</div><ul class="tl"><li>Last: Gila fit</li></ul></div></div></div></div></div></div></div>
+<template id="m3-home"><div class="mo-page"><div class="ph c"><div><h1>Plugins</h1></div><div class="meta"><span>3 enabled</span></div></div><div class="tiles g3 cmp"><div class="tile c-intel"><div class="th"><span class="pd"></span><span class="pn">Intel</span></div><div class="tt">Quiet in Delve</div><ul class="tl"><li>3 channels listening</li></ul></div><div class="tile c-fleets"><div class="th"><span class="pd"></span><span class="pn">Fleets</span></div><div class="tt">Strat-op Friday</div><ul class="tl"><li>38 pilots signed</li></ul></div><div class="tile c-ai"><div class="th"><span class="pd"></span><span class="pn">AI Chat</span></div><div class="tt">Ready</div><ul class="tl"><li>Last: Gila fit</li></ul></div></div></div></template>
+<template id="m3-settings"><div class="mo-page" style="flex-direction:row"><div class="snav" style="width:190px"><span class="snav-mark"></span><div class="si on" data-play="m3s"><svg class="i"><use href="#i-users"/></svg>Characters</div><div class="si" data-play="m3s"><svg class="i"><use href="#i-spark"/></svg>AI</div><div class="si" data-play="m3s"><svg class="i"><use href="#i-eye"/></svg>Privacy</div><div class="si" data-play="m3s"><svg class="i"><use href="#i-theme"/></svg>Appearance</div></div><div class="spage" style="padding:14px 18px"><span class="eb">Settings</span><h1>Characters</h1><p>Groups, re-authorise, remove.</p><div class="slab tight"><div class="hr"><div class="gr"><b style="font-weight:500">Kara Voss</b></div><span class="btn sm">Change</span></div><div class="hr"><div class="gr"><b style="font-weight:500">Dren Halvor</b></div><span class="btn sm">Change</span></div></div></div></div></template>
+<template id="m3-intel"><div class="mo-page c-intel"><div class="fh"><span class="pd"></span><span class="pname">Intel</span><span class="psub">v1.3.2</span></div><div class="c-intel" style="flex:1;display:flex;min-height:0"><div class="pv c-intel one" style="margin:10px 12px 12px"><span class="pv-tag">Plugin view</span><div class="pv-host"><span class="lbl">the plugin's own view: a native view, it shows when it has painted</span></div></div></div></div></template>
+</div>
+<div class="mo-b-spec">
+<div class="pr2"><span class="lbl">Moves</span><span>A rail click: the new page body fades in and rises 8 px (180 ms); the old body leaves at once. Title bar, top bar and rail never move. In Settings the section mark slides to the picked item (180 ms) and the page body fades in. In a narrow window the page body fades in; the tab highlight changes at once.</span></div>
+<div class="pr2"><span class="lbl">Why</span><span>Confirms the click and shows <b>which region changed</b>. The sliding mark shows the direction in a list.</span></div>
+<div class="pr2"><span class="lbl">Timing</span><span><code>--dur-2</code>; body <code>--ease-out</code>, mark <code>--ease-in-out</code>.</span></div>
+<div class="pr2"><span class="lbl">Cost</span><span>Compositor. One new element, <code>.snav-mark</code>, draws the highlight that each item draws today.</span></div>
+<div class="pr2"><span class="lbl">Limit</span><span>A plugin's view is a native view: the host cannot fade it. The host fades its own header; the view area holds <code>--c-frame</code> until the plugin has painted.</span></div>
+<div class="pr2"><span class="lbl">Reduced</span><span>The body fades in place (120 ms), the mark jumps. <b>Off:</b> instant.</span></div>
+</div></div></div></section>
+
+<!-- ================= M4 ================= -->
+<section class="board" id="b-m4"><div class="cap"><b>M4 &middot; Menus, palette, hover card, dialogs</b><span>each surface comes from what opened it; the scrim fades</span><span class="tag ok">Compositor</span><span class="tag">Watch: scrim blur</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-prop">
+<div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="btn sm g" data-play="m4" data-kind="menu">Tile menu</span><span class="btn sm g" data-play="m4" data-kind="pal">Command palette</span><span class="btn sm g" data-play="m4" data-kind="dlg">Dialog</span><span class="lbl">a second click closes</span></div>
+<div class="mo-b-win" id="m4" style="width:790px;height:400px"><div class="win">
+<div class="tb"><span class="cyno-mark"></span><span class="nm m">EVE-CYNO</span><span class="drag"></span></div>
+<div class="shell"><div class="main"><div class="ph c"><div><h1>Plugins</h1></div></div><div class="tiles g3" style="padding:12px 16px"><div class="tile c-intel"><div class="th"><span class="pd"></span><span class="pn">Intel</span></div><div class="tt">Quiet in Delve</div><ul class="tl"><li>3 channels listening</li><li>Watching Delve</li></ul></div><div class="tile c-fleets"><div class="th"><span class="pd"></span><span class="pn">Fleets</span></div><div class="tt">Strat-op Friday</div><ul class="tl"><li>38 pilots signed</li></ul></div><div class="tile c-ai"><div class="th"><span class="pd"></span><span class="pn">AI Chat</span></div><div class="tt">Ready</div><ul class="tl"><li>Last: Gila fit</li></ul></div></div></div></div>
+</div></div>
+<template id="m4-menu"><div class="menu" data-surf="menu" style="left:150px;top:118px"><div class="mh"><span class="cyno-mark" style="width:7px;height:7px"></span>Intel</div><div class="mi on"><svg class="i"><use href="#i-sad"/></svg>Open in its own window</div><div class="mi"><svg class="i"><use href="#i-sliders"/></svg>Plugin settings</div><div class="mi"><svg class="i"><use href="#i-shield"/></svg>Permissions</div><div class="ms"></div><div class="mi"><svg class="i"><use href="#i-power"/></svg>Disable</div></div></template>
+<template id="m4-pal"><div class="scrim" data-surf="pal" style="background:var(--c-scrim-soft);backdrop-filter:none"></div><div class="pal" data-surf="pal" style="width:480px;margin-left:-240px;top:44px"><div class="pi"><svg class="i"><use href="#i-search"/></svg>jita<span class="caret"></span><span class="sp"></span><span class="kbd">Esc</span></div><div class="pg">Characters</div><div class="pr sel"><span class="av on">DH<span class="od"></span></span><b>Dren Halvor</b><span>Jita IV - Moon 4</span><span class="rt">Enter, show</span></div><div class="pg">Plugin commands</div><div class="pr"><span class="pc2 c-intel"><span class="pd"></span>Intel</span><b>Open map around Jita</b></div><div class="pf"><span>Up Down move</span><span>Enter run</span></div></div></template>
+<template id="m4-dlg"><div class="scrim" data-surf="dlg"><div class="dlg" style="width:420px"><div class="dlg-h"><span class="cyno-mark" style="width:8px;height:8px"></span>Disable plugin</div><div class="dlg-b"><h2>Disable Intel?</h2><p class="lead">Its tile stays on Home with the last summary. You can enable it again there.</p></div><div class="dlg-f"><span class="btn" data-play="m4" data-kind="dlg">Cancel</span><span class="sp"></span><span class="btn g" data-play="m4" data-kind="dlg">Disable</span></div></div></div></template>
+</div>
+<div class="mo-b-spec">
+<div class="pr2"><span class="lbl">Moves</span><span>A menu or hover card grows from its anchor corner, 96 to 100 % (120 ms). The palette and the notification panel drop 8 px from the bar above (180 ms). A dialog rises 8 px (240 ms) while its scrim fades in (180 ms). A dialog leaves by a 120 ms fade; menus, hover cards and the palette close at once.</span></div>
+<div class="pr2"><span class="lbl">Why</span><span>Ties a surface to <b>what opened it</b>. The scrim fade says the rest of the window is now inert. A closing menu must never stand in the way of the next click.</span></div>
+<div class="pr2"><span class="lbl">Timing</span><span><code>--dur-1</code> menu, <code>--dur-2</code> palette and scrim, <code>--dur-3</code> dialog; <code>--ease-out</code> in, <code>--ease-in</code> out.</span></div>
+<div class="pr2"><span class="lbl">Cost</span><span>Compositor. Watch: <code>.scrim</code> has a 2 px backdrop blur that is composited again on every frame of its fade. If the idle check shows it on an integrated GPU, fade the colour and switch the blur on at the end.</span></div>
+<div class="pr2"><span class="lbl">Reduced</span><span>Every surface fades in place (120 ms). <b>Off:</b> instant.</span></div>
+</div></div></div></section>
+
+<!-- ================= M5 ================= -->
+<section class="board" id="b-m5"><div class="cap"><b>M5 &middot; Permission prompt</b><span>the title bar takes the request tint and the prompt comes out from under it</span><span class="tag ok">Compositor</span><span class="tag">Paint: title bar</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-prop">
+<div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="btn sm g" data-play="m5" data-to="ask">A plugin asks</span><span class="btn sm g" data-play="m5" data-to="done">The user answers</span></div>
+<div class="mo-b-win" id="m5" style="width:790px;height:470px"><div class="win">
+<div class="tb"><span class="cyno-mark"></span><span class="nm m">EVE-CYNO</span><span class="ctx">Home</span><span class="drag"></span></div>
+<div class="shell"><div class="main"><div class="ph c"><div><h1>Plugins</h1></div></div><div class="tiles g3" style="padding:12px 16px"><div class="tile c-intel"><div class="th"><span class="pd"></span><span class="pn">Intel</span></div><div class="tt">Quiet in Delve</div><ul class="tl"><li>3 channels listening</li></ul></div><div class="tile c-jf stale"><div class="th"><span class="pd"></span><span class="pn">JF Transport</span></div><div class="tt">2 contracts expire soon</div><ul class="tl"><li>Jita IV - Moon 4 to 1DQ1-A</li></ul><div class="sbox warn"><svg class="i s"><use href="#i-lock"/></svg>Needs permission<span class="btn sm g">Review</span></div></div><div class="tile c-ai"><div class="th"><span class="pd"></span><span class="pn">AI Chat</span></div><div class="tt">Ready</div><ul class="tl"><li>Last: Gila fit</li></ul></div></div></div></div>
+</div></div>
+<template id="m5-prompt"><div class="scrim below"><div class="dlg" style="width:560px"><div class="dlg-h"><span class="cyno-mark" style="width:8px;height:8px"></span>Permission request<span class="r">Drawn by EVE-Cyno</span></div><div class="rl2"><svg class="i s"><use href="#i-info"/></svg>Requests always show in the EVE-Cyno title bar.</div><div class="dlg-b"><div class="pbox c-jf"><span class="pd"></span><div><b style="font-weight:500;font-size:15px">JF Transport</b><div class="sub" style="color:var(--c-fg-dim);font-size:12px">by Brask Logistics &middot; v0.8.1 &middot; signed</div></div></div><h2>JF Transport wants to&hellip;</h2><div class="req"><svg class="i"><use href="#i-users"/></svg><div><b>See your characters</b><div class="d">Names and which ones are online.</div></div></div><div class="req"><svg class="i"><use href="#i-key"/></svg><div><b>Read contracts and assets</b><div class="d">Courier contracts and what you hold in stations.</div></div></div></div><div class="dlg-f"><span class="btn lg n" data-play="m5" data-to="done"><svg class="i s"><use href="#i-ban"/></svg>Deny</span><span class="sp"></span><span class="btn lg g" data-play="m5" data-to="done">Allow</span></div></div></div></template>
+</div>
+<div class="mo-b-spec">
+<div class="pr2"><span class="lbl">Moves</span><span>The title bar takes the request tint over 240 ms and the prompt comes out from under it, 8 px down (240 ms). The scrim fades in with it. After the answer the prompt fades out and the bar fades back.</span></div>
+<div class="pr2"><span class="lbl">Why</span><span>The rule "requests always show in the EVE-Cyno title bar" becomes something you see: the prompt comes from <b>the one place a plugin cannot paint</b>. A prompt that just appears reads like any other dialog.</span></div>
+<div class="pr2"><span class="lbl">Timing</span><span><code>--dur-3</code>, <code>--ease-out</code>. It ends inside the 500 ms that Allow already waits before it counts a press (ARM_MS in the app), so no wait is added, and that wait stays at every motion level.</span></div>
+<div class="pr2"><span class="lbl">Cost</span><span>Compositor for the prompt. Paint for the 34 px title bar strip.</span></div>
+<div class="pr2"><span class="lbl">Reduced</span><span>Bar tint and prompt fade in place (120 ms). <b>Off:</b> instant.</span></div>
+</div></div></div></section>
+
+<!-- ================= M6 ================= -->
+<section class="board" id="b-m6"><div class="cap"><b>M6 &middot; Toasts</b><span>a toast fades in and moves 8 px from its screen edge, inside its own window</span><span class="tag ok">Compositor</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-prop">
+<div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="btn sm g" data-play="m6" data-to="in">A notification arrives</span><span class="btn sm g" data-play="m6" data-to="out">Dismiss the newest</span></div>
+<div class="mo-b-win" id="m6" style="width:790px;height:400px"><div class="desk"></div><div class="evebox" style="left:20px;top:20px;width:750px;height:360px">EVE client, borderless fullscreen</div></div>
+<template id="m6-a"><div class="toast c-intel" style="width:400px"><div class="th3"><span class="cyno-mark" style="width:7px;height:7px"></span>Notification from a plugin<span style="margin-left:auto;color:var(--c-fg-dim)">drawn by EVE-Cyno</span></div><div class="bd"><span class="from"><span class="pd"></span>Intel</span><b style="font-weight:500;font-size:15px">Hostile Loki x3 in 1DQ1-A</b><span style="color:var(--c-fg-muted);font-size:12.5px">2 jumps from Kara Voss.</span><div style="display:flex;gap:8px;margin-top:6px"><span class="btn sm g">Open</span><span class="sp"></span><span class="btn sm" data-play="m6" data-to="out">Dismiss</span></div></div></div></template>
+<template id="m6-b"><div class="toast c-jf" style="width:400px"><div class="th3"><span class="cyno-mark" style="width:7px;height:7px"></span>Notification from a plugin<span style="margin-left:auto;color:var(--c-fg-dim)">drawn by EVE-Cyno</span></div><div class="bd"><span class="from"><span class="pd"></span>JF Transport</span><b style="font-weight:500;font-size:15px">Courier contract expires in 3 h</b><span style="color:var(--c-fg-muted);font-size:12.5px">Jita IV - Moon 4 to 1DQ1-A.</span><div style="display:flex;gap:8px;margin-top:6px"><span class="btn sm g">Open</span><span class="sp"></span><span class="btn sm" data-play="m6" data-to="out">Dismiss</span></div></div></div></template>
+</div>
+<div class="mo-b-spec">
+<div class="pr2"><span class="lbl">Moves</span><span>A toast fades in and moves 8 px away from the screen edge it sits at (180 ms): up from the bottom corners, down from the top ones. It leaves by a 120 ms fade. When one goes, the others take their new places at once.</span></div>
+<div class="pr2"><span class="lbl">Why</span><span>An arrival at the edge of the screen is noticed <b>without taking the eye off the game</b>. A toast that is simply there reads as "was always there".</span></div>
+<div class="pr2"><span class="lbl">Timing</span><span><code>--dur-2</code> <code>--ease-out</code> in, <code>--dur-1</code> <code>--ease-in</code> out.</span></div>
+<div class="pr2"><span class="lbl">Cost</span><span>Compositor, inside the toast's own window. No native window is moved or resized frame by frame: the window has its final bounds from the start, and the 8 px fit in the room it already keeps round the toast.</span></div>
+<div class="pr2"><span class="lbl">Reduced</span><span>Fades in place (120 ms). <b>Off:</b> instant.</span></div>
+<div class="pr2"><span class="lbl">Port</span><span>The toast window is made hidden; the animation starts on its first shown frame.</span></div>
+</div></div></div></section>
+
+<!-- ================= M7 ================= -->
+<section class="board" id="b-m7"><div class="cap"><b>M7 &middot; Loading and empty states</b><span>no loading mark before 300 ms; an opacity pulse while waiting; content fades in; empty stands still</span><span class="tag ok">Compositor</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-prop">
+<div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="btn sm g" data-play="m7" data-ms="150">Answer in 150 ms</span><span class="btn sm g" data-play="m7" data-ms="2200">Answer in 2.2 s</span><span class="btn sm g" data-play="m7e">Show the empty state</span></div>
+<div style="display:flex;gap:20px;align-items:flex-start">
+<div class="tile c-abyss" id="m7-tile" style="width:300px"><div class="th"><span class="pd"></span><span class="pn">Abyss</span><span class="ti"><svg class="i"><use href="#i-vortex"/></svg></span></div><div class="tt">Last run: 14 m 22 s</div><ul class="tl"><li>T4 Dark Abyssal Filament, Gila</li><li>Loot 312 M ISK, no losses</li><li>This week: 9 runs</li></ul><div class="tf"><span class="asof">12:58</span></div></div>
+<div id="m7-av" style="display:grid;gap:8px;justify-items:center;width:120px"><span class="av xl px ld"></span><span class="lbl">portrait placeholder</span></div>
+<div id="m7-empty" style="width:440px;height:220px;border:1px dashed var(--c-line);display:grid;place-items:center"><div class="empty" style="margin:0"><div class="pl"><svg class="i l"><use href="#i-plus"/></svg></div><h2>No plugins enabled</h2><p style="margin:0">Enable one in Settings, or browse the marketplace.</p></div></div>
+</div>
+<template id="m7-wait"><div class="wait" style="display:flex;flex-direction:column;gap:9px;padding:5px 0 4px"><div class="skel" style="width:70%;height:14px"></div><div class="skel" style="width:95%"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:60%"></div></div></template>
+</div>
+<div class="mo-b-spec">
+<div class="pr2"><span class="lbl">Moves</span><span>A loading mark (skeleton lines, a spinner) shows only when the wait passes 300 ms, then fades in. Skeleton lines pulse in opacity (1.4 s) while the wait lasts and stop with it. Content takes their place with a 120 ms fade. An empty state fades in once (180 ms) and then stands still.</span></div>
+<div class="pr2"><span class="lbl">Why</span><span>A fast answer never flashes a spinner. A slow one shows that work goes on. "Nothing here" is calm, so it <b>never reads as "still loading"</b>.</span></div>
+<div class="pr2"><span class="lbl">Timing</span><span>300 ms wait, <code>--dur-2</code> in, 1.4 s <code>--ease-in-out</code> pulse (a loop: it lives only as long as the wait), <code>--dur-1</code> content.</span></div>
+<div class="pr2"><span class="lbl">Cost</span><span>Compositor (opacity). The app's portrait placeholder sweeps a gradient by <code>background-position</code>, which paints every frame: it takes the same opacity pulse.</span></div>
+<div class="pr2"><span class="lbl">Reduced</span><span>The lines stand still; content fades in (120 ms). The portrait placeholder rests. <b>Off:</b> no fade. The 300 ms rule holds at every level.</span></div>
+</div></div></div></section>
+
+<!-- ================= M8 ================= -->
+<section class="board" id="b-m8"><div class="cap"><b>M8 &middot; Top bar status</b><span>a status that changes sends one ring; a steady one never moves; the title bar mark rests</span><span class="tag ok">Compositor</span><span class="tag">Paint: 6 px dot</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-prop">
+<div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="btn sm g" data-play="m8" data-to="warn">ESI reads fail</span><span class="btn sm g" data-play="m8" data-to="ok">ESI recovers</span><span class="btn sm g" data-play="m8" data-to="busy">The host works for 3 s</span></div>
+<div class="mo-b-win" id="m8" style="width:790px;height:92px"><div class="win">
+<div class="tb"><span class="cyno-mark"></span><span class="nm m">EVE-CYNO</span><span class="drag"></span></div>
+<div class="top"><div class="grp"><span class="gl">Main &middot; 2</span><span class="chip"><span class="av on">KV<span class="od"></span></span>Kara</span><span class="chip"><span class="av on">DH<span class="od"></span></span>Dren</span></div><span class="sp"></span><span class="st"><span class="sti" id="m8-esi" data-st="ok"><span class="sd"></span>ESI ok</span><span class="sti" style="--sc:var(--p-orange)"><span class="sd"></span>Intel live</span></span><span class="ib"><svg class="i"><use href="#i-bell"/></svg></span></div>
+</div></div>
+</div>
+<div class="mo-b-spec">
+<div class="pr2"><span class="lbl">Moves</span><span>When a status item changes (ESI ok to "some reads failing", a pause, a re-authorisation), its dot fades to the new colour (240 ms) and sends out one ring (480 ms), once. A steady item never moves. The cyno mark in the title bar rests; it pulses only while the host works: a sign-in round, an update download, plugins starting.</span></div>
+<div class="pr2"><span class="lbl">Why</span><span>The 6 px dot is the smallest signal in the window; one ring makes a change <b>catchable from the corner of the eye</b>. A mark that pulses for ever says nothing, and it is the one loop that keeps a shown, idle window drawing.</span></div>
+<div class="pr2"><span class="lbl">Timing</span><span><code>--dur-3</code> colour. <code>--dur-cue</code> 480 ms for the ring: longer than 240 because a 6 px mark at the edge of vision is not seen in less. The working pulse keeps today's 3 s.</span></div>
+<div class="pr2"><span class="lbl">Cost</span><span>Compositor: the ring is a pseudo-element, transform and opacity. Paint for the dot's colour.</span></div>
+<div class="pr2"><span class="lbl">Reduced</span><span>The colour fades; no ring, no pulse. <b>Off:</b> the colour changes at once.</span></div>
+<div class="pr2"><span class="lbl">Changes</span><span>Today <code>.cyno-mark.pulse</code> runs for ever on the title bar: question Q5.</span></div>
+</div></div></div></section>
+
+<h2 class="mo-b-h2" id="s-plugins">Plugins</h2>
+<p class="mo-b-lead">Five proposals in the plugins' own class names. A plugin page gets no host CSS, so each pane below carries a short excerpt of that plugin's rules and the proposed motion rules as a sketch (<code>&lt;style id="mo-plugins"&gt;</code>). One that is taken up is drawn again on the plugin's own board, with the tokens under the plugin's prefix, before it is ported.</p>
+
+<!-- ================= M9 ================= -->
+<section class="board" id="b-m9"><div class="cap"><b>M9 &middot; AI Chat: steps and streaming</b><span>each tool step fades in as it joins the list; streamed text is not animated</span><span class="tag ok">Compositor</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-prop">
+<div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="btn sm g" data-play="m9">Ask</span><span class="lbl">sample text, not model output</span></div>
+<div class="mo-b-pane ac" style="width:660px;height:400px"><div class="ac-root" style="height:100%"><section class="ac-msgs">
+<article class="ac-msg" data-role="user"><p class="ac-text">Can you fit a Rifter for solo PvP in lowsec?</p></article>
+<article class="ac-msg" data-role="assistant" id="m9-msg"><ul class="ac-steps"><li class="ac-step" data-state="ok"><div class="ac-step-h"><svg class="ac-ico"><use href="#ac-i-ok"/></svg><span class="ac-step-tool">get_hull_facts</span><span class="ac-step-status">Done</span></div></li><li class="ac-step" data-state="ok"><div class="ac-step-h"><svg class="ac-ico"><use href="#ac-i-ok"/></svg><span class="ac-step-tool">get_required_skills</span><span class="ac-step-status">Done</span></div></li><li class="ac-step" data-state="ok"><div class="ac-step-h"><svg class="ac-ico"><use href="#ac-i-ok"/></svg><span class="ac-step-tool">validate_fitting</span><span class="ac-step-status">Done</span></div></li></ul><div class="ac-text">A Rifter fits three small autocannons and a rocket launcher. With an afterburner and an armour repairer it needs no skill you lack. Sample text, not model output.</div><div class="ac-foot"><button type="button" class="ac-btn ac-sm">Copy</button></div></article>
+</section></div></div>
+<template id="m9-step"><li class="ac-step" data-state="ok"><div class="ac-step-h"><svg class="ac-ico"><use href="#ac-i-ok"/></svg><span class="ac-step-tool"></span><span class="ac-step-status">Done</span></div></li></template>
+<template id="m9-writing"><span class="ac-writing"><svg class="ac-ico"><use href="#ac-i-chat"/></svg>Writing&hellip;</span></template>
+<template id="m9-copy"><button type="button" class="ac-btn ac-sm">Copy</button></template>
+</div>
+<div class="mo-b-spec">
+<div class="pr2"><span class="lbl">Moves</span><span>Each finished tool step fades in and rises 4 px (120 ms) as it joins "Data tools used". The answer streams in with no animation of its own; the caret keeps its 1 s blink. When the answer ends, "Writing&hellip;" gives way to Copy, which fades in in the same place (120 ms).</span></div>
+<div class="pr2"><span class="lbl">Why</span><span>During a long tool run the steps are <b>the only progress</b>: each arrival should register. Animating streamed words is ruled out: it costs layout on every token and makes the text harder to read.</span></div>
+<div class="pr2"><span class="lbl">Timing</span><span><code>--dur-1</code>, <code>--ease-out</code>.</span></div>
+<div class="pr2"><span class="lbl">Cost</span><span>Compositor for the steps and the foot. Appending text is layout, as today; it is not an animation. The view keeps to the bottom by setting <code>scrollTop</code>, as today, never by smooth scrolling.</span></div>
+<div class="pr2"><span class="lbl">Reduced</span><span>Steps fade in place; the caret stands still, as today. <b>Off:</b> instant.</span></div>
+</div></div></div></section>
+
+<!-- ================= M10 ================= -->
+<section class="board" id="b-m10"><div class="cap"><b>M10 &middot; Fit manager: dock and proposals</b><span>a proposal rises in; an answered card fades out and the rest close the gap</span><span class="tag ok">Compositor</span><span class="tag warn">Layout: once per card</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-prop">
+<div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="btn sm g" data-play="m10" data-to="in">A proposal arrives</span><span class="btn sm g" data-play="m10" data-to="accept">Accept the top card</span></div>
+<div class="mo-b-pane fm" id="m10" style="width:420px;height:430px"><aside class="fm-dock" style="height:100%"><header class="fm-dock-h"><h2>Proposals</h2><button type="button" class="fm-ib fm-pin" aria-pressed="false" aria-label="Keep open" title="Keep open"><span aria-hidden="true">&#8982;</span></button><button type="button" class="fm-ib" aria-label="Close"><span aria-hidden="true">&times;</span></button></header><div class="fm-dock-l">
+<article class="fm-card" data-state="pending"><p class="fm-card-t">Shield Gila v3 for Vela Nyx</p><p class="fm-card-m">From AI Chat &middot; Vela Nyx &middot; as of 14:02</p><p class="fm-card-n">3 changes &middot; DPS 489 &rarr; 489 &middot; EHP 66,900 &rarr; 72,300 &middot; Fits</p><div class="fm-acts"><button type="button" class="fm-btn is-sm">Preview</button><button type="button" class="fm-btn is-sm is-pri">Accept as draft</button><button type="button" class="fm-btn is-sm">Reject</button></div></article>
+</div></aside></div>
+<template id="m10-card"><article class="fm-card" data-state="checking"><p class="fm-card-t">Ishtar sentry for Vela Nyx</p><p class="fm-card-m">From AI Chat &middot; Vela Nyx &middot; as of 14:06</p><p class="fm-card-s" role="status"><span class="fm-spin" aria-hidden="true"></span> Checking the proposal&hellip;</p></article></template>
+<template id="m10-ready"><p class="fm-card-n">2 changes &middot; DPS 512 &rarr; 540 &middot; EHP 41,200 &rarr; 41,200 &middot; Fits</p><div class="fm-acts"><button type="button" class="fm-btn is-sm">Preview</button><button type="button" class="fm-btn is-sm is-pri">Accept as draft</button><button type="button" class="fm-btn is-sm">Reject</button></div></template>
+</div>
+<div class="mo-b-spec">
+<div class="pr2"><span class="lbl">Moves</span><span>A proposal card fades in and rises 8 px at the top of the dock while the cards below move down (180 ms). When its check ends, the left edge turns from dashed to its result colour (120 ms) and the numbers line fades in. An accepted or rejected card shows its colour, fades out (120 ms), and the cards below close the gap (180 ms). The dock itself takes its width in one step; its content fades in.</span></div>
+<div class="pr2"><span class="lbl">Why</span><span>A proposal lands from AI Chat while the pilot looks at the editor. The dock must show <b>that something landed, and which card</b>.</span></div>
+<div class="pr2"><span class="lbl">Timing</span><span><code>--dur-2</code> arrive and gap, <code>--dur-1</code> state and leave.</span></div>
+<div class="pr2"><span class="lbl">Cost</span><span>Compositor, with one layout when a card joins or leaves. The dock's width is never animated: the ring and the slot list would lay out on every frame. The meter that animates <code>width</code> today moves to <code>scaleX</code>.</span></div>
+<div class="pr2"><span class="lbl">Reduced</span><span>Cards fade in place, nothing slides; the spinner rests. <b>Off:</b> instant.</span></div>
+</div></div></div></section>
+
+<!-- ================= M11 ================= -->
+<section class="board" id="b-m11"><div class="cap"><b>M11 &middot; Assets: sync</b><span>the status line fades on a change of state only; rows that changed carry an edge mark for 1.2 s</span><span class="tag ok">Compositor</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-prop">
+<div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="btn sm g" data-play="m11">Sync now</span></div>
+<div class="mo-b-pane as" id="m11" style="width:680px"><div class="as-status" role="status"><p class="as-sline" style="margin:0">Synced at 13:20 &middot; 3 characters &middot; next update about 14:20</p></div><div id="m11-rows">
+<div class="as-row"><span class="as-cell">Tritanium</span><span class="as-cell" data-num>412,000</span><span class="as-cell">Jita IV - Moon 4</span></div>
+<div class="as-row"><span class="as-cell">Nanite Repair Paste</span><span class="as-cell" data-num>1,180</span><span class="as-cell">Jita IV - Moon 4</span></div>
+<div class="as-row"><span class="as-cell">Hobgoblin II</span><span class="as-cell" data-num>25</span><span class="as-cell">1DQ1-A, Gila (Aster Quill)</span></div>
+<div class="as-row"><span class="as-cell">Scourge Rage Heavy Missile</span><span class="as-cell" data-num>8,000</span><span class="as-cell">1DQ1-A, Gila (Aster Quill)</span></div>
+<div class="as-row"><span class="as-cell">Warp Scrambler II</span><span class="as-cell" data-num>4</span><span class="as-cell">Amarr VIII (Oris)</span></div>
+</div></div>
+<template id="m11-rows-tpl">
+<div class="as-row"><span class="as-cell">Tritanium</span><span class="as-cell" data-num>412,000</span><span class="as-cell">Jita IV - Moon 4</span></div>
+<div class="as-row"><span class="as-cell">Nanite Repair Paste</span><span class="as-cell" data-num>1,180</span><span class="as-cell">Jita IV - Moon 4</span></div>
+<div class="as-row"><span class="as-cell">Hobgoblin II</span><span class="as-cell" data-num>25</span><span class="as-cell">1DQ1-A, Gila (Aster Quill)</span></div>
+<div class="as-row"><span class="as-cell">Scourge Rage Heavy Missile</span><span class="as-cell" data-num>8,000</span><span class="as-cell">1DQ1-A, Gila (Aster Quill)</span></div>
+<div class="as-row"><span class="as-cell">Warp Scrambler II</span><span class="as-cell" data-num>4</span><span class="as-cell">Amarr VIII (Oris)</span></div>
+</template>
+<template id="m11-new"><div class="as-row" data-new="a"><span class="as-cell">Caldari Navy Antimatter Charge M</span><span class="as-cell" data-num>2,400</span><span class="as-cell">Jita IV - Moon 4</span></div></template>
+</div>
+<div class="mo-b-spec">
+<div class="pr2"><span class="lbl">Moves</span><span>The status line fades to its new text when the <b>state</b> changes (Syncing, Synced, needs attention, ESI trouble): 120 ms. The counts inside one state ("page 3 of 4") change with no motion. After a sync, rows in view that are new or changed carry an edge mark for 1.2 s; a new row also fades in. A progress bar with a known end grows by <code>scaleX</code>.</span></div>
+<div class="pr2"><span class="lbl">Why</span><span>The line changes many times a minute during a sync; only a change of state deserves the eye. The mark answers <b>"what did this sync change"</b> without a diff view.</span></div>
+<div class="pr2"><span class="lbl">Timing</span><span><code>--dur-1</code> line. <code>--dur-mark</code> 1200 ms: it holds 660 ms and fades 540 ms, because the eye needs that long to get from the status line to the list.</span></div>
+<div class="pr2"><span class="lbl">Cost</span><span>Compositor: opacity on a pseudo-element, <code>scaleX</code> on the bar. Only rows inside the virtual list's viewport get a mark.</span></div>
+<div class="pr2"><span class="lbl">Reduced</span><span>The same: nothing in it travels. <b>Off:</b> no mark, text at once.</span></div>
+</div></div></div></section>
+
+<!-- ================= M12 ================= -->
+<section class="board" id="b-m12"><div class="cap"><b>M12 &middot; Intel: feed and status band</b><span>a new report: fade and edge mark, no slide; a band change sends one ring</span><span class="tag ok">Compositor</span><span class="tag warn">Layout: once per row</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-prop">
+<div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="btn sm g" data-play="m12" data-to="row">A report arrives</span><span class="btn sm g" data-play="m12" data-to="deaf">The channel goes deaf</span><span class="btn sm g" data-play="m12" data-to="listening">Listening again</span></div>
+<div class="mo-b-pane in" id="m12" style="width:760px;height:330px"><div class="in-root">
+<div class="in-band"><div class="in-band-item" id="m12-chan" data-state="listening"><span class="in-lab">Channels</span><span class="in-val">Listening</span><span class="in-sub">2 channels, last line 14:02</span></div><div class="in-band-item" data-state="ok"><span class="in-lab">Map</span><span class="in-val">Ready</span><span class="in-sub">Reports show on the map</span></div><div class="in-band-item" data-state="on"><span class="in-lab">Clipboard</span><span class="in-val">On</span><span class="in-sub">A copied report is read</span></div></div>
+<ul class="in-feed">
+<li class="in-row" data-kind="report"><button type="button" class="in-row-main"><span class="in-age">2m</span><span class="in-count">+4</span><span class="in-sys">1DQ1-A</span><span class="in-ships">Loki, Sabre</span><span class="in-tags"></span><span class="in-chan">Intel South</span><svg class="in-ico in-chev"><use href="#in-i-chev"/></svg></button></li>
+<li class="in-row" data-kind="clear"><button type="button" class="in-row-main"><span class="in-age">6m</span><span class="in-count">clr</span><span class="in-sys">T5ZI-S</span><span class="in-ships"></span><span class="in-tags"></span><span class="in-chan">Intel South</span><svg class="in-ico in-chev"><use href="#in-i-chev"/></svg></button></li>
+<li class="in-row" data-kind="report"><button type="button" class="in-row-main"><span class="in-age">9m</span><span class="in-count">+1</span><span class="in-sys">PUIG-F</span><span class="in-ships">Stiletto</span><span class="in-tags"></span><span class="in-chan">pasted</span><svg class="in-ico in-chev"><use href="#in-i-chev"/></svg></button></li>
+</ul></div></div>
+<template id="m12-row-a"><li class="in-row" data-kind="report" data-new="a"><button type="button" class="in-row-main"><span class="in-age">now</span><span class="in-count">+6</span><span class="in-sys">1DQ1-A</span><span class="in-ships">Loki, Sabre, Hecate</span><span class="in-tags"></span><span class="in-chan">Intel South</span><svg class="in-ico in-chev"><use href="#in-i-chev"/></svg></button></li></template>
+<template id="m12-row-b"><li class="in-row" data-kind="clear" data-new="a"><button type="button" class="in-row-main"><span class="in-age">now</span><span class="in-count">clr</span><span class="in-sys">PUIG-F</span><span class="in-ships"></span><span class="in-tags"></span><span class="in-chan">Intel South</span><svg class="in-ico in-chev"><use href="#in-i-chev"/></svg></button></li></template>
+</div>
+<div class="mo-b-spec">
+<div class="pr2"><span class="lbl">Moves</span><span>A new report joins the top of the feed at once: the rows below shift by one layout, as today, with no slide. It fades in (120 ms) and carries an edge mark in its kind's colour for 1.2 s. Opening a row turns the chevron (150 ms, as today). A band item that changes state fades its dot (240 ms) and sends one ring; "deaf" turns its value to the warn colour, as today.</span></div>
+<div class="pr2"><span class="lbl">Why</span><span>In a fight the feed gets a row every few seconds: sliding rows would never stop. The mark shows <b>which rows are new</b> at any rate. The band is the alarm tool's own health: a change there must be seen.</span></div>
+<div class="pr2"><span class="lbl">Timing</span><span><code>--dur-1</code> row, <code>--dur-mark</code> mark, <code>--dur-3</code> and <code>--dur-cue</code> band.</span></div>
+<div class="pr2"><span class="lbl">Cost</span><span>Compositor, plus the one layout a new row costs today. No smooth scroll; a reader who scrolled away from the top keeps the place.</span></div>
+<div class="pr2"><span class="lbl">Reduced</span><span>Fade and mark stay; no ring. <b>Off:</b> instant.</span></div>
+</div></div></div></section>
+
+<!-- ================= M13 ================= -->
+<section class="board" id="b-m13"><div class="cap"><b>M13 &middot; Multi-client overlay: almost nothing</b><span>a status fades in and out; the active highlight and the frame level stay instant</span><span class="tag ok">Compositor</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-prop">
+<div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="btn sm g" data-play="m13" data-to="in">A status arrives</span><span class="btn sm g" data-play="m13" data-to="out">The status clears</span><span class="btn sm g" data-play="m13" data-to="switch">Switch client</span><span class="lbl">stand-in for two overlay pages</span></div>
+<div class="mo-b-win" id="m13" style="width:620px;height:230px"><div class="desk"></div><div style="position:absolute;inset:0;display:flex;gap:28px;align-items:center;justify-content:center">
+<div class="mc-ov" data-active="1"><div class="mc-ov-frame"></div><div class="mc-ov-strip"><span class="mc-ov-name">Kara Voss</span></div></div>
+<div class="mc-ov"><div class="mc-ov-frame"></div><div class="mc-ov-strip"><span class="mc-ov-name">Dren Halvor</span></div></div>
+</div></div>
+<template id="m13-chip"><span class="mc-ov-chip" data-chip="miningStopped">Mining stopped</span></template>
+</div>
+<div class="mo-b-spec">
+<div class="pr2"><span class="lbl">Moves</span><span>A status chip, segment or badge fades in (120 ms) and out (120 ms). Nothing else is added: the alert frame keeps its 5 stepped pulses, the frame level and the active-client highlight change at once.</span></div>
+<div class="pr2"><span class="lbl">Why</span><span>The overlay lies over the game. Every frame it draws competes with a client, and a hotkey cycle must feel instant. A status that fades in is still seen; <b>a highlight that lags is a defect</b>.</span></div>
+<div class="pr2"><span class="lbl">Timing</span><span><code>--dur-1</code>, linear.</span></div>
+<div class="pr2"><span class="lbl">Cost</span><span>Compositor (opacity), in the one overlay page whose status changed. Watched by the <code>budget</code> and <code>budget-badges</code> steps and by <code>multiclient-e2e10</code>.</span></div>
+<div class="pr2"><span class="lbl">Reduced</span><span>The fades stay; the alert frame does not pulse, as today. <b>Off:</b> instant.</span></div>
+</div></div></div></section>
+
+<h2 class="mo-b-h2" id="s-map">Map</h2>
+<p class="mo-b-lead">The Map draws on one canvas: a static layer (gates, nodes, names, later areas) kept in an offscreen cache and blitted, and an overlay (follow mark, routes, rings, hover) drawn on top. A frame is drawn only when something asks for one. Three proposals fit inside that loop; each ends by itself and leaves the loop at zero frames. The sample below is this board's own script with the same strategy on a synthetic graph: the readout counts its real frames and cache rebuilds.</p>
+
+<section class="board" id="b-map"><div class="cap"><b>Map sample</b><span>M14 camera, M15 follow ping, M16 layer cross-fade, live; hover a system: one frame per change</span><span class="tag ice">Canvas</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-prop">
+<div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="btn sm g" data-play="map" data-to="near">Search pick: a near system</span><span class="btn sm g" data-play="map" data-to="far">Search pick: a far system</span><span class="btn sm g" data-play="map" data-to="jump">The followed character jumps</span><span class="btn sm g" data-play="map" data-to="areas">Areas layer on or off</span></div>
+<div class="mo-b-pane" style="width:802px;height:402px;background:#06090e"><canvas id="mo-map" style="display:block;width:800px;height:400px" aria-label="Map sample: a synthetic system graph"></canvas></div>
+<div class="mo-b-ctl"><span class="tog on" data-play="map" data-to="switch" title="Animate the map"></span><span class="lbl" style="margin-left:0">Animate the map (the Map's own setting)</span><span class="sp" style="flex:1"></span><span class="mo-b-read" id="mo-map-read">first draw</span></div>
+</div>
+<div class="mo-b-spec">
+<div class="pr2"><span class="lbl">Reads</span><span><b>Frames drawn</b> and <b>static rebuilds</b> count from the last button; <b>loop idle</b> means no frame is pending. Hovering a system draws one frame per change and nothing between.</span></div>
+<div class="pr2"><span class="lbl">Near</span><span>The target is within one pane of the centre and within 2x of the zoom: the camera eases. If the target leaves the cache, the cache is widened once before the first frame; the usual exact rebuild follows at the end.</span></div>
+<div class="pr2"><span class="lbl">Far</span><span>The target is farther than one pane: no travel. The old picture cross-fades to the new one over one rebuild, the cost of today's cut.</span></div>
+<div class="pr2"><span class="lbl">Jump</span><span>The follow mark moves, the camera eases to it, and one ring leaves the mark when the camera lands. Then the map is still.</span></div>
+<div class="pr2"><span class="lbl">Areas</span><span>The layer sits under the gates and nodes, in the cache. Two finished bitmaps are blended; the layer is never redrawn per frame.</span></div>
+<div class="pr2"><span class="lbl">Levels</span><span>Reduced: every change is a 120 ms cross-fade, no ring. Off, or the Map's switch off: cuts, as today.</span></div>
+</div></div></div></section>
+
+<section class="board" id="b-m14"><div class="cap"><b>M14 &middot; M15 &middot; M16: what each costs and when it runs</b><span>per frame, per run, and the --perf check that would show it</span><span>1280 wide</span><span class="tag ice">Canvas</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-txt">
+<div class="mo-b-tbl" style="grid-template-columns:110px repeat(3, minmax(0, 1fr))">
+<div class="h"></div><div class="h">M14 Camera: ease to a system</div><div class="h">M15 Follow: arrival ping</div><div class="h">M16 Layers: cross-fade of the static layer</div>
+<div><b>Runs when</b></div>
+<div><code>centreOn</code>: a search pick, the followed character changing system, Re-centre. Today the camera cuts.</div>
+<div>The followed character's system changes, the user picks whom to follow, or Re-centre.</div>
+<div>A sub-layer with areas arrives for the first time or its eye is toggled; a tab changes the scene (Universe, Regions, a region, Distance); the theme changes.</div>
+<div><b>What moves</b></div>
+<div>Near target: the camera pans and zooms there over 240 ms (<code>--dur-3</code>, <code>--ease-in-out</code>). Far target: the old picture cross-fades to the new one (180 ms).</div>
+<div>One ring leaves the follow brackets and fades (480 ms, <code>--dur-cue</code>). Then the mark stands still.</div>
+<div>The old picture fades into the new one over 240 ms (<code>--dur-3</code>).</div>
+<div><b>Why</b></div>
+<div>After a cut the user has to find out where the map now is. An ease keeps the neighbourhood in view.</div>
+<div>The map is often on a second screen: a jump must be seen without reading system names.</div>
+<div>A heat layer that pops in looks like a redraw glitch; a fade reads as "a layer was added".</div>
+<div><b>Per frame</b></div>
+<div>One blit of the cached layer (scaled while the zoom changes) plus the overlay: the kind of frame a pan or a wheel step draws today. About 15 frames at 60 Hz.</div>
+<div>One overlay frame plus one arc. About 29 frames.</div>
+<div>Two blits plus the overlay: one blit more than a normal frame. About 15 frames.</div>
+<div><b>Per run</b></div>
+<div>Target inside the cache margin (64 px): 1 rebuild, as a pan today. Target within one pane: 2 rebuilds (the widened cache, then the exact one). Far: 1 rebuild.</div>
+<div>No rebuild.</div>
+<div>1 rebuild, as the same change costs today. One extra bitmap of the pane's size for 240 ms: about 26 MB at 1600x1000 and dpr 2.</div>
+<div><b>Never runs</b></div>
+<div>While the user drags or wheels: input takes over at once and the ease stops where it is. With the jump bridge network on screen (a rebuild with 2000 bridges takes 200 to 260 ms) or the last rebuild over 32 ms (<code>data-rebuild</code>): cross-fade instead.</div>
+<div>While nothing changes. There is no standing pulse: it would draw frames for as long as the map is open.</div>
+<div>When a consumer resends a layer it already showed: values swap with no fade, so 4 updates a second (MPL-busy-layer) never become a loop.</div>
+<div><b>--perf check</b></div>
+<div><code>MPL-frame-budget</code> (draw work p95 16 ms or less: sample the ease frames), <code>MPL-rebuild-ms</code> (the widened rebuild; the spike measured a full one at 17 ms p50 and 21 ms p95, dpr 2, 1600x1000), the reruns <code>map-plugin-dpr1.25</code>, <code>1.5</code>, <code>2</code>.</div>
+<div><code>MPL-frame-budget</code> and <code>MPL-busy-layer</code>: with 300 live markers the overlay is the heavy frame, and the ping draws about half a second of them per jump.</div>
+<div><code>MPL-frame-budget</code> (the fade frames), <code>MPL-memory</code> (the second bitmap), <code>map-soak</code> (heap after 300 s unchanged).</div>
+<div><b>Reduced, Off</b></div>
+<div>Reduced: cross-fade, 120 ms. Off: cut.</div>
+<div>The brackets show on the new system; no ring.</div>
+<div>Reduced: 120 ms. Off: cut.</div>
+</div>
+<div class="g2c" style="margin-top:16px">
+<div class="slab tight"><h4>Rules for every canvas animation</h4>
+<div class="mo-b-tbl" style="grid-template-columns:minmax(0,1fr)">
+<div>It starts from an event (a call, a click, a location answer), never from a timer.</div>
+<div>It has an end time. When it ends the loop asks for no further frame: <code>data-frame</code> stands still.</div>
+<div>It never redraws the static layer per frame; it moves or blends bitmaps that exist.</div>
+<div>Input wins: a wheel step or a drag ends it in the same frame.</div>
+<div>A suspended or hidden map plays nothing; on show it draws the end state.</div>
+<div style="border-bottom:0">The map's chrome (hover card, side panels, menus) is DOM and follows M4: the card fades in 120 ms; a panel takes its width in one step, so the canvas resizes once, as today.</div>
+</div></div>
+<div class="slab tight"><h4>Not proposed, and why</h4>
+<div class="mo-b-tbl" style="grid-template-columns:200px minmax(0,1fr)">
+<div>A standing pulse on the followed system</div><div>a loop for as long as the map is open: frames for ever on an idle map</div>
+<div>Moving dashes on a route</div><div>the same, and it adds nothing a static route does not say</div>
+<div>A ping for every new marker</div><div>a busy layer sends 4 updates a second: the pings would never stop</div>
+<div>Inertia after a drag</div><div>frames after the hand has stopped, and a camera that keeps moving under the pointer</div>
+<div>An animated wheel zoom</div><div>the wheel already zooms in steps with a scaled blit; an ease would lag the hand</div>
+<div style="border-bottom:0">Star field, parallax, glow</div><div style="border-bottom:0">decoration</div>
+</div></div></div>
+</div></div></section>
+
+<h2 class="mo-b-h2" id="s-switch">The switch</h2>
+<p class="mo-b-lead">One setting with three levels in Settings, Appearance, and one switch for the Map in the Map's own settings. With no choice made the level follows the system. The frame below is live: its control sets this page's level, exactly as the bar at the top does.</p>
+
+<section class="board" id="b-switch"><div class="cap"><b>Settings, Appearance &middot; Motion</b><span>the new Motion slab comes last, after Fonts and Density; the Theme slab is shortened here</span><span>1240x740</span><span class="tag ice">New slab</span></div>
+<div class="art" style="width:1280px;height:auto"><div style="padding:20px">
+<div class="mo-b-win" style="width:1238px;height:740px"><div class="win">
+<div class="tb"><span class="cyno-mark"></span><span class="nm m">EVE-CYNO</span><span class="ctx">Settings</span><span class="drag"></span><span class="tb-b" title="Minimise"><svg class="i"><use href="#i-min"/></svg></span><span class="tb-b" title="Maximise"><svg class="i"><use href="#i-max"/></svg></span><span class="tb-b x" title="Close"><svg class="i"><use href="#i-x"/></svg></span></div>
+<div class="shell"><div class="rail"><div class="ri c-intel" title="Intel"><svg class="i"><use href="#i-radar"/></svg></div><div class="ri c-ai" title="AI Chat"><svg class="i"><use href="#i-spark"/></svg></div><div class="ri c-fit" title="Fit manager"><svg class="i"><use href="#i-cpu"/></svg></div><div class="rsep"></div><div class="ri host" title="Home"><svg class="i"><use href="#i-home"/></svg></div><div class="ri host" title="Characters"><svg class="i"><use href="#i-users"/></svg></div><div class="ri host" title="Marketplace"><svg class="i"><use href="#i-store"/></svg></div><div class="ri host on" title="Settings"><svg class="i"><use href="#i-sliders"/></svg></div></div>
+<div class="main"><div style="display:flex;flex:1;min-height:0">
+<div class="snav"><span class="snav-mark" style="--at:5"></span><div class="si"><svg class="i"><use href="#i-users"/></svg>Characters</div><div class="si"><svg class="i"><use href="#i-spark"/></svg>AI</div><div class="si"><svg class="i"><use href="#i-kbd"/></svg>Hotkeys and thumbnails</div><div class="si"><svg class="i"><use href="#i-eye"/></svg>Privacy</div><div class="si"><svg class="i"><use href="#i-layers"/></svg>Plugins</div><div class="si on"><svg class="i"><use href="#i-theme"/></svg>Appearance</div><div class="si"><svg class="i"><use href="#i-down"/></svg>Updates</div><div class="si"><svg class="i"><use href="#i-info"/></svg>About</div></div>
+<div class="spage"><span class="eb">Settings</span><h1>Appearance</h1><p>Theme, accent, fonts, density and motion. The layout stays the same in every theme.</p>
+<div class="slab tight"><div class="hr" style="border-bottom:0;padding:0 0 8px"><h4 style="margin:0;flex:1">Theme</h4><span class="btn sm g"><svg class="i s"><use href="#i-plus"/></svg>Add theme&hellip;</span></div>
+<div class="thm-grid"><div class="thm-gh">Built in</div><div class="thm-gh" style="grid-column:2 / -1">Installed themes</div>
+<div class="thm on"><div class="thm-pv"><span class="tp-tb"><span class="tp-mk"></span></span><span class="tp-rl"><span style="--pc:var(--p-orange)"></span><span style="--pc:var(--p-blue)"></span><span style="--pc:var(--p-green)"></span><span style="--pc:var(--p-violet)"></span></span><span class="tp-bd"><span class="tp-t" style="--pc:var(--p-orange)"><span class="tp-l"></span><span class="tp-l s"></span></span><span class="tp-t" style="--pc:var(--p-blue)"><span class="tp-l"></span><span class="tp-l s"></span></span><span class="tp-t" style="--pc:var(--p-magenta)"><span class="tp-l"></span><span class="tp-l s"></span></span><span class="tp-g"></span><span class="tp-b"></span></span></div><div class="tn"><span class="rad on"></span>Cyno<span class="tag">Default</span></div><div class="ts">Dark &middot; 2 px corners</div></div>
+<div class="lbl" style="grid-column:2 / -1;align-self:center">board: the installed theme cards are left out</div></div>
+</div>
+<div class="g2c" style="margin-top:14px">
+<div class="slab tight"><h4>Fonts</h4>
+<div class="hr"><span class="lbl" style="width:62px">Display</span><span class="sel" style="flex:1"><span style="font-size:12.5px">Space Grotesk</span><svg class="i"><use href="#i-chd"/></svg></span><span class="tag" style="min-width:52px;justify-content:center">Theme</span></div>
+<div class="hr"><span class="lbl" style="width:62px">Body</span><span class="sel" style="flex:1"><span style="font-size:12.5px">Space Grotesk</span><svg class="i"><use href="#i-chd"/></svg></span><span class="tag" style="min-width:52px;justify-content:center">Theme</span></div>
+<div class="hr"><span class="lbl" style="width:62px">Mono</span><span class="sel" style="flex:1"><span style="font:12.5px var(--f-mono)">JetBrains Mono</span><svg class="i"><use href="#i-chd"/></svg></span><span class="tag" style="min-width:52px;justify-content:center">Theme</span></div>
+<div class="hr" style="border-bottom:0;padding-top:6px"><span class="gr sub">All three follow the theme.</span><span class="btn sm dis">Reset to the theme's fonts</span></div>
+</div>
+<div class="slab tight"><h4>Density</h4>
+<div class="hr" style="border-bottom:0;gap:10px"><span class="rad on"></span><b style="font-weight:500">Normal</b><span class="sub">default spacing</span><span style="width:18px"></span><span class="rad"></span><b style="font-weight:500">Compact</b><span class="sub">tighter tiles, rows and page edges; same layout</span></div>
+</div>
+</div>
+<div class="slab tight" style="margin-top:14px"><div class="hr" style="border-bottom:0;padding:0 0 6px"><h4 style="margin:0;flex:1">Motion</h4><span class="tag ice">New</span></div>
+<div class="hr"><span class="lbl" style="width:92px">Animations</span><span class="seg2 tx"><span data-mo-set="full">Full</span><span data-mo-set="reduced">Reduced</span><span data-mo-set="off">Off</span></span><span class="tag" data-mo-src style="min-width:60px;justify-content:center">System</span><div class="gr sub" data-mo-desc>Surfaces fade and move a few pixels. The Map eases to a system. Follows your system.</div><span class="btn sm dis" data-mo-set="system">Follow the system</span></div>
+<div class="hr" style="border-bottom:0;padding-top:6px"><span class="gr sub">Reduced shows every change by colour and a short fade in place: nothing travels, nothing loops. Off makes every change instant. The Map has its own switch in Settings, Plugins, Map.</span></div>
+</div>
+</div></div></div></div>
+</div></div>
+</div></div></section>
+
+<section class="board" id="b-switch-states"><div class="cap"><b>Motion slab: states</b><span>following the system, set by hand, and set by hand against the system</span><span>1280 wide</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="r4-stage">
+<div class="r4-col"><div class="r4-frame"><span class="lbl">Default: follows the system, which asks for reduced motion</span>
+<div class="slab tight"><h4>Motion</h4><div class="hr"><span class="lbl" style="width:82px">Animations</span><span class="seg2 tx"><span>Full</span><span class="on">Reduced</span><span>Off</span></span><span class="tag" style="min-width:60px;justify-content:center">System</span></div><div class="hr" style="border-bottom:0"><span class="gr sub">Changes fade in place. Nothing travels, nothing loops. Your system asks for reduced motion.</span><span class="btn sm dis">Follow the system</span></div></div></div></div>
+<div class="r4-col"><div class="r4-frame"><span class="lbl">Set by hand: Off</span>
+<div class="slab tight"><h4>Motion</h4><div class="hr"><span class="lbl" style="width:82px">Animations</span><span class="seg2 tx"><span>Full</span><span>Reduced</span><span class="on">Off</span></span><span class="tag ice" style="min-width:60px;justify-content:center">Yours</span></div><div class="hr" style="border-bottom:0"><span class="gr sub">Every change is instant.</span><span class="btn sm">Follow the system</span></div></div></div></div>
+<div class="r4-col"><div class="r4-frame"><span class="lbl">Set by hand: Full, while the system asks for reduced motion</span>
+<div class="slab tight"><h4>Motion</h4><div class="hr"><span class="lbl" style="width:82px">Animations</span><span class="seg2 tx"><span class="on">Full</span><span>Reduced</span><span>Off</span></span><span class="tag ice" style="min-width:60px;justify-content:center">Yours</span></div><div class="hr" style="border-bottom:0"><span class="gr sub">Surfaces fade and move a few pixels. Your system asks for reduced motion; your choice here wins in EVE-Cyno.</span><span class="btn sm">Follow the system</span></div></div></div></div>
+</div></div></section>
+
+<section class="board" id="b-switch-map"><div class="cap"><b>Settings, Plugins, Map &middot; Animate the map</b><span>one more field in the Map's settings, drawn by the host from the plugin's schema</span><span>944 wide</span><span class="tag ice">New field</span></div>
+<div class="art" style="width:1280px;height:auto"><div style="padding:20px"><div class="spage" style="width:944px;padding:0"><span class="eb">Settings &middot; Plugins</span><div class="sph" style="margin-top:8px"><span class="btn sm"><svg class="i s"><use href="#i-chl"/></svg>Plugins</span><span class="vr"></span><span class="pn2 c-intel"><span class="pd" style="width:11px;height:11px"></span></span><span class="pname">Map</span><span class="psub">drawn by EVE-Cyno from the plugin schema</span></div>
+<div class="slab">
+<div class="fld"><div class="fl"><b>Click shortcuts on the map</b><span class="dflt">Default: on</span></div><div class="fc"><div class="row"><span class="tog on"></span><span class="lbl">On</span></div><span class="hlp">Shift+click draws a route to a system. Ctrl+click sends it to the character you follow. Off: a click only selects.</span></div></div>
+<div class="fld ed"><div class="fl"><b>Animate the map</b><span class="dflt">Default: on</span></div><div class="fc"><div class="row"><span class="tog on"></span><span class="lbl">On</span></div><span class="hlp">The camera eases to a system, the follow mark sends one ring when your character jumps, and layers fade in. Switched off, the map cuts from one view to the next. While Settings, Appearance, Motion is Reduced the map only cross-fades; at Off it cuts.</span></div></div>
+</div></div></div></div></section>
+
+<section class="board" id="b-levels"><div class="cap"><b>The same change at each level</b><span>three scopes, each with its own data-motion: a dialog opens, a status changes, a switch flips</span><span>1280 wide</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-stage">
+<div class="mo-b-ctl"><span class="btn sm g" data-play="lv">Play in all three</span><span class="lbl">these frames keep their own level; the bar at the top does not change them</span></div>
+<div class="mo-b-lv" id="lv">
+<div data-motion="full"><div class="lbl" style="margin-bottom:6px;min-height:28px">Full: the dialog rises 8 px, the dot sends a ring, the knob slides</div><div class="mo-b-win" style="height:250px"><div class="win"><div class="tb"><span class="cyno-mark"></span><span class="nm m">EVE-CYNO</span><span class="drag"></span><span class="st" style="margin-right:12px"><span class="sti" data-st="ok"><span class="sd"></span>ESI</span></span><span class="tog" style="margin-right:12px"></span></div><div class="shell"><div class="main"></div></div></div></div></div>
+<div data-motion="reduced"><div class="lbl" style="margin-bottom:6px;min-height:28px">Reduced: the dialog fades in place, the dot changes colour, the knob jumps</div><div class="mo-b-win" style="height:250px"><div class="win"><div class="tb"><span class="cyno-mark"></span><span class="nm m">EVE-CYNO</span><span class="drag"></span><span class="st" style="margin-right:12px"><span class="sti" data-st="ok"><span class="sd"></span>ESI</span></span><span class="tog" style="margin-right:12px"></span></div><div class="shell"><div class="main"></div></div></div></div></div>
+<div data-motion="off"><div class="lbl" style="margin-bottom:6px;min-height:28px">Off: everything changes in one frame</div><div class="mo-b-win" style="height:250px"><div class="win"><div class="tb"><span class="cyno-mark"></span><span class="nm m">EVE-CYNO</span><span class="drag"></span><span class="st" style="margin-right:12px"><span class="sti" data-st="ok"><span class="sd"></span>ESI</span></span><span class="tog" style="margin-right:12px"></span></div><div class="shell"><div class="main"></div></div></div></div></div>
+</div>
+<div class="mo-b-ctl" style="margin-top:18px"><span class="btn sm g" data-play="lv2">Lift the row in all three</span><span class="lbl">the lifted row's background and shadow take --dur-1; the portrait placeholder pulses in Full and rests otherwise</span></div>
+<div class="mo-b-lv" id="lv2">
+<div data-motion="full"><div class="lbl" style="margin-bottom:6px;min-height:28px">Full: the lift fades in over 120 ms; the placeholder pulses</div><div class="orow" style="--cols:30px minmax(0,1fr);border:1px solid var(--c-line)"><span class="av px ld"></span><span><b>Aster Quill</b> &middot; Gila</span></div></div>
+<div data-motion="reduced"><div class="lbl" style="margin-bottom:6px;min-height:28px">Reduced: the lift fades in over 120 ms; the placeholder rests</div><div class="orow" style="--cols:30px minmax(0,1fr);border:1px solid var(--c-line)"><span class="av px ld"></span><span><b>Aster Quill</b> &middot; Gila</span></div></div>
+<div data-motion="off"><div class="lbl" style="margin-bottom:6px;min-height:28px">Off: the lift is instant; the placeholder rests</div><div class="orow" style="--cols:30px minmax(0,1fr);border:1px solid var(--c-line)"><span class="av px ld"></span><span><b>Aster Quill</b> &middot; Gila</span></div></div>
+</div>
+<template id="lv-dlg"><div class="scrim" style="top:34px"><div class="dlg" style="width:300px"><div class="dlg-h"><span class="cyno-mark" style="width:8px;height:8px"></span>Disable plugin</div><div class="dlg-b"><h2 style="font-size:18px">Disable Intel?</h2><p class="lead" style="font-size:12.5px">Its tile stays on Home.</p></div><div class="dlg-f"><span class="btn">Cancel</span><span class="sp"></span><span class="btn g">Disable</span></div></div></div></template>
+</div></div></section>
+
+<section class="board" id="b-reach"><div class="cap"><b>How the level reaches every window</b><span>one resolved value, three carriers</span><span>1280 wide</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-txt">
+<div class="mo-b-tbl" style="grid-template-columns:170px minmax(0,1.2fr) minmax(0,1fr)">
+<div class="h">Where</div><div class="h">What carries the level</div><div class="h">Who reads it</div>
+<div><b>The setting</b></div><div>Stored: nothing (follow the system), or <code>full</code>, <code>reduced</code>, <code>off</code>. Resolved by the host: a stored value wins; with none, the system's <code>prefers-reduced-motion</code> gives Reduced, else Full. The host follows a change of the system setting while it runs.</div><div>Settings, Appearance. The tag says System or Yours, as the Fonts slab says Theme or Yours.</div>
+<div><b>Host pages</b></div><div><code>data-motion="full | reduced | off"</code> on the root element of the main window, pop-out chrome, Characters and every toast: a seventh managed attribute beside <code>data-theme</code>, <code>data-accent</code>, <code>data-density</code> and the three font attributes, sent with the same <code>appearance.applied</code> event. Always the resolved level, never "system".</div><div>The token rules: they set <code>--motion</code> (1 or 0), <code>--loop</code> and the durations. Renderer code that moves things by script (M2) reads the attribute.</div>
+<div><b>Plugin pages</b></div><div>Nothing is injected: a plugin gets no host CSS. The level has to travel with the theme: a <code>motion</code> field on <code>ThemeInfo</code>, answered by <code>theme.get()</code> and sent by <code>theme.onChanged</code>, as <code>density</code> is. The plugin writes <code>data-motion</code> on its own root, as it writes <code>data-scheme</code> and <code>data-density</code>, and maps the tokens under its prefix.</div><div>The plugin's stylesheet. The field is in the plugin API since 1.28.0 (question Q3). A plugin that has not read it yet sees only the system's <code>prefers-reduced-motion</code>, which the built-in plugins already honour for their loops.</div>
+<div><b>Map canvas</b></div><div>The same level, read in script, and the Map's own setting: animate = the level is Full and "Animate the map" is on. Reduced gives the 120 ms cross-fades.</div><div>The Map's render engine.</div>
+<div><b>What Reduced keeps</b></div><div style="grid-column:2 / -1">Every state change stays visible: colours fade (120 ms), surfaces and new rows fade in where they stand, the row edge mark stays (1.2 s). Gone: travel (rise, drop, slide, grow), the status ring, the map's ease and ping, and every loop: the spinner, the skeleton pulse, the caret and the working mark rest in their first frame beside the words that say what is going on.</div>
+<div style="border-bottom:0"><b>What Off keeps</b></div><div style="grid-column:2 / -1;border-bottom:0">The end state of every change, in one frame. The two waits that are not motion stay: no loading mark before 300 ms, and the 500 ms before Allow counts a press.</div>
+</div>
+</div></div></section>
+
+<h2 class="mo-b-h2" id="s-measure">Measurement</h2>
+<p class="mo-b-lead">Motion ships only with numbers. The plan uses the measurement tier the desktop repo already has (<code>./test.sh --perf</code>) and adds four small checks.</p>
+
+<section class="board" id="b-measure"><div class="cap"><b>Measurement plan</b><span>baseline first, then one proposal group at a time</span><span>1280 wide</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-txt">
+<div class="mo-b-tbl" style="grid-template-columns:36px 250px minmax(0,1fr)">
+<div class="h">Step</div><div class="h">What</div><div class="h">How</div>
+<div><b>1</b></div><div>Baseline</div><div>Run <code>./test.sh --perf</code> on main before any motion lands and keep the numbers: <code>budget</code> and <code>budget-badges</code> (PSS and CPU), <code>map-soak</code> (heap growth), and from <code>map-plugin-dpr1.25</code>, <code>1.5</code>, <code>2</code> and the default run: <code>MPL-frame-budget</code> p50 and p95, <code>MPL-rebuild-ms</code>, <code>MPL-busy-layer</code>, <code>MPL-memory</code>.</div>
+<div><b>2</b></div><div>Idle, window shown (new check)</div><div><code>budget</code> measures with no window shown, so it cannot see a page that keeps drawing. Add one check: the main window on Home, shown, nothing changing, 30 s at level Full. Frames produced: 0. Today the title bar pulse makes this fail, which is M8 and question Q5.</div>
+<div><b>3</b></div><div>Levels (new check)</div><div>Beside <code>UI-ov-reorder-reduced-motion</code>: read the computed animation and transition durations of a dialog, a toast and a tile at each level. Full 120, 180, 240 ms; Reduced 120 ms at most and no transform in the running keyframes; Off 0 s.</div>
+<div><b>4</b></div><div>Map frames</div><div><code>MPL-frame-budget</code> also samples the frames of an ease, a ping and a cross-fade against the same 16 ms draw-work budget. <code>MPL-busy-layer</code> gets a follow jump during its run. <code>map-soak</code> eases every 2 s where it drags today.</div>
+<div><b>5</b></div><div>Map rebuilds and idle (new checks)</div><div><code>MPL-ease-rebuilds</code>: 2 rebuilds at most per ease, 1 per cross-fade. <code>MPL-idle-frames</code>: <code>data-frame</code> stands still for 2 s after each animation, and for 10 s with follow on and a character that does not move.</div>
+<div><b>6</b></div><div>Overlay</div><div><code>budget</code>, <code>budget-badges</code> and <code>multiclient-e2e10</code> with M13 in: CPU inside the run-to-run spread of the baseline.</div>
+<div style="border-bottom:0"><b>7</b></div><div style="border-bottom:0">Pass rule</div><div style="border-bottom:0">No perf number leaves its run-to-run spread against the baseline. One that does is a finding: the proposal behind it is cut down or dropped. A budget is never raised to fit an animation.</div>
+</div>
+</div></div></section>
+
+<h2 class="mo-b-h2" id="s-questions">Open questions</h2>
+<p class="mo-b-lead">Seven decisions, each with a recommendation.</p>
+
+<section class="board" id="b-questions"><div class="cap"><b>Open questions</b><span>a decision between options each</span><span>1280 wide</span></div>
+<div class="art" style="width:1280px;height:auto"><div class="mo-b-txt">
+<div class="mo-b-q"><span class="n">Q1</span><span><b>Level names and default.</b> "Animations: Full, Reduced, Off", and with no choice made the level follows the system. The control has three options; "System" is not a fourth option but a tag and a "Follow the system" button, as Fonts has Theme, Yours and Reset.</span><span class="rec"><span class="lbl">Recommend</span>Yes, as drawn.</span></div>
+<div class="mo-b-q"><span class="n">Q2</span><span><b>Where the Map's switch lives.</b> (a) In the Map's own settings (Settings, Plugins, Map: "Animate the map", default on), or (b) as a second row in the Motion slab.</span><span class="rec"><span class="lbl">Recommend</span>(a). The Map owns its canvas and already has a switch in its schema; the host level still bounds it. The Motion slab points there in one line.</span></div>
+<div class="mo-b-q"><span class="n">Q3</span><span><b>Plugin API.</b> Plugin pages can learn the level only through the plugin API: a <code>motion</code> field (<code>'full' | 'reduced' | 'off'</code>) on <code>ThemeInfo</code>, with <code>theme.onChanged</code> firing when it changes. Without it Reduced from the system works in plugins today, but Off, and Full against the system, stop at the host's own pages.</span><span class="rec"><span class="lbl">Recommend</span>Add the field in the next API minor that is open for other reasons; no minor is claimed here. Until then the Motion slab adds one line: "Plugins follow your system setting."</span></div>
+<div class="mo-b-q"><span class="n">Q4</span><span><b>What ships first.</b> All sixteen at once, or a first slice.</span><span class="rec"><span class="lbl">Recommend</span>A first slice of the cheap ones that close a real "did that change?" gap: the tokens and the switch, M1, M4, M5, M6, M8 in the host, M9 and M12 in plugins, and M15 on the Map (the ping alone: no camera work). M14 and M16 follow once the baseline and the two new MPL checks exist.</span></div>
+<div class="mo-b-q"><span class="n">Q5</span><span><b>The title bar mark.</b> Today it pulses for ever. M8 makes it rest and pulse only while the host works.</span><span class="rec"><span class="lbl">Recommend</span>Yes. It is the only loop in an idle main window, and a pulse that means "working" is worth more than one that means nothing. The About page keeps its pulse while it is open.</span></div>
+<div class="mo-b-q"><span class="n">Q6</span><span><b>M14 thresholds.</b> Ease only within one pane and 2x zoom; cross-fade when the jump bridge network is on screen or the last rebuild took more than 32 ms.</span><span class="rec"><span class="lbl">Recommend</span>Start as strict as listed and loosen only with numbers from the dpr 2 rerun.</span></div>
+<div class="mo-b-q" style="border-bottom:0"><span class="n">Q7</span><span><b>Row marks in Reduced.</b> The 1.2 s edge mark on new and changed rows (M11, M12) has no travel, so this board keeps it in Reduced and drops it only in Off.</span><span class="rec"><span class="lbl">Recommend</span>Keep it: in Reduced it is the only thing left that says which rows are new.</span></div>
+</div></div></section>
+
+<script>
+/* Board only, not ported: plays the demos, sets data-motion on <html>, draws the Map sample. */
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  var pick = null;   // null: follow the system
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function level() { return pick || (mq.matches ? 'reduced' : 'full'); }
+  function levelAt(el) { var s = el.closest('[data-motion]'); return s ? s.getAttribute('data-motion') : level(); }
+  function dur(name, el) { var v = getComputedStyle(el || root).getPropertyValue(name).trim(), n = parseFloat(v) || 0; return /ms$/.test(v) ? n : n * 1000; }
+  function arm(r) { $$('[data-play], [data-mo-set]', r).forEach(function (b) { b.setAttribute('role', 'button'); b.tabIndex = 0; }); }
+  function tpl(id) { var f = document.getElementById(id).content.cloneNode(true); arm(f); return f; }
+  function rev(el) { el.setAttribute('data-rev', el.getAttribute('data-rev') === 'a' ? 'b' : 'a'); }
+  var T = {};
+  function later(id, fn, t) { (T[id] = T[id] || []).push(setTimeout(fn, t)); }
+  function stop(id) { (T[id] || []).forEach(clearTimeout); T[id] = []; }
+  /* a closing surface stays for --dur-1, then goes */
+  function leave(el, then) {
+    if (!el || el.classList.contains('mo-leave')) return;
+    el.classList.add('mo-leave');
+    setTimeout(function () { el.remove(); if (then) then(); }, dur('--dur-1', el) + 30);
+  }
+  /* first, last, invert, play: one layout read, then transforms only */
+  function flip(els, change) {
+    var before = els.map(function (e) { return e.getBoundingClientRect(); });
+    change();
+    els.forEach(function (e, i) {
+      if (!e.isConnected || levelAt(e) !== 'full') return;
+      var a = e.getBoundingClientRect(), dx = before[i].left - a.left, dy = before[i].top - a.top;
+      if (!dx && !dy) return;
+      e.classList.remove('mo-move');
+      e.style.transition = 'none'; e.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      e.getBoundingClientRect();
+      e.classList.add('mo-move'); e.style.transition = ''; e.style.transform = '';
+      setTimeout(function () { e.classList.remove('mo-move'); }, dur('--dur-2', e) + 60);
+    });
+  }
+
+  /* ---------- the level: the bar and the Settings frame ---------- */
+  var DESC = { full: 'Surfaces fade and move a few pixels. The Map eases to a system.', reduced: 'Changes fade in place. Nothing travels, nothing loops.', off: 'Every change is instant.' };
+  function apply() {
+    var l = level();
+    root.setAttribute('data-motion', l);
+    $$('[data-mo-set]').forEach(function (b) {
+      var v = b.getAttribute('data-mo-set');
+      if (b.closest('.mo-b-bar')) b.classList.toggle('on', (pick || 'system') === v);
+      else if (v === 'system') b.classList.toggle('dis', pick === null);
+      else b.classList.toggle('on', l === v);
+    });
+    $$('[data-mo-src]').forEach(function (t) { t.textContent = pick ? 'Yours' : 'System'; t.classList.toggle('ice', !!pick); });
+    $$('[data-mo-desc]').forEach(function (t) { t.textContent = DESC[l] + (pick ? (mq.matches && l === 'full' ? ' Your system asks for reduced motion; your choice here wins in EVE-Cyno.' : '') : (mq.matches ? ' Your system asks for reduced motion.' : ' Follows your system.')); });
+    var now = $('#mo-now');
+    if (now) now.textContent = 'data-motion="' + l + '" on <html> · ' + (pick ? 'set by hand' : 'following the system') + ' · the system asks for reduced motion: ' + (mq.matches ? 'yes' : 'no');
+  }
+  if (mq.addEventListener) mq.addEventListener('change', apply);
+
+  var demo = {};
+  document.addEventListener('click', function (e) {
+    var s = e.target.closest('[data-mo-set]');
+    if (s) { var v = s.getAttribute('data-mo-set'); pick = v === 'system' ? null : v; apply(); return; }
+    var p = e.target.closest('[data-play]');
+    if (p && demo[p.getAttribute('data-play')]) demo[p.getAttribute('data-play')](p);
+  });
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-play], [data-mo-set]')) { e.preventDefault(); e.target.click(); }
+  });
+
+  /* ---------- M1 Home tile ---------- */
+  var M1 = {
+    quiet:  { tt: 'Quiet in Delve', li: ['Last report 13:41: 1DQ1-A clear', 'Watching Delve, Querious, Citadel', '3 channels listening'], at: '13:58' },
+    quiet2: { tt: 'Quiet in Delve', li: ['Last report 14:09: T5ZI-S clear', 'Watching Delve, Querious, Citadel', '3 channels listening'], at: '14:09' },
+    alert:  { tt: '6 reds near Kara Voss', li: ['1DQ1-A: 4 Loki, 2 Sabre, 2 jumps out', 'Cyno lit in Tama, The Citadel, at 14:02', 'Watching Delve, Querious, Citadel'], at: '14:03', n: '3 alerts' },
+    alert2: { tt: '8 reds near Kara Voss', li: ['1DQ1-A: 5 Loki, 3 Sabre, 1 jump out', 'Cyno lit in Tama, The Citadel, at 14:02', 'Watching Delve, Querious, Citadel'], at: '14:05', n: '4 alerts' }
+  }, m1s = 'quiet';
+  demo.m1 = function (b) {
+    var to = b.getAttribute('data-to'), t = $('#m1-tile');
+    if (to === 'swap') m1s = { quiet: 'quiet2', quiet2: 'quiet', alert: 'alert2', alert2: 'alert' }[m1s];
+    else if (to === 'alert' && m1s.indexOf('alert') === 0) return;
+    else if (to === 'quiet' && m1s.indexOf('quiet') === 0) return;
+    else m1s = to;
+    var d = M1[m1s], al = !!d.n;
+    $('.tt', t).textContent = d.tt;
+    $$('.tl li', t).forEach(function (li, i) { li.textContent = d.li[i]; });
+    $('.asof', t).textContent = d.at;
+    t.classList.toggle('alert', al);
+    $('.bdg', t).hidden = !al; $('.ti', t).hidden = al; $('.sev', t).hidden = !al;
+    if (al) $('.bdg', t).textContent = d.n;
+    rev(t);
+  };
+
+  /* ---------- M2 Home reorder ---------- */
+  demo.m2 = function () { var g = $('#m2'), els = $$('.tile', g); flip(els, function () { g.append(els[0]); }); };
+
+  /* ---------- Page and tab changes ---------- */
+  demo.m3 = function (b) {
+    var w = $('#m3');
+    $$('.ri', w).forEach(function (r) { r.classList.toggle('on', r === b); });
+    $('.main', w).replaceChildren(tpl('m3-' + b.getAttribute('data-go')));
+  };
+  var SEC = [['Characters', 'Groups, re-authorise, remove.', ['Kara Voss', 'Dren Halvor']], ['AI', 'Provider, model and monthly cap.', ['Provider', 'Monthly cap']], ['Privacy', 'What each plugin can see.', ['Intel', 'JF Transport']], ['Appearance', 'Theme, accent, fonts, density and motion.', ['Theme', 'Motion']]];
+  demo.m3s = function (b) {
+    var nav = b.parentNode, items = $$('.si', nav), i = items.indexOf(b), old = $('.spage', nav.parentNode), pg = old.cloneNode(true), s = SEC[i];
+    if (b.classList.contains('on')) return;
+    items.forEach(function (x) { x.classList.toggle('on', x === b); });
+    $('.snav-mark', nav).style.setProperty('--at', i);
+    $('h1', pg).textContent = s[0]; $('p', pg).textContent = s[1];
+    $$('.hr b', pg).forEach(function (x, k) { x.textContent = s[2][k]; });
+    pg.setAttribute('data-rev', old.getAttribute('data-rev') === 'a' ? 'b' : 'a');
+    old.replaceWith(pg);
+  };
+
+  /* ---------- Menus, palette, dialog ---------- */
+  demo.m4 = function (b) {
+    var k = b.getAttribute('data-kind'), w = $('#m4 .win'), cur = $$('[data-surf]', w);
+    var open = cur.some(function (x) { return x.getAttribute('data-surf') === k && !x.classList.contains('mo-leave'); });
+    cur.forEach(function (x) { if (x.getAttribute('data-surf') === 'dlg') leave(x); else x.remove(); });   // a dialog fades out; a menu and the palette close at once
+    if (!open) w.append(tpl('m4-' + k));
+  };
+
+  /* ---------- Permission prompt ---------- */
+  demo.m5 = function (b) {
+    var w = $('#m5 .win'), tb = $('.tb', w), sc = $('.scrim:not(.mo-leave)', w), ask = b.getAttribute('data-to') === 'ask';
+    if (ask && !sc) {
+      tb.classList.add('rqs'); w.classList.add('wrq');
+      var c = document.createElement('span'); c.className = 'ctx rq'; c.textContent = 'Permission request'; $('.drag', tb).before(c);
+      w.append(tpl('m5-prompt'));
+    }
+    if (!ask && sc) {
+      tb.classList.remove('rqs'); w.classList.remove('wrq');
+      var r = $('.ctx.rq', tb); if (r) r.remove();
+      leave(sc);
+    }
+  };
+
+  /* ---------- M6 toasts ---------- */
+  var m6n = 0;
+  function m6place() { var ts = $$('#m6 .toast:not(.mo-leave)'), y = 20, i; for (i = ts.length - 1; i >= 0; i--) { ts[i].style.bottom = y + 'px'; y += ts[i].offsetHeight + 12; } }
+  demo.m6 = function (b) {
+    var box = $('#m6'), ts = $$('.toast:not(.mo-leave)', box);
+    if (b.getAttribute('data-to') === 'in') { if (ts.length >= 2) ts[0].remove(); box.append(tpl(m6n++ % 2 ? 'm6-b' : 'm6-a')); m6place(); }
+    else if (ts.length) leave(ts[ts.length - 1], m6place);
+  };
+
+  /* ---------- Loading and empty ---------- */
+  demo.m7 = function (b) {
+    var t = $('#m7-tile'), old = $('.wait', t);
+    stop('m7'); if (old) old.remove();
+    $('.tt', t).hidden = true; $('.tl', t).hidden = true;
+    $('.tf', t).before(tpl('m7-wait'));
+    later('m7', function () { var x = $('.wait', t); if (x) x.remove(); $('.tt', t).hidden = false; $('.tl', t).hidden = false; rev(t); }, +b.getAttribute('data-ms'));
+  };
+  demo.m7e = function () { var e = $('#m7-empty .empty'); e.replaceWith(e.cloneNode(true)); };
+
+  /* ---------- Top bar status ---------- */
+  demo.m8 = function (b) {
+    var to = b.getAttribute('data-to'), w = $('#m8'), tb = $('.tb', w), s = $('#m8-esi');
+    if (to === 'busy') { tb.classList.add('busy'); stop('m8'); later('m8', function () { tb.classList.remove('busy'); }, 3000); return; }
+    if (s.getAttribute('data-st') === to) return;
+    s.setAttribute('data-st', to);
+    s.style.setProperty('--sc', to === 'warn' ? 'var(--c-warn)' : 'var(--c-ok)');
+    s.lastChild.nodeValue = to === 'warn' ? 'ESI: some reads failing' : 'ESI ok';
+    rev(s);
+  };
+
+  /* ---------- M9 AI Chat ---------- */
+  var M9 = ['get_hull_facts', 'get_required_skills', 'validate_fitting'];
+  var M9T = 'A Rifter fits three small autocannons and a rocket launcher. With an afterburner and an armour repairer it needs no skill you lack. Sample text, not model output.';
+  demo.m9 = function () {
+    var m = $('#m9-msg'), steps = $('.ac-steps', m), text = $('.ac-text', m), foot = $('.ac-foot', m), caret = document.createElement('span'), words = M9T.split(' ');
+    stop('m9');
+    steps.replaceChildren(); text.replaceChildren(); caret.className = 'ac-caret'; text.append(caret);
+    foot.replaceChildren(tpl('m9-writing'));
+    M9.forEach(function (name, i) { later('m9', function () { var li = tpl('m9-step'); $('.ac-step-tool', li).textContent = name; steps.append(li); }, 300 + i * 600); });
+    words.forEach(function (wd, i) { later('m9', function () { caret.before((i ? ' ' : '') + wd); }, 2000 + i * 45); });
+    later('m9', function () { caret.remove(); foot.replaceChildren(tpl('m9-copy')); }, 2200 + words.length * 45);
+  };
+
+  /* ---------- M10 Fit manager dock ---------- */
+  demo.m10 = function (b) {
+    var list = $('#m10 .fm-dock-l'), cards = $$('.fm-card:not(.mo-leave)', list);
+    if (b.getAttribute('data-to') === 'in') {
+      if (cards.length >= 3) return;
+      var frag = tpl('m10-card'), card = frag.firstElementChild;
+      flip(cards, function () { list.prepend(frag); });
+      later('m10', function () { if (!card.isConnected) return; card.setAttribute('data-state', 'pending'); $('.fm-card-s', card).replaceWith(tpl('m10-ready')); }, 1300);
+    } else if (cards.length && cards[0].getAttribute('data-state') === 'pending') {
+      var c = cards[0];
+      c.setAttribute('data-state', 'accepted');
+      later('m10', function () {
+        c.classList.add('mo-leave');
+        setTimeout(function () { flip($$('.fm-card', list).filter(function (x) { return x !== c; }), function () { c.remove(); }); }, dur('--dur-1', c) + 30);
+      }, 600);
+    }
+  };
+
+  /* ---------- M11 Assets sync ---------- */
+  demo.m11 = function () {
+    var p = $('#m11'), line = $('.as-sline', p), vp = $('#m11-rows');
+    var ticks = ['Syncing 1 of 3 characters · Aster Quill: assets page 1 of 4', 'Syncing 1 of 3 characters · Aster Quill: assets page 3 of 4', 'Syncing 2 of 3 characters · Bryn Tolvar: assets page 2 of 2', 'Syncing 3 of 3 characters · Cale Morrow: assets page 1 of 1'];
+    stop('m11');
+    vp.replaceChildren(tpl('m11-rows-tpl'));
+    line.textContent = ticks[0]; rev(line);                      // a change of state: Synced to Syncing
+    ticks.slice(1).forEach(function (t, i) { later('m11', function () { line.textContent = t; }, 450 * (i + 1)); });   // counts inside one state: no motion
+    later('m11', function () {
+      var rows = $$('.as-row', vp);
+      line.textContent = 'Synced at 14:20 · 3 characters · next update about 15:20'; rev(line);
+      $('[data-num]', rows[1]).textContent = '1,240'; rows[1].setAttribute('data-new', 'a');
+      $('[data-num]', rows[3]).textContent = '6,500'; rows[3].setAttribute('data-new', 'a');
+      rows[1].after(tpl('m11-new'));
+    }, 450 * ticks.length);
+  };
+
+  /* ---------- M12 Intel ---------- */
+  var m12n = 0;
+  demo.m12 = function (b) {
+    var to = b.getAttribute('data-to'), p = $('#m12'), f = $('.in-feed', p), it = $('#m12-chan');
+    if (to === 'row') { f.prepend(tpl(m12n++ % 2 ? 'm12-row-b' : 'm12-row-a')); while (f.children.length > 5) f.lastElementChild.remove(); return; }
+    if (it.getAttribute('data-state') === to) return;
+    it.setAttribute('data-state', to);
+    $('.in-val', it).textContent = to === 'deaf' ? 'Deaf' : 'Listening';
+    $('.in-sub', it).textContent = to === 'deaf' ? 'No live log file. Is "Log Chat to File" on?' : '2 channels, last line 14:02';
+    rev(it);
+  };
+
+  /* ---------- M13 Multi-client overlay ---------- */
+  demo.m13 = function (b) {
+    var to = b.getAttribute('data-to'), ovs = $$('#m13 .mc-ov'), strip = $('.mc-ov-strip', ovs[1]), chip = $('.mc-ov-chip:not(.mo-leave)', strip);
+    if (to === 'switch') { ovs.forEach(function (o) { if (o.getAttribute('data-active')) o.removeAttribute('data-active'); else o.setAttribute('data-active', '1'); }); return; }
+    if (to === 'in' && !chip) { strip.append(tpl('m13-chip')); ovs[1].setAttribute('data-level', 'attention'); }
+    if (to === 'out' && chip) { ovs[1].removeAttribute('data-level'); leave(chip); }
+  };
+
+  /* ---------- the same change at each level ---------- */
+  demo.lv2 = function () {
+    $$('#lv2 .orow').forEach(function (r) { r.classList.toggle('lift'); });
+  };
+  demo.lv = function () {
+    $$('#lv .mo-b-win').forEach(function (w) {
+      var sc = $('.scrim', w), s = $('.sti', w), warn = s.getAttribute('data-st') !== 'warn';
+      if (sc) sc.remove();
+      $('.win', w).append(tpl('lv-dlg'));
+      s.setAttribute('data-st', warn ? 'warn' : 'ok'); s.style.setProperty('--sc', warn ? 'var(--c-warn)' : 'var(--c-ok)'); rev(s);
+      $('.tog', w).classList.toggle('on');
+    });
+  };
+
+  /* ---------- Map sample: a synthetic graph; a cached static layer, an overlay per frame, frames only on demand ---------- */
+  (function () {
+    var cv = $('#mo-map'); if (!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d'), W = 800, H = 400, MARGIN = 64, dpr = Math.min(2, window.devicePixelRatio || 1);
+    var GROUND = '#06090e', HEAT = ['90,47,20', '138,67,24', '191,90,29', '240,122,42', '255,176,102'];
+    var COLS = 34, ROWS = 9, N = [], E = [], ADJ = [], AREAS = [], seed = 11, r, c, i;
+    function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+    cv.width = W * dpr; cv.height = H * dpr;
+    for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) { i = N.length; N.push({ x: c + (rnd() - .5) * .6, y: r + (rnd() - .5) * .6, name: String.fromCharCode(65 + (i * 7) % 26) + String.fromCharCode(65 + (i * 11 + 3) % 26) + '-' + (10 + (i * 13) % 89) }); ADJ.push([]); }
+    function link(a, b) { E.push([a, b]); ADJ[a].push(b); ADJ[b].push(a); }
+    for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) { i = r * COLS + c; if (c + 1 < COLS && (rnd() < .8 || r === 4)) link(i, i + 1); if (r + 1 < ROWS && rnd() < .6) link(i, i + COLS); }
+    for (r = 2; r <= 6; r++) for (c = 5; c <= 23; c++) if ((c <= 9 || c >= 19) && rnd() < .6) AREAS.push({ i: r * COLS + c, step: Math.floor(rnd() * 5) });
+    AREAS.sort(function (a, b) { return a.step - b.step; });
+
+    var HOME = 4 * COLS + 4, cam = centre(HOME, 64), cache = null, raf = 0, ease = null, fade = null, ping = null, pingNext = false;
+    var hover = -1, follow = HOME, areasOn = false, mapOn = true, acting = true, stats = { what: 'First draw', frames: 0, rebuilds: 0 }, at = HOME, nearN = 0, jumpN = 0;
+    function centre(n, s) { return { s: s, tx: W / 2 - N[n].x * s, ty: H / 2 - N[n].y * s }; }
+    function view(k, m) { return { x0: (-m - k.tx) / k.s, y0: (-m - k.ty) / k.s, x1: (W + m - k.tx) / k.s, y1: (H + m - k.ty) / k.s }; }
+    function inside(v) { return !!cache && !cache.stale && v.x0 >= cache.x0 - 1e-9 && v.y0 >= cache.y0 - 1e-9 && v.x1 <= cache.x1 + 1e-9 && v.y1 <= cache.y1 + 1e-9; }
+
+    /* the static layer: ground, areas, gates, nodes, names. Drawn into the cache only. */
+    function drawStatic(g, x0, y0, s, w, h) {
+      var X = function (x) { return (x - x0) * s; }, Y = function (y) { return (y - y0) * s; }, R = Math.max(8, Math.min(22, .6 * s));
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.fillStyle = GROUND; g.fillRect(0, 0, w, h);
+      if (areasOn) AREAS.forEach(function (a) {
+        var x = X(N[a.i].x), y = Y(N[a.i].y), gr = g.createRadialGradient(x, y, 0, x, y, R), col = HEAT[a.step];
+        gr.addColorStop(0, 'rgba(' + col + ',.75)'); gr.addColorStop(.45, 'rgba(' + col + ',.75)'); gr.addColorStop(1, 'rgba(' + col + ',0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, R, 0, 6.2832); g.fill();
+      });
+      g.strokeStyle = '#2a3a55'; g.lineWidth = 1; g.beginPath();
+      E.forEach(function (e) { g.moveTo(X(N[e[0]].x), Y(N[e[0]].y)); g.lineTo(X(N[e[1]].x), Y(N[e[1]].y)); });
+      g.stroke();
+      g.fillStyle = '#8595b0';
+      N.forEach(function (n) { g.beginPath(); g.arc(X(n.x), Y(n.y), 3, 0, 6.2832); g.fill(); });
+      if (s >= 60) { g.font = '11px "JetBrains Mono", ui-monospace, monospace'; g.fillStyle = '#c9d3e4'; g.textBaseline = 'middle'; N.forEach(function (n) { g.fillText(n.name, X(n.x) + 7, Y(n.y) - 9); }); }
+    }
+    function rebuild(v, s) {
+      var w = Math.ceil((v.x1 - v.x0) * s), h = Math.ceil((v.y1 - v.y0) * s);
+      if (!cache) cache = { cv: document.createElement('canvas') };
+      cache.cv.width = Math.round(w * dpr); cache.cv.height = Math.round(h * dpr);
+      cache.x0 = v.x0; cache.y0 = v.y0; cache.x1 = v.x0 + w / s; cache.y1 = v.y0 + h / s; cache.s = s; cache.w = w; cache.h = h; cache.stale = false;
+      drawStatic(cache.cv.getContext('2d'), v.x0, v.y0, s, w, h);
+      stats.rebuilds++;
+    }
+    /* the overlay: follow brackets, the ping, the hover ring. Drawn every frame. */
+    function overlay(now) {
+      var n = N[follow], x = n.x * cam.s + cam.tx, y = n.y * cam.s + cam.ty, d = 13, a = 8, k, o, hn;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.strokeStyle = '#e8eef7'; ctx.lineWidth = 2; ctx.beginPath();
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { ctx.moveTo(x + q[0] * d, y + q[1] * (d - a)); ctx.lineTo(x + q[0] * d, y + q[1] * d); ctx.lineTo(x + q[0] * (d - a), y + q[1] * d); });
+      ctx.stroke();
+      if (ping) {
+        k = Math.max(0, Math.min(1, (now - ping.t0) / ping.dur)); o = 1 - Math.pow(1 - k, 3);
+        ctx.beginPath(); ctx.arc(x, y, 16 + o * 26, 0, 6.2832); ctx.strokeStyle = 'rgba(232,238,247,' + (.85 * (1 - k)).toFixed(3) + ')'; ctx.stroke();
+        if (k >= 1) ping = null;
+      }
+      if (hover >= 0) { hn = N[hover]; ctx.beginPath(); ctx.arc(hn.x * cam.s + cam.tx, hn.y * cam.s + cam.ty, 6, 0, 6.2832); ctx.strokeStyle = '#a5b4ff'; ctx.stroke(); }
+    }
+    function frame(now) {
+      var k, e, s, cx, cy, ratio, x0, y0;
+      raf = 0; if (acting) stats.frames++;
+      if (ease) {
+        k = Math.max(0, Math.min(1, (now - ease.t0) / ease.dur)); e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+        s = ease.a.s * Math.pow(ease.b.s / ease.a.s, e); cx = ease.ax + (ease.bx - ease.ax) * e; cy = ease.ay + (ease.by - ease.ay) * e;
+        cam = { s: s, tx: W / 2 - cx * s, ty: H / 2 - cy * s };
+        if (k >= 1) { cam = ease.b; ease = null; if (cache) cache.stale = true; if (pingNext) { pingNext = false; ping = { t0: now, dur: dur('--dur-cue') || 480 }; } }   // the camera landed: one exact rebuild, then the ping
+      }
+      ratio = cache ? cam.s / cache.s : 1;
+      if (!cache || cache.stale || ratio > 2 || ratio < .5 || !inside(view(cam, 0))) { rebuild(view(cam, MARGIN), cam.s); ratio = 1; }
+      x0 = cache.x0 * cam.s + cam.tx; y0 = cache.y0 * cam.s + cam.ty;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = GROUND; ctx.fillRect(0, 0, cv.width, cv.height);
+      if (ratio === 1) ctx.drawImage(cache.cv, Math.round(x0 * dpr), Math.round(y0 * dpr));
+      else ctx.drawImage(cache.cv, x0 * dpr, y0 * dpr, cache.w * ratio * dpr, cache.h * ratio * dpr);   // scaled blit while the zoom changes: soft for a few frames, exact after the rebuild
+      if (fade) { k = Math.max(0, Math.min(1, (now - fade.t0) / fade.dur)); ctx.globalAlpha = 1 - k; ctx.drawImage(fade.old, 0, 0); ctx.globalAlpha = 1; if (k >= 1) fade = null; }
+      overlay(now);
+      if (ease || fade || ping) draw(); else acting = false;
+      report();
+    }
+    function draw() { if (!raf) raf = requestAnimationFrame(frame); }
+    function report() { var el = $('#mo-map-read'); if (el) el.textContent = stats.what + ' · frames drawn ' + stats.frames + ' · static rebuilds ' + stats.rebuilds + ' · loop ' + (raf ? 'running' : 'idle'); }
+    function snap(d) { var o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height; o.getContext('2d').drawImage(cv, 0, 0); fade = { t0: performance.now(), dur: Math.max(1, d), old: o }; }
+    function begin(what) { stats = { what: what, frames: 0, rebuilds: 0 }; acting = true; ease = null; fade = null; ping = null; pingNext = false; }
+
+    /* M14 (and M15 when withPing): the camera goes to system n at scale s */
+    function go(n, s, what, withPing) {
+      var l = level(), to = centre(n, s), cx = (W / 2 - cam.tx) / cam.s, cy = (H / 2 - cam.ty) / cam.s, z = to.s / cam.s;
+      var near = Math.abs(N[n].x - cx) * cam.s <= W && Math.abs(N[n].y - cy) * cam.s <= H && z <= 2 && z >= .5;
+      var mode = l === 'off' || !mapOn ? 'cut' : l === 'reduced' || !near ? 'fade' : 'ease', d, ex, ey, need;
+      at = n;
+      if (mode === 'ease') {
+        d = dur('--dur-3') || 240; begin(what + ': ease, ' + d + ' ms');
+        ex = Math.max((W / 2 + MARGIN) / cam.s, (W / 2 + MARGIN) / to.s); ey = Math.max((H / 2 + MARGIN) / cam.s, (H / 2 + MARGIN) / to.s);
+        need = { x0: Math.min(cx, N[n].x) - ex, x1: Math.max(cx, N[n].x) + ex, y0: Math.min(cy, N[n].y) - ey, y1: Math.max(cy, N[n].y) + ey };
+        if (!inside(need)) rebuild(need, cam.s);                 // the widened cache: it covers the whole way, so no frame of the ease rebuilds
+        ease = { t0: performance.now(), dur: d, a: cam, b: to, ax: cx, ay: cy, bx: N[n].x, by: N[n].y };
+        pingNext = !!withPing;
+      } else {
+        d = mode === 'cut' ? 0 : l === 'reduced' ? dur('--dur-1') : dur('--dur-2');
+        begin(what + (mode === 'cut' ? ': cut' : ': cross-fade, ' + d + ' ms'));
+        if (mode === 'fade') snap(d);
+        cam = to; if (cache) cache.stale = true;
+        if (withPing && mode === 'fade' && l === 'full') ping = { t0: performance.now(), dur: dur('--dur-cue') || 480 };
+      }
+      draw();
+    }
+    demo.map = function (b) {
+      var to = b.getAttribute('data-to'), l = level(), d, nb, col = at % COLS, row = Math.floor(at / COLS);
+      if (to === 'near') {                                       // a system a few gates from the one in the centre; every second pick also zooms
+        nearN++;
+        if (nearN % 2) go(row * COLS + (col + 3 < COLS ? col + 3 : col - 3), 84, 'Near system');
+        else go((row >= 4 ? row - 2 : row + 2) * COLS + (col >= 2 ? col - 2 : col + 2), 64, 'Near system');
+      }
+      else if (to === 'far') go(row * COLS + (col < COLS / 2 ? col + 16 : col - 16), 64, 'Far system');   // 16 columns: more than one pane away
+      else if (to === 'jump') { nb = ADJ[follow]; follow = nb[jumpN++ % nb.length]; go(follow, cam.s, 'Jump', true); }
+      else if (to === 'areas') {
+        areasOn = !areasOn; d = l === 'off' || !mapOn ? 0 : l === 'reduced' ? dur('--dur-1') : dur('--dur-3');
+        begin('Areas ' + (areasOn ? 'on' : 'off') + (d ? ': cross-fade, ' + d + ' ms' : ': cut'));
+        if (d) snap(d);
+        if (cache) cache.stale = true;
+        draw();
+      } else if (to === 'switch') { mapOn = !mapOn; b.classList.toggle('on', mapOn); }
+    };
+    cv.addEventListener('pointermove', function (e) {
+      var b = cv.getBoundingClientRect(), x = (e.clientX - b.left) * W / b.width, y = (e.clientY - b.top) * H / b.height, best = -1, bd = 144;
+      N.forEach(function (n, j) { var dx = n.x * cam.s + cam.tx - x, dy = n.y * cam.s + cam.ty - y, d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; best = j; } });
+      if (best !== hover) { hover = best; draw(); }             // one frame per change of the hovered system
+    });
+    cv.addEventListener('pointerleave', function () { if (hover >= 0) { hover = -1; draw(); } });
+    draw();
+  })();
+
+  arm(document);
+  apply();
+})();
+</script>
+</body></html>

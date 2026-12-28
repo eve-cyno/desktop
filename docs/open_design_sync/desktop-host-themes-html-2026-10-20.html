@@ -1,0 +1,470 @@
+<!-- source: claude-design design-project eve-cyno/project/desktop-host-themes.html etag 1792712575491306 (the Appearance board; no promotion round); saved for the port 2026-10-21, updated 2026-10-22 (light mode: the focus ring and palette scrim roles, the stripes, the alert under the red and maroon accents) and 2026-10-23 (the focus ring on every control, the orange plugin slot to sky under red and maroon, the accent footer copy, the role table class .rtbl; the Appearance markup and classes are otherwise unchanged) -->
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVE-CYNO Desktop Themes</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.themes-draft.css"><link rel="stylesheet" href="catppuccin-themes.package-draft.css"><link rel="stylesheet" href="desktop-host.themes-draft.css"><link rel="stylesheet" href="desktop-host-boards.css">
+<style>
+/* ---------- Settings > Appearance: NEW classes (move to desktop-host.css on port). Role tokens only. ---------- */
+.thm-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.thm-gh { display: flex; align-items: center; gap: 8px; min-width: 0; font: 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--c-fg-dim); white-space: nowrap; }
+.thm-gh b { font: 500 12px var(--f-body); letter-spacing: 0; text-transform: none; color: var(--c-fg); }
+.lk { color: var(--c-ice); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; cursor: pointer; }
+.thm { display: flex; flex-direction: column; gap: 7px; padding: 7px; border: 1px solid var(--c-line); border-radius: var(--r); min-width: 0; }
+.thm.on { border-color: var(--c-ice); background: color-mix(in srgb, var(--c-ice) 7%, transparent); }
+.thm .tn { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
+.thm .tn .tag { margin-left: auto; }
+.thm .ts { font: 10px var(--f-mono); letter-spacing: .04em; color: var(--c-fg-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thm-pv { height: 64px; display: grid; grid-template-columns: 14px 1fr; grid-template-rows: 9px 1fr; background: var(--c-void); border: 1px solid var(--c-line); border-radius: var(--r); overflow: hidden; }
+.thm-pv .tp-tb { grid-column: 1 / -1; display: flex; align-items: center; padding-left: 4px; background: var(--c-void-2); border-bottom: 1px solid var(--c-line); }
+.thm-pv .tp-mk { width: 4px; height: 4px; transform: rotate(45deg); background: var(--c-ice); }
+.thm-pv .tp-rl { display: flex; flex-direction: column; align-items: center; gap: 5px; padding-top: 6px; background: var(--c-void-2); border-right: 1px solid var(--c-line); }
+.thm-pv .tp-rl span { width: 5px; height: 5px; border-radius: 50%; background: var(--pc); }
+.thm-pv .tp-bd { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 6px; align-content: start; }
+.thm-pv .tp-t { display: grid; gap: 3px; align-content: start; height: 24px; padding: 4px; background: var(--c-glass); border: 1px solid var(--c-line); border-top: 2px solid var(--pc); border-radius: calc(var(--r) / 2); }
+.thm-pv .tp-l { height: 3px; width: 80%; background: var(--c-fg); }
+.thm-pv .tp-l.s { width: 55%; background: var(--c-fg-muted); }
+.thm-pv .tp-g { grid-column: 1 / 3; height: 11px; border: 1px solid color-mix(in srgb, var(--c-ice) 45%, var(--c-line)); border-radius: calc(var(--r) / 2); }
+.thm-pv .tp-b { height: 11px; background: var(--c-ice); border-radius: calc(var(--r) / 2); }
+.acc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px 4px; padding: 4px 0 6px; }
+.acc { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; color: var(--c-fg-muted); white-space: nowrap; }
+.acc .sw { width: 26px; height: 26px; border-radius: var(--r); background: var(--c-ice); }
+.acc.on { color: var(--c-fg); }
+.acc.on .sw { box-shadow: 0 0 0 2px var(--c-void-2), 0 0 0 3px var(--c-fg); }
+.acc.lc .sw { outline: 1px dashed var(--c-fg-dim); outline-offset: 3px; }
+
+/* ---------- board-only helpers (not for port) ---------- */
+.bd-pad { padding: 18px 22px 22px; }
+.rtbl, .ct, .at { display: grid; font-size: 12px; }
+.rtbl { grid-template-columns: 200px minmax(0, 1fr) 176px repeat(4, 138px); }
+.ct { grid-template-columns: minmax(0, 1fr) 56px repeat(5, 132px); }
+.at { grid-template-columns: 110px repeat(14, minmax(0, 1fr)); }
+.rtbl > div, .ct > div, .at > div { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 10px; border-bottom: 1px dashed var(--c-line-soft); }
+.at > div { padding: 5px 6px; gap: 5px; }
+.rtbl .h, .ct .h, .at .h { font: 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--c-fg-dim); border-bottom: 1px solid var(--c-line); }
+.rtbl .gp, .ct .gp { grid-column: 1 / -1; padding-top: 16px; font: 600 10px var(--f-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--c-ice); }
+.rtbl .rn { font: 11px var(--f-mono); color: var(--c-fg); }
+.rtbl .pu, .ct .pu { color: var(--c-fg-muted); }
+.tc { background: var(--c-void); font: 11px var(--f-mono); color: var(--c-fg); white-space: nowrap; overflow: hidden; }
+.tc .sw { flex: none; width: 18px; height: 18px; border: 1px solid var(--c-line); }
+.ct .tc { justify-content: space-between; }
+.at .tc { flex-direction: column; align-items: flex-start; gap: 3px; font-size: 10.5px; }
+.at .tc .sw { width: 100%; height: 8px; border: 0; background: var(--c-ice); }
+.scheme { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 6px 16px; font-size: 12.5px; color: var(--c-fg-muted); margin-top: 16px; }
+.scheme code { font: 11px var(--f-mono); color: var(--c-fg); }
+</style>
+</head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"></path></symbol></defs></svg>
+<header class="g-head"><span class="eb">Desktop host / draft, round 4</span><h1>Themes</h1><p>Cyno is the only built-in theme. The four Catppuccin flavours come from the theme package "Catppuccin themes" (theme.json plus LICENSE, no code, no permissions; sample of the CSS the host generates from it: catppuccin-themes.package-draft.css), with 14 accent variants each. Fonts are a user setting; a theme only suggests them. A theme changes colours, suggested fonts, corner radius and density, never layout. The sample boards are the current entry boards, re-themed. Light mode (2026-10-22): a keyboard focus ring role (--c-focus) on every focusable control, a command palette scrim role (--c-scrim-soft), the undrawable-settings stripes on role tokens, and the red and maroon accents move the alert to peach and the orange plugin slot to sky.</p><nav class="g-nav"><a href="desktop-host.html">Home / plugin view / pop-out</a><a href="desktop-host-characters.html">Characters</a><a href="desktop-host-settings.html">Settings / permissions</a><a href="desktop-host-marketplace.html">Marketplace / notifications</a><a href="desktop-host-themes.html" class="on">Themes</a></nav></header>
+<nav class="g-nav" style="margin:-22px 0 36px"><a href="#b-roles">Roles</a><a href="#b-contrast">Contrast</a><a href="#s-cyno">Cyno</a><a href="#s-latte">Latte</a><a href="#s-frappe">Frappé</a><a href="#s-macchiato">Macchiato</a><a href="#s-mocha">Mocha</a><a href="#s-light">Light mode</a><a href="#s-accents">Accents</a><a href="#s-density">Density</a><a href="#s-appearance">Settings, Appearance</a><a href="#s-add-theme">Add theme results</a><a href="#s-licence">Licence view</a></nav>
+<p class="note2" id="th-status">Loading the entry boards&hellip;</p>
+
+<section class="board" id="b-roles"><div class="cap"><b>Role table</b><span>role, Cyno (built in), then the four themes of the Catppuccin themes package; their cells name the official palette colour (and its opacity)</span><span>1280 wide</span></div><div class="art" style="width:1280px;height:auto"><div class="bd-pad"><div class="rtbl" id="rt"></div>
+<div class="scheme"><span class="lbl">Theme</span><span><code>data-theme="cyno | pkg:&lt;package-id&gt;/&lt;theme-id&gt;"</code> (e.g. <code>pkg:catppuccin-themes/mocha</code>) on the root of every host page and native window; Cyno is built in and the <code>:root</code> default.</span>
+<span class="lbl">Accent</span><span><code>data-accent="&lt;variant&gt;"</code> on the same element, one of the variants the theme declares (Cyno declares none); sets <code>--c-ice</code>. A variant that takes a palette slot's colour moves that slot; one that takes a status colour moves the status.</span>
+<span class="lbl">Fonts</span><span><code>data-font-display | data-font-body | data-font-mono = "space-grotesk | figtree | jetbrains-mono | system"</code>, the user's choice; unset = the theme's suggestion (<code>--f-*-theme</code>). Resolved <code>--f-*</code> = <code>var(--f-*-user, var(--f-*-theme))</code>.</span>
+<span class="lbl">Density</span><span><code>data-density="normal | compact"</code>, independent of the theme.</span>
+<span class="lbl">Nesting</span><span>The attributes work on any element; derived roles (glows, washes, fonts, <code>--p-*</code>, <code>--r</code>) are re-declared in the scope rule so a nested scope recomputes them.</span>
+<span class="lbl">Catppuccin</span><span>Official palette v1.8.0, values unchanged; contrast is fixed in the role mapping. The MIT notice is the package's LICENSE (Settings &gt; Appearance &gt; Licence).</span></div>
+</div></div></section>
+
+<section class="board" id="b-density-tokens"><div class="cap"><b>Density tokens</b><span>independent of the theme; compact repeats today's compact variants</span><span>640 wide</span></div><div class="art" style="width:640px;height:auto"><div class="bd-pad"><div class="ct" id="dt" style="grid-template-columns:minmax(0,1fr) 150px 150px"></div></div></div></section>
+
+<section class="board" id="b-contrast"><div class="cap"><b>Contrast</b><span>WCAG ratios measured live from the draft CSS; body text 4.5:1, muted and dim text 3:1, accent and request bar 3:1; status colours advisory</span><span>1280 wide</span></div><div class="art" style="width:1280px;height:auto"><div class="bd-pad"><div class="ct" id="ct"></div>
+<div class="gp" style="margin:22px 0 8px;font:600 10px var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--c-ice)">Accent variants per Catppuccin theme: as text on the window &middot; as the request label on the request bar &middot; alert: the alert colour's CIEDE2000 distance from the accent (10 or more)</div><div class="at" id="at"></div>
+<div class="note" style="margin-top:12px"><svg class="i s"><use href="#i-info"></use></svg><span>Under 3:1 is marked low. All 14 variants stay selectable; on Latte, Settings draws the low ones dashed. On Latte only mauve, red and blue pass both; maroon and teal pass on the window only. An alert under 10 from its accent is marked near: red and maroon move the alert to peach (and the orange plugin slot to sky), so none is.</span></div>
+</div></div></section>
+
+<div id="g-samples"></div>
+<div id="g-accents"></div>
+<div id="g-density"></div>
+<div id="g-appearance"></div>
+
+<template id="tpl-appearance"><span class="eb">Settings</span><h1>Appearance</h1><p>Theme, accent, fonts and density. The layout stays the same in every theme.</p>
+<div class="slab tight"><div class="hr" style="border-bottom:0;padding:0 0 8px"><h4 style="margin:0;flex:1">Theme</h4><span class="btn sm g"><svg class="i s"><use href="#i-plus"></use></svg>Add theme&hellip;</span></div>
+<div class="thm-grid">
+<div class="thm-gh">Built in</div>
+<div class="thm-gh" style="grid-column:2 / -1">Installed themes<b>Catppuccin themes</b></div>
+<div class="thm" data-pick="cyno"><div class="thm-pv" data-theme="cyno"></div><div class="tn"><span class="rad"></span>Cyno<span class="tag">Default</span></div><div class="ts">Dark &middot; 2 px corners</div></div>
+<div class="thm" data-pick="pkg:catppuccin-themes/latte"><div class="thm-pv" data-theme="pkg:catppuccin-themes/latte"></div><div class="tn"><span class="rad"></span>Latte</div><div class="ts">Light &middot; 6 px corners</div></div>
+<div class="thm" data-pick="pkg:catppuccin-themes/frappe"><div class="thm-pv" data-theme="pkg:catppuccin-themes/frappe"></div><div class="tn"><span class="rad"></span>Frapp&eacute;</div><div class="ts">Dark &middot; 6 px corners</div></div>
+<div class="thm" data-pick="pkg:catppuccin-themes/macchiato"><div class="thm-pv" data-theme="pkg:catppuccin-themes/macchiato"></div><div class="tn"><span class="rad"></span>Macchiato</div><div class="ts">Dark &middot; 6 px corners</div></div>
+<div class="thm" data-pick="pkg:catppuccin-themes/mocha"><div class="thm-pv" data-theme="pkg:catppuccin-themes/mocha"></div><div class="tn"><span class="rad"></span>Mocha</div><div class="ts">Dark &middot; 6 px corners</div></div>
+</div>
+<div class="hr" data-pkg="" style="margin-top:10px;border-top:1px dashed var(--c-line-soft)"><svg class="i" style="color:var(--c-fg-dim)"><use href="#i-layers"></use></svg><div class="gr"><b style="font-weight:500">Catppuccin themes</b><div class="sub">by Catppuccin &middot; v1.0.0 &middot; 4 themes</div></div><a class="lk">Licence</a><span class="btn sm"><svg class="i s"><use href="#i-trash"></use></svg>Remove</span></div>
+<div class="hr" data-pkg-note="" style="border-bottom:0;padding:2px 0 0"><span class="gr sub">A theme package is a theme.json and an optional LICENSE: values only, no code, no permissions. EVE-Cyno checks it before adding it.</span></div>
+</div>
+<div class="g2c" style="margin-top:14px">
+<div class="slab tight" data-acc-slab=""><h4>Accent</h4>
+<div class="acc-grid"><div class="acc" data-accent="rosewater"><span class="sw"></span>Rosewater</div><div class="acc" data-accent="flamingo"><span class="sw"></span>Flamingo</div><div class="acc" data-accent="pink"><span class="sw"></span>Pink</div><div class="acc" data-accent="mauve"><span class="sw"></span>Mauve</div><div class="acc" data-accent="red"><span class="sw"></span>Red</div><div class="acc" data-accent="maroon"><span class="sw"></span>Maroon</div><div class="acc" data-accent="peach"><span class="sw"></span>Peach</div><div class="acc" data-accent="yellow"><span class="sw"></span>Yellow</div><div class="acc" data-accent="green"><span class="sw"></span>Green</div><div class="acc" data-accent="teal"><span class="sw"></span>Teal</div><div class="acc" data-accent="sky"><span class="sw"></span>Sky</div><div class="acc" data-accent="sapphire"><span class="sw"></span>Sapphire</div><div class="acc" data-accent="blue"><span class="sw"></span>Blue</div><div class="acc" data-accent="lavender"><span class="sw"></span>Lavender</div></div>
+<div class="hr" data-acc-lc="" style="border-bottom:0;padding:0 0 6px"><span class="gr sub">Dashed: under 3:1 as text on Latte. Still selectable.</span></div>
+<div class="hr" style="border-bottom:0;padding:0"><span class="gr sub">Variants the theme declares. A plugin with the accent's colour, or the alert colour, moves to Sky.</span></div>
+</div>
+<div class="slab tight" data-font-slab="" style="position:relative"><h4>Fonts</h4>
+<div class="hr" data-role="display"><span class="lbl" style="width:62px">Display</span><span class="sel" style="flex:1"><span data-fv=""></span><svg class="i"><use href="#i-chd"></use></svg></span><span class="tag" data-src="" style="min-width:52px;justify-content:center">Theme</span></div>
+<div class="hr" data-role="body"><span class="lbl" style="width:62px">Body</span><span class="sel" style="flex:1"><span data-fv=""></span><svg class="i"><use href="#i-chd"></use></svg></span><span class="tag" data-src="" style="min-width:52px;justify-content:center">Theme</span></div>
+<div class="hr" data-role="mono"><span class="lbl" style="width:62px">Mono</span><span class="sel" style="flex:1"><span data-fv=""></span><svg class="i"><use href="#i-chd"></use></svg></span><span class="tag" data-src="" style="min-width:52px;justify-content:center">Theme</span></div>
+<div class="hr" style="border-bottom:0;padding-top:6px"><span class="gr sub" data-fnote="">All three follow the theme.</span><span class="btn sm" data-reset="">Reset to the theme's fonts</span></div>
+</div>
+</div>
+<div class="slab tight" data-density-slab="" style="margin-top:14px"><h4>Density</h4>
+<div class="hr" style="border-bottom:0;gap:10px"><span class="rad on"></span><b style="font-weight:500">Normal</b><span class="sub">default spacing</span><span style="width:18px"></span><span class="rad"></span><b style="font-weight:500">Compact</b><span class="sub">tighter tiles, rows and page edges; same layout</span></div>
+</div></template>
+<template id="tpl-lic"><pre style="margin:0;padding:12px 0;font:11px/1.6 var(--f-mono);color:var(--c-fg-muted);white-space:pre-wrap">MIT License
+
+Copyright (c) 2021 Catppuccin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></template>
+
+<script>
+/* Themes board. Sample boards are imported from the entries by caption and re-themed with data-theme / data-accent /
+   data-density / data-font-* on their .art; the tables are measured from the draft CSS, so they always match it. */
+(async function () {
+  var status = document.getElementById('th-status');
+  var CP = 'pkg:catppuccin-themes/';
+  var THEMES = [['cyno', 'Cyno', 'built in, default; ice accent; suggests Space Grotesk; 2 px corners', 'cyno'],
+    [CP + 'latte', 'Latte', 'Catppuccin themes package; light; default accent mauve; suggests Figtree; 6 px corners', 'latte'],
+    [CP + 'frappe', 'Frappé', 'Catppuccin themes package; dark; default accent sky; suggests Figtree; 6 px corners', 'frappe'],
+    [CP + 'macchiato', 'Macchiato', 'Catppuccin themes package; dark; default accent sky; suggests Figtree; 6 px corners', 'macchiato'],
+    [CP + 'mocha', 'Mocha', 'Catppuccin themes package; dark; default accent sky; suggests Figtree; 6 px corners', 'mocha']];
+  var ACC = ['rosewater', 'flamingo', 'pink', 'mauve', 'red', 'maroon', 'peach', 'yellow', 'green', 'teal', 'sky', 'sapphire', 'blue', 'lavender'];
+  var CTP = ACC.concat(['text', 'subtext1', 'subtext0', 'overlay2', 'overlay1', 'overlay0', 'surface2', 'surface1', 'surface0', 'base', 'mantle', 'crust']);
+  var FONTS = [['space-grotesk', 'Space Grotesk', '--font-space-grotesk'], ['figtree', 'Figtree', '--font-figtree'], ['jetbrains-mono', 'JetBrains Mono', '--font-jetbrains-mono'], ['system', 'System default', '--font-system']];
+  var SRC = {
+    A: ['desktop-host-marketplace.html', 'Notification toast, main window focused', 'Home, top bar with chips, toast'],
+    B: ['desktop-host-settings.html', 'Permission prompt, runtime request', 'permission prompt over the full plugin view, request title bar'],
+    C: ['desktop-host.html', 'Full plugin view', 'full plugin view'],
+    P: ['desktop-host.html', 'Command palette', 'command palette'],
+    F: ['desktop-host-settings-plugin-form.html', 'Plugin settings, form states', 'plugin settings form states'],
+    S: ['desktop-host-settings.html', 'Settings, About', ''],
+    N: ['desktop-host-settings.html', 'Settings, About, narrow', '']
+  };
+  var docs = {};
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function cap1(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  async function load(u) { var r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(u + ' ' + r.status); docs[u] = new DOMParser().parseFromString(await r.text(), 'text/html'); }
+  function find(key) {
+    var f = SRC[key][0], n = SRC[key][1], list = docs[f].querySelectorAll('section.board');
+    for (var i = 0; i < list.length; i++) { var b = list[i].querySelector('.cap b'); if (b && b.textContent === n) return list[i]; }
+    throw new Error('board "' + n + '" not found in ' + f);
+  }
+  function board(key, title, desc, set) {
+    var s = document.importNode(find(key), true), cap = s.querySelector('.cap'), size = cap.lastElementChild.textContent;
+    cap.textContent = ''; cap.append(el('b', '', title), el('span', '', desc), el('span', '', size));
+    var art = s.querySelector('.art'); Object.keys(set || {}).forEach(function (k) { art.dataset[k] = set[k]; });
+    return s;
+  }
+  /* colour measuring */
+  function parse(s) {
+    var m = s.match(/^rgba?\(([^)]+)\)$/);
+    if (m) { var p = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; }
+    m = s.match(/^color\(srgb\s+([^)]+)\)$/);
+    if (m) { var q = m[1].split(/[\s\/]+/).filter(Boolean).map(parseFloat); return [q[0] * 255, q[1] * 255, q[2] * 255, q.length > 3 ? q[3] : 1]; }
+    return [0, 0, 0, 1];
+  }
+  function probe(set) { var d = el('div'); d.style.cssText = 'position:absolute;left:-9999px;top:0'; Object.keys(set).forEach(function (k) { d.dataset[k] = set[k]; }); document.body.append(d); return d; }
+  function col(scope, expr) { var p = el('span'); p.style.color = expr; scope.append(p); var c = parse(getComputedStyle(p).color); p.remove(); return c; }
+  function over(f, b) { var a = f[3]; return [f[0] * a + b[0] * (1 - a), f[1] * a + b[1] * (1 - a), f[2] * a + b[2] * (1 - a), 1]; }
+  function lum(c) { function f(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); } return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); }
+  function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  /* CIEDE2000 between two sRGB colours (0-255; D65 CIELAB): how far the alert colour is from the accent */
+  function lab(c) {
+    var f = function (v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }, r = f(c[0]), g = f(c[1]), b = f(c[2]);
+    var h = function (t) { return t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116; };
+    var x = h((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), y = h(0.2126 * r + 0.7152 * g + 0.0722 * b), z = h((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  }
+  function de2000(p, q) {
+    var A = lab(p), B = lab(q), rad = Math.PI / 180, p7 = function (v) { return Math.sqrt(Math.pow(v, 7) / (Math.pow(v, 7) + Math.pow(25, 7))); };
+    var G = 0.5 * (1 - p7((Math.hypot(A[1], A[2]) + Math.hypot(B[1], B[2])) / 2)), a1 = (1 + G) * A[1], a2 = (1 + G) * B[1];
+    var c1 = Math.hypot(a1, A[2]), c2 = Math.hypot(a2, B[2]), h1 = (Math.atan2(A[2], a1) / rad + 360) % 360, h2 = (Math.atan2(B[2], a2) / rad + 360) % 360;
+    var dh = c1 * c2 === 0 ? 0 : (Math.abs(h2 - h1) <= 180 ? h2 - h1 : (h2 - h1 > 180 ? h2 - h1 - 360 : h2 - h1 + 360));
+    var dL = B[0] - A[0], dC = c2 - c1, dH = 2 * Math.sqrt(c1 * c2) * Math.sin(dh * rad / 2), L = (A[0] + B[0]) / 2, C = (c1 + c2) / 2;
+    var H = c1 * c2 === 0 ? h1 + h2 : (Math.abs(h1 - h2) <= 180 ? (h1 + h2) / 2 : (h1 + h2 < 360 ? (h1 + h2 + 360) / 2 : (h1 + h2 - 360) / 2));
+    var T = 1 - 0.17 * Math.cos((H - 30) * rad) + 0.24 * Math.cos(2 * H * rad) + 0.32 * Math.cos((3 * H + 6) * rad) - 0.2 * Math.cos((4 * H - 63) * rad);
+    var Sl = 1 + 0.015 * (L - 50) * (L - 50) / Math.sqrt(20 + (L - 50) * (L - 50)), Sc = 1 + 0.045 * C, Sh = 1 + 0.015 * C * T;
+    var Rt = -2 * p7(C) * Math.sin(60 * Math.exp(-Math.pow((H - 275) / 25, 2)) * rad);
+    return Math.sqrt(Math.pow(dL / Sl, 2) + Math.pow(dC / Sc, 2) + Math.pow(dH / Sh, 2) + Rt * (dC / Sc) * (dH / Sh));
+  }
+  function grounds(sc) {
+    var v = col(sc, 'var(--c-void)'), v2 = col(sc, 'var(--c-void-2)');
+    return { window: col(sc, 'var(--c-window)'), 'void': v, 'void-2': v2, glass: over(col(sc, 'var(--c-glass)'), v), panel: over(col(sc, 'var(--c-glass-panel)'), v), nebula: over(col(sc, 'var(--c-nebula)'), v),
+      chip: over(col(sc, 'var(--c-glass-chip)'), v2), rq: over(col(sc, 'color-mix(in srgb, var(--c-ice) 16%, var(--c-void-2))'), v2), ice: col(sc, 'var(--c-ice)') };
+  }
+  function ink(sc, role) { return role === 'void' ? col(sc, 'var(--c-void)') : col(sc, 'var(--c-' + role + ')'); }
+  function fontName(stack) { var f = stack.split(',')[0].replace(/["']/g, '').trim(); return (f === 'system-ui' || f === 'ui-monospace') ? 'System default' : f; }
+
+  try {
+    var files = ['desktop-host.html', 'desktop-host-settings.html', 'desktop-host-marketplace.html', 'desktop-host-settings-plugin-form.html'];
+    for (var i = 0; i < files.length; i++) await load(files[i]);
+    files.forEach(function (f) { docs[f].querySelectorAll('body > svg').forEach(function (svg) { document.body.insertBefore(document.importNode(svg, true), document.body.firstChild); }); });
+
+    /* ---------- role table ---------- */
+    var ROLES = [['Window and surfaces'],
+      ['--scheme', 'light or dark; the host reads it for native window chrome', 1], ['--c-window', 'window background; native window colour before first paint', 1],
+      ['--c-void', 'main background'], ['--c-void-2', 'title bar, top bar, rail, dialogs, toasts'], ['--c-nebula', 'raised surface: avatars, skeletons'],
+      ['--c-nebula-2', 'bars and meters'], ['--c-line', 'borders'], ['--c-line-soft', 'row separators'], ['--c-frame', 'plugin frame surface', 1],
+      ['--c-map', 'canvas or map area in a plugin view', 1], ['--c-stripe-a', 'placeholder stripes', 1], ['--c-stripe-b', 'placeholder stripes', 1],
+      ['Text'], ['--c-fg', 'body text'], ['--c-fg-muted', 'secondary text'], ['--c-fg-dim', 'labels, timestamps'], ['--c-white-hot', 'centre of the cyno mark'],
+      ['Host accent and status'], ['--c-ice', 'host accent: host controls, dialogs, permission requests (default variant)'], ['--k-glow', 'strength of the accent glow', 1],
+      ['--c-ice-glow', 'accent glow (derived)'], ['--c-ok', 'ok, online'], ['--c-warn', 'attention'], ['--c-bad', 'alert, error'],
+      ['--c-bad-glow', 'alert tile glow (derived)', 1], ['--c-bad-wash', 'alert banner and tile fill (derived)', 1], ['--c-bad-glow-strong', 'crashed panel glow (derived)', 1],
+      ['--c-focus', 'keyboard focus ring: buttons, selects, tiles; unset = the theme\'s accent (--c-ice)', 1],
+      ['Glass, wells, scrims'], ['--c-glass', 'tiles, cards', 1], ['--c-glass-head', 'plugin header bar', 1], ['--c-glass-panel', 'settings slabs', 1],
+      ['--c-glass-chip', 'character chips', 1], ['--c-well', 'inputs, toggles, selects', 1], ['--c-well-soft', 'plugin box in dialogs', 1],
+      ['--c-scrim', 'behind dialogs', 1], ['--c-scrim-strong', 'shield over other windows', 1],
+      ['--c-scrim-soft', 'behind the command palette, no blur; unset = the theme\'s --c-scrim', 1], ['--c-shadow', 'floating window shadow', 1],
+      ['Plugin palette (desktop-host reads --p-*; never the accent)'], ['--c-pal-blue', 'slot: Fleets', 1], ['--c-pal-orange', 'slot: Intel', 1],
+      ['--c-pal-green', 'slot: Abyss', 1], ['--c-pal-magenta', 'slot: JF Transport', 1], ['--c-pal-lime', 'slot: Multi-client', 1],
+      ['--c-pal-violet', 'slot: AI Chat (Latte: sky, the accent took mauve)', 1], ['--c-pal-rose', 'slot: free', 1], ['--c-pal-gold', 'slot: Fitting', 1],
+      ['--c-map-glow', 'map glow in plugin content (derived)', 1],
+      ['Spectrum (web chat; the host does not read it)'], ['--c-ice-2', 'deep ice'], ['--c-red', 'PVP'], ['--c-red-2', 'PVP light'], ['--c-blue', 'PVE'],
+      ['--c-blue-2', 'PVE light'], ['--c-green', 'corona'],
+      ['Type (the theme suggests --f-*-theme; the user can override each role)'], ['--f-display', 'headings', 0], ['--f-body', 'body text', 0], ['--f-mono', 'labels, numbers', 0],
+      ['Corner radius (desktop-host reads --radius as --r)'], ['--radius', 'panels, tiles, controls, dialogs'], ['--radius-sm', 'keys', 1],
+      ['--radius-md', 'menu rows', 1], ['--radius-lg', 'rail and section-nav highlights', 1]];
+    var rt = document.getElementById('rt');
+    ['Role', 'Purpose'].concat(THEMES.map(function (t) { return t[1]; })).forEach(function (h) { rt.append(el('div', 'h', h)); });
+    function ctpName(cs, hex) { for (var i = 0; i < CTP.length; i++) if (cs.getPropertyValue('--ctp-' + CTP[i]).trim().toLowerCase() === hex.toLowerCase()) return CTP[i]; return hex; }
+    function fmt(cs, v, ctp) {
+      var m = v.match(/^color-mix\(in srgb,\s*(#[0-9a-fA-F]{6})\s+([\d.]+%),\s*transparent\)$/);
+      if (m) return (ctp ? ctpName(cs, m[1]) : m[1].toLowerCase()) + ' ' + m[2];
+      if (ctp && /^#[0-9a-fA-F]{6}$/.test(v)) return ctpName(cs, v);
+      return v.replace(/\s+/g, ' ');
+    }
+    var cells = [];
+    ROLES.forEach(function (r) {
+      if (r.length === 1) { rt.append(el('div', 'gp', r[0])); return; }
+      var n = el('div', 'rn', r[0]); if (r[2]) { var t = el('span', 'tag ice', 'new'); n.append(t); }
+      rt.append(n, el('div', 'pu', r[1]));
+      THEMES.forEach(function (th) { var c = el('div', 'tc'); c.dataset.theme = th[0]; rt.append(c); cells.push([c, r[0], th[0]]); });
+    });
+    cells.forEach(function (x) {
+      var c = x[0], role = x[1], ctp = x[2] !== 'cyno', cs = getComputedStyle(c), v = cs.getPropertyValue(role).trim(), sw = el('span', 'sw');
+      if (role.indexOf('--f-') === 0) { var s = el('span', '', 'Aa'); s.style.cssText = 'font:500 15px var(' + role + ');width:22px'; c.append(s, el('span', '', 'suggests ' + fontName(v))); return; }
+      if (role.indexOf('--radius') === 0) { sw.style.borderRadius = 'var(' + role + ')'; sw.style.borderColor = 'var(--c-fg-muted)'; c.append(sw, el('span', '', v)); return; }
+      if (role === '--scheme' || role === '--k-glow') { c.append(el('span', '', v)); return; }
+      sw.style.background = 'var(' + role + ')'; c.append(sw, el('span', '', fmt(cs, v, ctp)));
+    });
+
+    /* ---------- density tokens ---------- */
+    var dt = document.getElementById('dt'), dn = probe({ density: 'normal' }), dc = probe({ density: 'compact' });
+    ['Token', 'Normal', 'Compact'].forEach(function (h) { dt.append(el('div', 'h', h)); });
+    ['--density', '--sp-1', '--sp-2', '--sp-3', '--sp-4', '--sp-5', '--sp-6', '--sz-ctl', '--gap-tiles', '--pad-page', '--pad-tile-y', '--pad-tile-x', '--pad-row'].forEach(function (k) {
+      dt.append(el('div', 'rn', k), el('div', 'tc', getComputedStyle(dn).getPropertyValue(k).trim()), el('div', 'tc', getComputedStyle(dc).getPropertyValue(k).trim()));
+    });
+    dt.querySelectorAll('.rn').forEach(function (x) { x.style.font = '11px var(--f-mono)'; });
+
+    /* ---------- contrast ---------- */
+    var CHECKS = [['Body text'], ['fg on the window (void)', 'fg', 'void', 4.5], ['fg on bars and dialogs (void-2)', 'fg', 'void-2', 4.5], ['fg on tiles (glass over void)', 'fg', 'glass', 4.5],
+      ['Muted and dim text'], ['muted on the window', 'fg-muted', 'void', 3], ['muted on tiles', 'fg-muted', 'glass', 3], ['muted on raised surface (nebula)', 'fg-muted', 'nebula', 3],
+      ['dim on the window', 'fg-dim', 'void', 3], ['dim on tiles', 'fg-dim', 'glass', 3], ['dim on chips (glass-chip over void-2)', 'fg-dim', 'chip', 3], ['dim on raised surface (nebula)', 'fg-dim', 'nebula', 3],
+      ['Accent and the permission request'], ['accent text on the window', 'ice', 'void', 3], ['request label on the request title bar', 'ice', 'rq', 3],
+      ['request bar edge against a normal bar (ice / void-2)', 'ice', 'void-2', 3], ['primary button text (void on ice)', 'void', 'ice', 4.5],
+      ['Keyboard focus ring (2 px; 2 px off a button or select, 3 px off a tile)'], ['focus ring on the window background (--c-window)', 'focus', 'window', 3], ['focus ring on the window (void)', 'focus', 'void', 3], ['focus ring on bars and dialogs (void-2)', 'focus', 'void-2', 3],
+      ['focus ring on tiles (glass over void)', 'focus', 'glass', 3], ['focus ring on slabs (glass-panel over void)', 'focus', 'panel', 3], ['focus ring on raised surface (nebula)', 'focus', 'nebula', 3],
+      ['Status colours (advisory)'], ['ok on the window', 'ok', 'void', 3, 1], ['warn on the window', 'warn', 'void', 3, 1], ['bad on the window', 'bad', 'void', 3, 1]];
+    var ct = document.getElementById('ct');
+    ['Check', 'Min'].concat(THEMES.map(function (t) { return t[1]; })).forEach(function (h) { ct.append(el('div', 'h', h)); });
+    var G = {}, S = {};
+    THEMES.forEach(function (t) { S[t[0]] = probe({ theme: t[0] }); G[t[0]] = grounds(S[t[0]]); });
+    CHECKS.forEach(function (ck) {
+      if (ck.length === 1) { ct.append(el('div', 'gp', ck[0])); return; }
+      ct.append(el('div', 'pu', ck[0]), el('div', 'tc', ck[3] + ':1'));
+      THEMES.forEach(function (t) {
+        var sc = S[t[0]], g = G[t[0]], fg = ck[1] === 'void' ? g['void'] : ink(sc, ck[1]), bg = g[ck[2]], r = ratio(fg, bg), ok = r >= ck[3];
+        var c = el('div', 'tc'); c.dataset.theme = t[0]; c.append(el('span', '', r.toFixed(2)), el('span', 'tag ' + (ok ? 'ok' : (ck[4] ? 'warn' : 'bad')), ok ? 'pass' : (ck[4] ? 'low' : 'fail')));
+        ct.append(c);
+      });
+    });
+    var at = document.getElementById('at');
+    at.append(el('div', 'h', 'Theme')); ACC.forEach(function (a) { at.append(el('div', 'h', a)); });
+    THEMES.slice(1).forEach(function (t) {
+      at.append(el('div', 'pu', t[1]));
+      ACC.forEach(function (a) {
+        var sc = probe({ theme: t[0], accent: a }), g = grounds(sc), r1 = ratio(g.ice, g['void']), r2 = ratio(g.ice, g.rq), de = de2000(g.ice, ink(sc, 'bad'));
+        var c = el('div', 'tc'); c.dataset.theme = t[0]; c.dataset.accent = a; c.append(el('span', 'sw'), el('span', '', r1.toFixed(1) + ' · ' + r2.toFixed(1)), el('span', '', 'alert ' + de.toFixed(1)));
+        if (r1 < 3 || r2 < 3) c.append(el('span', 'tag warn', 'low'));
+        if (de < 10) c.append(el('span', 'tag bad', 'near'));
+        at.append(c); sc.remove();
+      });
+    });
+
+    /* ---------- sample screens ---------- */
+    var gs = document.getElementById('g-samples');
+    THEMES.forEach(function (t) {
+      ['A', 'B', 'C'].forEach(function (k, i) {
+        var s = board(k, t[1] + ' · ' + SRC[k][2], t[2] + ' · from "' + SRC[k][1] + '"', { theme: t[0] });
+        if (i === 0) s.id = 's-' + t[3];
+        gs.append(s);
+      });
+    });
+    /* ---------- light mode (2026-10-22): palette scrim, undrawable-settings stripes, keyboard focus ring; Cyno, Latte, Mocha ---------- */
+    function focusBoard(t) {
+      var s = el('section', 'board'), cap = el('div', 'cap'), art = el('div', 'art');
+      cap.append(el('b', '', t[1] + ' · keyboard focus ring'), el('span', '', 'buttons and selects under :focus-visible: 2 px --c-focus, 2 px off the control (tiles: 3 px off), on the window, a bar or dialog, a slab and a tile'), el('span', '', '1000 wide'));
+      art.style.cssText = 'width:1000px;height:auto'; art.dataset.theme = t[0];
+      [['window', 'var(--c-void)'], ['bar or dialog', 'var(--c-void-2)'], ['slab', 'var(--c-glass-panel)'], ['tile', 'var(--c-glass)']].forEach(function (gr) {
+        var row = el('div'), lb = el('span', 'lbl', gr[0]), sel = el('span', 'sel kbf');
+        row.style.cssText = 'display:flex;align-items:center;gap:18px;padding:16px 20px;background:' + gr[1]; lb.style.width = '110px';
+        sel.style.width = '180px'; sel.append(el('span', '', 'Figtree'));
+        row.append(lb, el('span', 'btn kbf', 'Reset'), el('span', 'btn p kbf', 'Save'), el('span', 'btn g kbf', 'Add theme…'), el('span', 'btn', 'Not focused'), sel);
+        art.append(row);
+      });
+      s.append(cap, art); return s;
+    }
+    /* every focusable control (board: .kbf, desktop-host-boards.css): 2 px outside; rows, tabs, segments and lists 2 px inside; a field as its border */
+    function controlsBoard(t) {
+      var s = el('section', 'board'), cap = el('div', 'cap'), art = el('div', 'art'), pad = el('div');
+      cap.append(el('b', '', t[1] + ' · keyboard focus ring, every control'), el('span', '', 'every focusable host control under :focus-visible: 2 px --c-focus, 2 px outside; rows, tabs, segments and lists 2 px inside; a field shows focus as its border; the round 3b controls (links, the corner picker) take the same rule on their own boards'), el('span', '', '1280 wide'));
+      art.style.cssText = 'width:1280px;height:auto'; art.dataset.theme = t[0];
+      pad.style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:18px 20px';
+      [['top bar: chips, search, status, icon buttons, a view header badge', 'var(--c-void-2)', '<span class="chip kbf"><span class="av  on">PO<span class="od"></span></span>Pilot</span><span class="chip coll kbf">Miners &middot; 5</span><span class="search kbf"><svg class="i "><use href="#i-search"/></svg>Search or run<span class="kbd">Ctrl K</span></span><span class="sti kbf"><span class="sd"></span>ESI ok</span><span class="ib kbf"><svg class="i "><use href="#i-bell"/></svg></span><span class="perm kbf"><svg class="i s"><use href="#i-shield"/></svg>4 permissions</span>'],
+       ['rail item, tile quick action, buttons', 'var(--c-void)', '<div class="rail" style="width:52px;padding:6px 5px"><div class="ri c-intel kbf"><svg class="i "><use href="#i-radar"/></svg></div></div><span class="qa kbf"><svg class="i s"><use href="#i-plus"/></svg>Open map</span><span class="btn kbf">Reset</span><span class="btn p kbf">Save</span><span class="btn g kbf">Add theme&hellip;</span>'],
+       ['settings controls: toggle, radio, link, select, a focused field', 'var(--c-glass-panel)', '<span class="tog on kbf"></span><span class="row kbf" style="display:flex;gap:8px;align-items:center"><span class="rad on"></span>Hostiles only</span><a class="lk kbf">Licence</a><span class="sel kbf" style="width:150px">Figtree<svg class="i "><use href="#i-chd"/></svg></span><span class="inp f" style="width:150px;border-color:var(--c-focus)">Delve evening</span>'],
+       ['choices: accent, option, theme card', 'var(--c-glass-panel)', '<div class="acc kbf"><span class="sw"></span>Mauve</div><div class="opt on kbf" style="width:190px;margin:0"><span class="rad on"></span><div><b>Every screen</b><div class="d">Toasts follow you</div></div></div><div class="thm on kbf" style="width:150px"><div class="tn"><span class="rad on"></span>Latte</div><div class="ts">Light &middot; 6 px corners</div></div>'],
+       ['rows, tabs and segments (2 px inside)', 'var(--c-void)', '<div class="snav" style="width:190px;padding:6px;border:0"><div class="si kbf"><svg class="i "><use href="#i-theme"/></svg>Appearance</div></div><div class="stabs" style="padding:0 6px"><span class="kbf">Plugins</span><span class="on">Appearance</span></div><span class="seg2"><span class="kbf">R</span><span class="on">C</span></span>'],
+       ['lists (2 px inside): a notification, an overview row', 'var(--c-void-2)', '<div class="ni kbf" style="width:250px"><div class="top2"><span class="from c-intel"><span class="pd"></span>Intel</span><span class="tm">14:02</span></div><b>Hostile Loki x3</b></div><div class="orow kbf" style="--cols:22px minmax(0,1fr) 70px;width:250px"><span class="av  on">PO<span class="od"></span></span><b>Pilot</b><span>Online</span></div>']].forEach(function (c) {
+        var box = el('div'), h = el('div');
+        box.style.cssText = 'display:flex;flex-direction:column;gap:10px;padding:12px 14px;background:' + c[1];
+        h.style.cssText = 'display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:relative'; h.innerHTML = c[2];
+        box.append(el('div', 'lbl', c[0]), h); pad.append(box);
+      });
+      art.append(pad); s.append(cap, art); return s;
+    }
+    [THEMES[0], THEMES[1], THEMES[4]].forEach(function (t, i) {
+      var p = board('P', t[1] + ' · ' + SRC.P[2], 'scrim --c-scrim-soft (Cyno .55, Latte text 30 %, Mocha crust 55 %) · from "' + SRC.P[1] + '"', { theme: t[0] });
+      if (i === 0) p.id = 's-light';
+      gs.append(p, board('F', t[1] + ' · ' + SRC.F[2], 'the undrawable-settings slab: stripes --c-frame and --c-stripe-a · from "' + SRC.F[1] + '"', { theme: t[0] }), focusBoard(t), controlsBoard(t));
+    });
+    /* ---------- accents ---------- */
+    var ga = document.getElementById('g-accents');
+    [['blue', 'variant blue: the Fleets slot (blue) moves to sky; the request bar is blue', 'mocha', 'Mocha'],
+     ['red', 'variant red: alerts move from red to peach (maroon, Catppuccin\'s second red, is too close to red to carry them) and the Intel slot (orange, now the alert\'s peach) to sky, so the request bar never reads as an alert and an alert stands out from the accent and every plugin', 'mocha', 'Mocha'],
+     ['red', 'variant red on Latte: the same moves, alerts are peach and the Intel slot sky', 'latte', 'Latte']].forEach(function (a, j) {
+      ['A', 'B'].forEach(function (k, i) {
+        var s = board(k, a[3] + ', accent ' + cap1(a[0]) + ' · ' + SRC[k][2], a[1], { theme: CP + a[2], accent: a[0] });
+        if (i === 0 && j === 0) s.id = 's-accents';
+        ga.append(s);
+      });
+    });
+    /* ---------- density ---------- */
+    var gd = document.getElementById('g-density');
+    ['normal', 'compact'].forEach(function (d) {
+      var s = board('A', 'Macchiato, density ' + d + ' · Home', d === 'compact' ? 'tiles, header and page edges tighten; drawn with today\'s compact variants (.tiles.cmp, .ph.c), which the density tokens repeat' : 'default spacing', { theme: CP + 'macchiato', density: d });
+      if (d === 'compact') { s.querySelectorAll('.tiles').forEach(function (x) { x.classList.add('cmp'); }); s.querySelectorAll('.ph').forEach(function (x) { x.classList.add('c'); }); }
+      else s.id = 's-density';
+      gd.append(s);
+    });
+    /* ---------- Settings > Appearance ---------- */
+    var MINI = '<span class="tp-tb"><span class="tp-mk"></span></span><span class="tp-rl"><span style="--pc:var(--p-orange)"></span><span style="--pc:var(--p-blue)"></span><span style="--pc:var(--p-green)"></span><span style="--pc:var(--p-violet)"></span></span><span class="tp-bd"><span class="tp-t" style="--pc:var(--p-orange)"><span class="tp-l"></span><span class="tp-l s"></span></span><span class="tp-t" style="--pc:var(--p-blue)"><span class="tp-l"></span><span class="tp-l s"></span></span><span class="tp-t" style="--pc:var(--p-magenta)"><span class="tp-l"></span><span class="tp-l s"></span></span><span class="tp-g"></span><span class="tp-b"></span></span>';
+    var gp = document.getElementById('g-appearance');
+    function appearance(theme, set, narrow, title, desc) {
+      set.theme = theme;
+      var s = board(narrow ? 'N' : 'S', title, desc, set), i;
+      if (narrow) {
+        var tabs = s.querySelector('.stabs'), ts = tabs.querySelectorAll('span');
+        for (i = 0; i < ts.length; i++) { ts[i].classList.remove('on'); if (ts[i].textContent.trim() === 'Plugins') var pt = ts[i]; }
+        var tab = el('span', 'on', 'Appearance'); pt.after(tab);
+      } else {
+        var nav = s.querySelector('.snav'), si = nav.querySelectorAll('.si');
+        for (i = 0; i < si.length; i++) { si[i].classList.remove('on'); if (si[i].textContent.trim() === 'Plugins') var ps = si[i]; }
+        var it = el('div', 'si on'); it.innerHTML = '<svg class="i "><use href="#i-theme"></use></svg>Appearance'; ps.after(it);
+      }
+      var page = s.querySelector('.spage'); page.textContent = '';
+      page.append(document.getElementById('tpl-appearance').content.cloneNode(true));
+      page.querySelectorAll('.thm-pv').forEach(function (p) { p.innerHTML = MINI; });
+      if (narrow) { page.querySelector('.eb').remove(); page.querySelector(':scope > p').remove(); page.querySelector('h1').style.cssText = 'font-size:18px;margin:0 0 8px'; }
+      page.querySelectorAll('.thm').forEach(function (c) { var on = c.dataset.pick === theme; c.classList.toggle('on', on); c.querySelector('.rad').classList.toggle('on', on); });
+      var ctp = theme.indexOf(CP) === 0, pick = set.accent || (theme === CP + 'latte' ? 'mauve' : 'sky');
+      var accSlab = page.querySelector('[data-acc-slab]'), den = page.querySelector('[data-density-slab]');
+      if (ctp) {
+        accSlab.querySelector('h4').textContent = 'Accent · ' + THEMES.filter(function (t) { return t[0] === theme; })[0][1] + ' variants';
+        page.querySelectorAll('.acc').forEach(function (a) { a.classList.toggle('on', a.dataset.accent === pick); });
+        page.querySelector('[data-acc-lc]').style.display = theme === CP + 'latte' ? '' : 'none';
+      } else { accSlab.remove(); den.style.marginTop = '0'; page.querySelector('.g2c').append(den); }
+      return s;
+    }
+    function fillFonts(s) {
+      var art = s.querySelector('.art'), slab = s.querySelector('[data-font-slab]'), any = false;
+      slab.querySelectorAll('[data-role]').forEach(function (row) {
+        var role = row.dataset.role, cs = getComputedStyle(row), user = art.dataset['font' + cap1(role)];
+        var fv = row.querySelector('[data-fv]'), src = row.querySelector('[data-src]');
+        fv.textContent = fontName(cs.getPropertyValue('--f-' + role)); fv.style.cssText = 'font-family:var(--f-' + role + ');font-size:12.5px';
+        if (user) { any = true; src.textContent = 'Yours'; src.classList.add('ice'); row.title = 'Theme suggests ' + fontName(cs.getPropertyValue('--f-' + role + '-theme')); }
+      });
+      var note = slab.querySelector('[data-fnote]'), reset = slab.querySelector('[data-reset]');
+      if (any) {
+        var sug = slab.querySelectorAll('[data-role]'), parts = [];
+        sug.forEach(function (row) { if (art.dataset['font' + cap1(row.dataset.role)]) parts.push(cap1(row.dataset.role) + ': ' + fontName(getComputedStyle(row).getPropertyValue('--f-' + row.dataset.role + '-theme'))); });
+        note.textContent = 'Theme suggests ' + parts.join(', ') + '.';
+      } else reset.classList.add('dis');
+    }
+    var ap1 = appearance(CP + 'mocha', { accent: 'mauve' }, false, 'Settings, Appearance · Mocha from the Catppuccin themes package, accent mauve', 'Cyno built in; Installed themes lists the package (author, version, 4 themes, Licence, Remove); Add theme… opens the system file picker; accent variants shown because the theme declares them; fonts follow the theme (Reset off); the AI Chat slot moved to sky because the accent took mauve');
+    ap1.id = 's-appearance'; gp.append(ap1); fillFonts(ap1);
+    var ap2 = appearance(CP + 'mocha', { accent: 'mauve', fontDisplay: 'space-grotesk' }, false, 'Settings, Appearance · fonts: Display overridden, menu open', 'the user picked Space Grotesk for Display (tag Yours, headings change at once); Body and Mono still follow the theme; Reset to the theme\'s fonts is active');
+    gp.append(ap2); fillFonts(ap2);
+    var fs = ap2.querySelector('[data-font-slab]'), dsel = fs.querySelector('[data-role="display"] .sel');
+    var menu = el('div', 'menu'); menu.style.cssText = 'left:' + dsel.offsetLeft + 'px;top:' + (dsel.offsetTop + dsel.offsetHeight + 4) + 'px;min-width:' + dsel.offsetWidth + 'px';
+    menu.append(el('div', 'mh', 'Display font'));
+    FONTS.forEach(function (f) {
+      var mi = el('div', 'mi' + (f[0] === 'space-grotesk' ? ' on' : '')), n = el('span', '', f[1]); n.style.fontFamily = 'var(' + f[2] + ')'; mi.append(n);
+      if (f[0] === 'figtree') { var tg = el('span', 'tag', 'Theme'); tg.style.marginLeft = 'auto'; mi.append(tg); }
+      if (f[0] === 'space-grotesk') { var ck = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); ck.setAttribute('class', 'i s'); ck.style.marginLeft = 'auto'; ck.innerHTML = '<use href="#i-check"></use>'; mi.append(ck); }
+      menu.append(mi);
+    });
+    fs.append(menu);
+    var ap3 = appearance(CP + 'latte', {}, false, 'Settings, Appearance · Latte from the Catppuccin themes package', 'light theme, default accent mauve; the 9 variants under 3:1 as text on Latte are dashed and still selectable');
+    gp.append(ap3); fillFonts(ap3);
+    ap3.querySelectorAll('.acc').forEach(function (a) { var g = grounds(a); if (ratio(g.ice, g['void']) < 3) a.classList.add('lc'); });
+    /* Add theme... results: one line under the installed list after the file picker closes */
+    function pickCard(slab, theme) { slab.querySelectorAll('.thm').forEach(function (c) { var on = c.dataset.pick === theme; c.classList.toggle('on', on); c.querySelector('.rad').classList.toggle('on', on); }); slab.querySelectorAll('.thm-pv').forEach(function (p) { p.innerHTML = MINI; }); }
+    var rs = el('section', 'board'), rcap = el('div', 'cap'); rs.id = 's-add-theme';
+    rcap.append(el('b', '', 'Settings, Appearance · Add theme… results'), el('span', '', 'the Theme section after the system file picker closes: one line under the installed list; it stays until the next action'), el('span', '', '944 wide'));
+    var rart = el('div', 'art'); rart.style.cssText = 'width:1000px;height:auto'; rart.dataset.theme = CP + 'mocha'; rart.dataset.accent = 'mauve';
+    var rpad = el('div', 'bd-pad');
+    [['ok', 'Added', 'Catppuccin themes v1.0.0 by Catppuccin: 4 themes added. Pick one above.'],
+     ['bad', 'Not added', 'Neon Signal is not a valid theme: body text is too faint on its background (2.4:1, needs 4.5:1).'],
+     ['warn', 'Already installed', 'Catppuccin themes v1.0.0 is already installed.']].forEach(function (r, k) {
+      var lb = el('div', 'lbl', (k + 1) + '. ' + r[1]); lb.style.margin = (k ? '22px' : '0') + ' 0 8px';
+      var slab = document.getElementById('tpl-appearance').content.querySelector('.slab').cloneNode(true); slab.style.width = '944px';
+      pickCard(slab, CP + 'mocha');
+      var line = slab.querySelector('[data-pkg-note]'); line.textContent = ''; line.style.padding = '6px 0 0'; line.style.gap = '10px';
+      var tg = el('span', 'tag ' + r[0], r[1]), tx = el('span', 'gr', r[2]); tx.style.fontSize = '12.5px'; line.append(tg, tx);
+      if (r[0] === 'ok') slab.querySelector('[data-pkg]').style.background = 'color-mix(in srgb, var(--c-ok) 8%, transparent)';
+      rpad.append(lb, slab);
+    });
+    rart.append(rpad); rs.append(rcap, rart); gp.append(rs);
+    /* Licence view: the package's LICENSE text, opened from the Licence link */
+    var apL = appearance(CP + 'mocha', { accent: 'mauve' }, false, 'Settings, Appearance · Licence view', 'opened from the Licence link of an installed package: the package\'s LICENSE text, read-only and scrollable; Close returns to Appearance');
+    apL.id = 's-licence'; gp.append(apL); fillFonts(apL);
+    var lsc = el('div', 'scrim below'), dlg = el('div', 'dlg cmp'); dlg.style.cssText = 'width:600px;height:540px';
+    dlg.innerHTML = '<div class="dlg-h"><span class="cyno-mark" style="width:8px;height:8px"></span>Licence<span class="r">Drawn by EVE-Cyno</span></div><div class="dlg-b"><h2>Catppuccin themes</h2><p class="lead">LICENSE from the theme package · by Catppuccin · v1.0.0</p><div class="dlg-l"><div class="in"></div><span class="thumb"></span></div></div><div class="dlg-f"><span class="sp"></span><span class="btn lg n">Close</span></div>';
+    dlg.querySelector('.in').append(document.getElementById('tpl-lic').content.cloneNode(true));
+    lsc.append(dlg); apL.querySelector('.art').append(lsc);
+    var ap4 = appearance('cyno', {}, true, 'Settings, Appearance, narrow · Cyno', 'tabs replace the section list; one column; Cyno declares no accent variants, so the Accent section is not shown');
+    gp.append(ap4); fillFonts(ap4);
+
+    document.querySelectorAll('body > div[data-theme], body > div[data-density]').forEach(function (p) { if (!p.children.length) p.remove(); });
+    status.remove();
+  } catch (e) { status.textContent = 'Could not build the themes board: ' + e.message; }
+})();
+</script>
+</body></html>

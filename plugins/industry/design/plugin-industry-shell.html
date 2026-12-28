@@ -1,0 +1,329 @@
+<!-- source: claude-design-artifact design-system version 1797459008-ed6c project/eve-cyno/project/plugin-industry-shell.html sha256 ca50e54866b51db40b423d8d1ae2c301e82c4bf2757f45b8b04aea29adf91395 -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.industry, screen "Shell" (spec 2026-12-02-industry-plugin-design.md, section 14; M5 lane brief 2026-12-04-ind-m5-lane-brief.md). DRAFT; all numbers are sample data, item names are real SDE types.
+Everything under "plugin CSS" is meant to be ported byte for byte; it reads only --in-* theme variables (plugins get no host CSS).
+Theme variables (1:1 with ThemeInfo, set on :root from eveCyno.theme): --in-window=colors.window --in-bg=colors.background --in-surface=colors.surface --in-raised=colors.raised --in-line=colors.line
+  --in-text=colors.text --in-text-muted=colors.textMuted --in-text-dim=colors.textDim --in-ok=colors.ok --in-warn=colors.warn --in-bad=colors.bad --in-own=colors.own
+  --in-radius=radius --in-font-display=fonts.display --in-font-body=fonts.body --in-font-mono=fonts.mono. The plugin sets data-scheme="dark|light" on .in.
+Size: .in fills its parent and is a size container. At 480px wide and below the layout stacks.
+Shared data: the plugin page hosts three live panels, Facilities, Prices and (from M6) Projects (drawn on plugin-industry-facilities.html, plugin-industry-prices.html and plugin-industry-projects.html); Materials and Jobs are not top-level panels: they open per project, from the project sub-nav strip on the Build, Jobs, Tree and Materials boards (plugin-industry-build.html and its siblings), so the nav has no tab for them and no "soon" mark. Storage basis 20 000 000 bytes; the storage line shows usage and a meter on every state. Thresholds: warn from 80% (amber), full from 95% (red); at full, new projects are refused and everything else keeps working (reads, prices, existing projects). Sample usage: 3.2 MB ok, 16.8 MB warn (84%), 19.4 MB full (97%).
+Shell states: loading (skeleton, no nav, no panel), error (local storage cannot be opened; one action, Try again), empty first run (nothing saved yet, both panels reachable), reset notice (one saved item was unreadable, moved aside and reset; stays until dismissed).
+The FC disclaimer footer appears once, on the shell; the panels do not repeat it.
+States (boards below): storage ok | warn | full (data-s on storage-banner); loading; error; empty; reset notice (data-k=warn); nav tab selected; panel facilities | prices | projects; narrow 420 px; light theme. M6: the Projects tab is enabled (nav-projects), shown selected on dark and light frames.
+T-B1 (2026-12-08): every item name sits in in-item: a 32 px in-thumb (data-s wait = placeholder category glyph, ready = icon; data-v icon|bp|bpc), the name, then in-copy-name
+(aria-label "Copy <name>", shown on row hover and focus, always in the tab order, always shown on touch and narrow). The "in group: item" CSS is identical on every board that draws items.
+in-thumb is the 32 px slot; in-ico stays the 14 px glyph class. The icon is omitted only on timeline stages, Review stages and the delivered stage.
+This board draws the shared row and its states: placeholder, icon, bp, bpc, missing icon, copy at rest, hover and focus, "Copied" toast (in-toast, one second), Ctrl+C fallback (in-copy, in-copyf).
+Item group classes used here: in-item in-thumb in-itx in-itn in-copy-name in-toast in-copy in-copyf in-copyf-name
+data-t hooks: item item-ico copy-name toast name-fallback name-field name-close bar fc-disclaimer in msg-empty msg-error msg-loading nav nav-facilities nav-prices nav-projects panel reset-dismiss reset-notice retry storage-banner storage-meter storage-text
+CLASSES (screen group "shell" first, then used core classes): in-notice in-panel in-prog in-sk in-skel-w6 in-skel-w8 in-store in-store-msg in-tab | core: in-age in-bar in-body in-btn in-fc in-ico in-msg in-skel in-sprite in-sub in-tabs in-title in-tools
+Board only (not ported): classes bd-*, [data-bd-theme] blocks, the board script (RENDER builds the markup the plugin emits from a state object), --bd-w and --bd-h.
+UXF (2026-12-14, UX-I-12, D5): core group, light scheme only: --in-ok-ink 40% + text, --in-warn-ink 30% + text, --in-own-ink 35% + text (all >= 4.5:1 on background and surface against Latte); primary button background and border use --in-own-ink; focus ring uses --in-own-ink; inks drawn on --in-raised (hover, selected, pressed, overlays) fall back to --in-text and --in-text-dim to --in-text-muted. No new hook or class.
+UXF DI1b (2026-12-14, UX-I-12): light scheme, a bad colour that resolves to Latte peach (red and maroon accents): the plugin sets data-bad-ink="peach" on .in and --in-bad-ink mixes 42% bad + text (4.57:1 on surface, 4.91 on background); the default bad ink (85%) is unchanged. New attribute data-bad-ink on .in.
+UXF2 (2026-12-16, UX-I-01, D1): core group: body{margin:0}, so the plugin page (static/main.css) fills its window with no browser margin at any width; the board chrome body rule below still sets the page colours. No new class or hook.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industry plugin: Shell</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===== plugin CSS (ported byte for byte): reads only --in-* ===== */
+/* --- in group: core (identical on every Industry board) --- */
+body{margin:0}
+.in{--in-fs:13px;--in-ok-ink:var(--in-ok);--in-warn-ink:var(--in-warn);--in-bad-ink:var(--in-bad);--in-own-ink:var(--in-own);--in-pri-ink:var(--in-window);
+  position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:auto;box-sizing:border-box;container-type:inline-size;
+  background:var(--in-bg);color:var(--in-text);font:var(--in-fs)/1.4 var(--in-font-body);border:1px solid var(--in-line);border-radius:var(--in-radius)}
+.in[data-scheme="light"]{--in-ok-ink:color-mix(in srgb,var(--in-ok) 40%,var(--in-text));--in-warn-ink:color-mix(in srgb,var(--in-warn) 30%,var(--in-text));--in-bad-ink:color-mix(in srgb,var(--in-bad) 85%,var(--in-text));--in-own-ink:color-mix(in srgb,var(--in-own) 35%,var(--in-text));--in-pri-ink:var(--in-surface)}
+.in[data-scheme="light"][data-bad-ink="peach"]{--in-bad-ink:color-mix(in srgb,var(--in-bad) 42%,var(--in-text))}
+.in *,.in *::before,.in *::after{box-sizing:border-box}
+.in button,.in input,.in select{font:inherit;color:inherit}
+.in button{cursor:pointer}
+.in :focus-visible{outline:2px solid var(--in-own-ink);outline-offset:1px}
+.in-sprite{position:absolute;width:0;height:0}
+.in-ico{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.in-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;background:var(--in-surface);border-bottom:1px solid var(--in-line)}
+.in-title{font:600 14px/1.2 var(--in-font-display)}
+.in-sub{font:400 12px/1.3 var(--in-font-mono);color:var(--in-text-muted)}
+.in-tools{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.in-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-bg);color:var(--in-text-muted);white-space:nowrap}
+.in-btn:hover{color:var(--in-text);border-color:var(--in-text-dim)}
+.in-btn:disabled,.in-btn[aria-disabled="true"]{opacity:.45;cursor:default}
+.in-btn[data-pri="1"]{background:var(--in-own);border-color:var(--in-own);color:var(--in-pri-ink);font-weight:600}
+.in-btn[data-bad="1"]{color:var(--in-bad-ink);border-color:var(--in-bad)}
+.in-link{padding:0;border:0;background:none;color:var(--in-own-ink);font-size:12px;text-decoration:underline}
+.in-seg{display:inline-flex;height:28px;border:1px solid var(--in-line);border-radius:var(--in-radius);overflow:hidden}
+.in-seg button{padding:0 10px;border:0;background:var(--in-bg);color:var(--in-text-muted)}
+.in-seg button+button{border-left:1px solid var(--in-line)}
+.in-seg button[aria-pressed="true"],.in-seg button[aria-selected="true"]{background:var(--in-raised);color:var(--in-text);box-shadow:inset 0 -2px 0 var(--in-own-ink)}
+.in[data-scheme="light"] .in-btn[data-pri="1"]{background:var(--in-own-ink);border-color:var(--in-own-ink)}
+/* light: inks drawn on --in-raised (hover, selected, pressed, overlays) fall back to text colours that pass 4.5:1 there */
+.in[data-scheme="light"] .in-row-main:hover,
+.in[data-scheme="light"] .in-hit:hover,
+.in[data-scheme="light"] .in-card:hover,
+.in[data-scheme="light"] .in-tg:hover,
+.in[data-scheme="light"] .in-step2[aria-expanded="true"],
+.in[data-scheme="light"] .in-gap,
+.in[data-scheme="light"] .in-drawer,
+.in[data-scheme="light"] .in-dtl,
+.in[data-scheme="light"] .in-grp,
+.in[data-scheme="light"] .in-tlg,
+.in[data-scheme="light"] .in-pr-tot,
+.in[data-scheme="light"] .in-stage[aria-pressed="true"],
+.in[data-scheme="light"] .in-prio li[aria-selected="true"],
+.in[data-scheme="light"] .in-prof[aria-selected="true"],
+.in[data-scheme="light"] .in-pick-row[aria-selected="true"],
+.in[data-scheme="light"] .in-toggle button[aria-pressed="true"],
+.in[data-scheme="light"] .in-seg button[aria-pressed="true"],
+.in[data-scheme="light"] .in-seg button[aria-selected="true"],
+.in[data-scheme="light"] .in-thumb,
+.in[data-scheme="light"] .in-toast,
+.in[data-scheme="light"] .in-px-tip,
+.in[data-scheme="light"] .in-box,
+.in[data-scheme="light"] .in-dlg{--in-ok-ink:var(--in-text);--in-warn-ink:var(--in-text);--in-bad-ink:var(--in-text);--in-own-ink:var(--in-text);--in-text-dim:var(--in-text-muted)}
+.in-tabs{display:flex;gap:2px;padding:0 12px;background:var(--in-surface);border-bottom:1px solid var(--in-line)}
+.in-tab{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:0;background:none;color:var(--in-text-muted);border-bottom:2px solid transparent}
+.in-tab[aria-selected="true"]{color:var(--in-text);border-bottom-color:var(--in-own)}
+.in-tab small{font:500 11px/1 var(--in-font-mono);color:var(--in-text-dim)}
+.in-body{display:flex;flex-direction:column;gap:12px;padding:12px;flex:1 1 auto}
+.in-lab{font:500 11px/1.2 var(--in-font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--in-text-dim)}
+.in-tile{display:flex;flex-direction:column;gap:4px;padding:12px;background:var(--in-surface);border:1px solid var(--in-line);border-radius:var(--in-radius)}
+.in-tile[data-main="1"]{border-color:var(--in-own)}
+.in-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.in-tiles[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.in-big{font:500 22px/1.2 var(--in-font-display);font-variant-numeric:tabular-nums}
+.in-big small{font:500 12px/1 var(--in-font-body);color:var(--in-text-muted)}
+.in-num{text-align:right;font:400 13px/1.3 var(--in-font-mono);font-variant-numeric:tabular-nums}
+.in-mono{font-family:var(--in-font-mono)}
+.in-dim{color:var(--in-text-dim)}
+.in-muted{color:var(--in-text-muted)}
+.in-age{margin:0;font:12px/1.4 var(--in-font-mono);color:var(--in-text-muted)}
+.in-age[data-old="1"]{color:var(--in-warn-ink)}
+.in-ages{display:flex;flex-wrap:wrap;gap:4px 16px}
+.in-chip{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border:1px solid var(--in-line);border-radius:10px;font:500 11px/1 var(--in-font-mono);letter-spacing:.04em;color:var(--in-text-muted);white-space:nowrap}
+.in-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--in-dot,var(--in-text-dim))}
+.in-chip[data-s="planned"]{--in-dot:var(--in-text-dim)}
+.in-chip[data-s="blocked"]{--in-dot:var(--in-bad);color:var(--in-bad-ink)}
+.in-chip[data-s="ready-to-start"]{--in-dot:var(--in-own);color:var(--in-text)}
+.in-chip[data-s="running"]{--in-dot:var(--in-ok);color:var(--in-ok-ink)}
+.in-chip[data-s="paused"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="ready"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="delivered"]{--in-dot:var(--in-ok);color:var(--in-text-muted)}
+.in-chip[data-s="cancelled"]{--in-dot:var(--in-text-dim);text-decoration:line-through;color:var(--in-text-dim)}
+.in-chip[data-s="done"]{--in-dot:var(--in-ok);color:var(--in-text-muted)}
+.in-chip[data-s="skipped"]{--in-dot:var(--in-text-dim);color:var(--in-text-dim)}
+.in-chip[data-s="warn"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="esi"]{--in-dot:var(--in-own);color:var(--in-own-ink)}
+.in-chip[data-s="manual"]{--in-dot:var(--in-text-dim)}
+.in-rows{display:flex;flex-direction:column;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-cols{display:grid;align-items:center;gap:8px;padding:0 12px}
+.in-head{padding-top:8px;padding-bottom:8px;border-bottom:1px solid var(--in-line);font:500 11px/1.2 var(--in-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--in-text-dim)}
+.in-row{border-bottom:1px solid var(--in-line)}
+.in-row:last-child{border-bottom:0}
+.in-row-main{min-height:44px}
+.in-row-main:hover{background:var(--in-raised)}
+.in-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-note{margin:0;font-size:12px;color:var(--in-text-dim)}
+.in-note[data-k="warn"]{color:var(--in-warn-ink)}
+.in-note[data-k="bad"]{color:var(--in-bad-ink)}
+.in-msg{display:flex;flex-direction:column;align-items:center;gap:6px;padding:32px 24px;text-align:center;color:var(--in-text-muted)}
+.in-msg b{font:600 15px/1.3 var(--in-font-display);color:var(--in-text)}
+.in-msg[data-k="error"] b{color:var(--in-bad-ink)}
+.in-prog{width:100%;height:4px;background:var(--in-line);border-radius:2px;overflow:hidden}
+.in-prog i{display:block;height:100%;background:var(--in-own)}
+.in-prog[data-ok="1"] i{background:var(--in-ok)}
+.in-skel{height:14px;border-radius:2px;background:linear-gradient(90deg,var(--in-line),var(--in-raised),var(--in-line));background-size:200% 100%;animation:in-sh 1.4s linear infinite}
+@keyframes in-sh{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.in-skel{animation:none}}
+.in-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.in-input{height:28px;padding:0 8px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-bg);color:var(--in-text);min-width:0}
+.in-input[aria-invalid="true"]{border-color:var(--in-bad)}
+.in-fc{margin:auto 0 0;padding:6px 12px;border-top:1px solid var(--in-line);background:var(--in-surface);font:11px/1.35 var(--in-font-body);color:var(--in-text-dim)}
+@container (max-width:480px){
+  .in-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .in-tiles[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .in-tools{margin-left:0;width:100%}
+  .in-tabs{padding:0 4px;overflow-x:auto}
+}
+
+
+/* --- in group: shell --- */
+.in-store{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 12px;border-bottom:1px solid var(--in-line);border-left:3px solid transparent;background:var(--in-surface);font:12px/1.4 var(--in-font-mono);color:var(--in-text-muted)}
+.in-store .in-prog{flex:0 0 120px;width:120px}
+.in-store-msg{flex:1 1 240px;font:12px/1.4 var(--in-font-body);color:var(--in-text)}
+.in-store[data-s="warn"]{border-left-color:var(--in-warn);color:var(--in-warn-ink)}
+.in-store[data-s="warn"] .in-prog i{background:var(--in-warn)}
+.in-store[data-s="full"]{border-left-color:var(--in-bad);color:var(--in-bad-ink)}
+.in-store[data-s="full"] .in-prog i{background:var(--in-bad)}
+.in-panel{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+.in-notice{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;border-bottom:1px solid var(--in-line);border-left:3px solid var(--in-own);background:var(--in-surface);font-size:12px}
+.in-notice>span:not(.in-nact){flex:1 1 240px}
+.in-notice[data-k="warn"]{border-left-color:var(--in-warn)}
+.in-sk{display:flex;flex-direction:column;gap:12px;padding:16px 12px}
+.in-skel-w6{width:60%}
+.in-skel-w8{width:80%}
+
+/* --- in group: item (identical on every Industry board that draws items) --- */
+.in-item{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;vertical-align:middle}
+.in-thumb{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;overflow:hidden;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-raised);color:var(--in-text-dim)}
+.in-thumb img{display:block;width:100%;height:100%}
+.in-thumb .in-ico{width:18px;height:18px}
+.in-thumb[data-s="ready"]{background:var(--in-bg)}
+.in-thumb[data-s="wait"]{border-style:dashed}
+.in-itx{display:flex;flex-direction:column;min-width:0}
+.in-itn{display:flex;align-items:center;gap:4px;min-width:0}
+.in-thumb:has(+.in-itx){align-self:flex-start}
+.in-item .in-name{min-width:0}
+.in-item h3{margin:0}
+.in-card-top .in-item{flex:1 1 auto}
+.in-copy-name{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface);color:var(--in-text-muted);cursor:pointer;opacity:0}
+.in-copy-name:hover{color:var(--in-text);border-color:var(--in-own)}
+.in-item:hover .in-copy-name,.in-row:hover .in-copy-name,.in-step2:hover .in-copy-name,.in-pick-row:hover .in-copy-name,.in-card:hover .in-copy-name,.in-tl-row:hover .in-copy-name,.in-copy-name:focus-visible{opacity:1}
+@media (hover:none){.in-copy-name{opacity:1}}
+.in-hits .in-item{display:flex;gap:0;padding-right:8px;border-bottom:1px solid var(--in-line)}
+.in-hits .in-item:last-child{border-bottom:0}
+.in-hits .in-item .in-hit{flex:1 1 auto;min-width:0;border-bottom:0}
+.in-hits .in-item:hover .in-copy-name{opacity:1}
+.in-toast{position:sticky;bottom:8px;align-self:center;display:flex;align-items:center;gap:8px;margin:8px auto;padding:8px 12px;border:1px solid var(--in-ok);border-radius:var(--in-radius);background:var(--in-raised);font-size:12px;color:var(--in-text)}
+.in-toast .in-ico{color:var(--in-ok)}
+.in-copy{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--in-own);border-radius:var(--in-radius);background:var(--in-bg);font-size:12px}
+.in-copy b{font-weight:600}
+.in-copyf{width:100%;min-height:64px;padding:6px 8px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:color-mix(in srgb,var(--in-own) 18%,var(--in-bg));color:var(--in-text);font:12px/1.45 var(--in-font-mono);resize:vertical}
+.in-copyf::selection{background:var(--in-own);color:var(--in-pri-ink)}
+.in-copyf.in-copyf-name{min-height:32px;resize:none}
+.in-agechip{font:11px/1 var(--in-font-mono);color:var(--in-text-muted);white-space:nowrap}
+.in-agechip[data-old="1"]{color:var(--in-warn-ink)}
+.in-pxline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:0 12px 6px 52px}
+.in-pxw{display:inline-flex;flex-direction:column;align-items:flex-start;position:relative;min-width:0}
+.in-px{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:2px 4px;border:1px solid transparent;border-radius:var(--in-radius);background:none;color:var(--in-text);font:12px/1.4 var(--in-font-mono);text-align:left;cursor:help}
+.in-px:hover{border-color:var(--in-line)}
+.in-px-v{white-space:nowrap}
+.in-px-v+.in-px-v::before{content:"·";margin-right:8px;color:var(--in-text-dim)}
+.in-px-v b{margin-right:3px;font-weight:600;color:var(--in-text-muted)}
+.in-px-v[data-s="thin"],.in-px-v[data-s="thin"] b{color:var(--in-warn-ink)}
+.in-px-v[data-s="estimate"],.in-px-v[data-s="off"],.in-px-v[data-s="empty"]{color:var(--in-text-muted)}
+.in-px-v[data-s="empty"]{white-space:normal}
+.in-px-tip{display:none;position:absolute;left:0;top:100%;z-index:5;flex-direction:column;gap:2px;width:max-content;max-width:min(340px,90vw);padding:8px 10px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-raised);color:var(--in-text);font:12px/1.5 var(--in-font-mono)}
+.in-pxw:hover .in-px-tip,.in-pxw:focus-within .in-px-tip{display:flex}
+.in-lvl{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.in-lvlh{margin-top:4px;padding-top:4px;border-top:1px solid var(--in-line);color:var(--in-text-muted)}
+.in-need{margin-top:4px;padding-top:4px;border-top:1px solid var(--in-line)}
+.in-need[data-s="thin"]{color:var(--in-warn-ink)}
+.in-px-head{padding:0 12px 6px;font:11px/1.4 var(--in-font-mono);color:var(--in-text-muted)}
+.in-mymarket{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;font-size:12px;color:var(--in-text-muted)}
+.in-mymarket select{min-width:0;max-width:320px}
+.in-mymarket select[size]{height:auto}
+.in-mm{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.in-mmstate{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--in-line);border-radius:var(--in-radius);font-size:12px;color:var(--in-text)}
+.in-mmstate[data-s="no_scope"],.in-mmstate[data-s="no_character"]{border-color:var(--in-own)}
+.in-mmstate[data-s="no_access"],.in-mmstate[data-s="gone"],.in-mmstate[data-s="too_large"]{border-color:var(--in-warn);color:var(--in-warn-ink)}
+.in-ctl+.in-mmstate{margin:0 12px 8px}
+.in-save{margin:0;font:600 12px/1.4 var(--in-font-body);color:var(--in-ok-ink)}
+.in-cols.in-wpx{grid-template-columns:minmax(0,1fr) 100px minmax(0,1.6fr)}
+@container (max-width:480px){
+  .in-cols.in-wpx{display:flex;flex-wrap:wrap;gap:2px 12px;padding-top:6px;padding-bottom:6px}
+  .in-pxline{padding-left:12px}
+  .in-copy-name{opacity:1}
+}
+</style>
+<style>
+/* ===== board only: shell placeholder ===== */
+.bd-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:180px;margin:12px;border:1px dashed var(--in-line);color:var(--in-text-dim);font-size:12px;text-align:center}
+.bd-ph b{font:500 13px/1.3 var(--in-font-display);color:var(--in-text-muted)}
+</style>
+<style>
+/* ===== board only ===== */
+:root{--c-void:#06080c;--c-fg:#e8eef7;--c-fg-muted:#8595b0;--c-line:#2a3a55;--f-display:"Space Grotesk",system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace}
+body{margin:0;background:var(--c-void);color:var(--c-fg);font:15px/1.5 var(--f-display)}
+.bd-wrap{max-width:1200px;margin:0 auto;padding:28px;display:flex;flex-direction:column;gap:32px}
+.bd-wrap h1{margin:0;font:500 28px/1.2 var(--f-display);letter-spacing:-.02em}
+.bd-intro{margin:6px 0 0;color:var(--c-fg-muted);max-width:70ch}
+.bd-sample{display:inline-block;margin-top:8px;padding:2px 8px;border:1px solid #ffb84d;border-radius:2px;color:#ffb84d;font:500 11px/1.6 var(--f-mono);letter-spacing:.08em;text-transform:uppercase}
+.bd-board{display:flex;flex-direction:column;gap:8px}
+.bd-board h2{margin:0;font:500 11px/1.2 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--c-fg-muted)}
+.bd-board p{margin:0;color:var(--c-fg-muted);font-size:13px}
+.bd-list{display:flex;flex-direction:column;gap:32px;width:100%}
+.bd-pane{width:var(--bd-w,100%);max-width:100%}
+[data-bd-theme="dark"]{--in-window:#080b11;--in-bg:#0b0f17;--in-surface:#121a28;--in-raised:#1b2638;--in-line:#2a3a55;--in-text:#e8eef7;--in-text-muted:#8595b0;--in-text-dim:#7e8da9;--in-ok:#6ed878;--in-warn:#ffb84d;--in-bad:#ff5b6a;--in-own:#7d8bff;--in-radius:2px;--in-font-display:"Space Grotesk",system-ui,sans-serif;--in-font-body:"Space Grotesk",system-ui,sans-serif;--in-font-mono:"JetBrains Mono",ui-monospace,monospace}
+[data-bd-theme="light"]{--in-window:#eff1f5;--in-bg:#ffffff;--in-surface:#f4f5f9;--in-raised:#e6e9ef;--in-line:#ccd0da;--in-text:#1f2330;--in-text-muted:#4c5266;--in-text-dim:#5c6378;--in-ok:#1a7f2e;--in-warn:#8f5b00;--in-bad:#c4182c;--in-own:#3a4bd6;--in-radius:2px;--in-font-display:"Space Grotesk",system-ui,sans-serif;--in-font-body:"Space Grotesk",system-ui,sans-serif;--in-font-mono:"JetBrains Mono",ui-monospace,monospace}
+
+/* board only: item states forced for the drawing */
+.bd-hover .in-copy-name{opacity:1;color:var(--in-text);border-color:var(--in-own)}
+.bd-focus .in-copy-name{opacity:1;outline:2px solid var(--in-own);outline-offset:1px}
+.bd-open .in-px-tip{display:flex;position:static;margin-top:4px}
+.bd-ir{display:flex;align-items:center;padding:6px 12px}
+</style>
+</head>
+<body>
+<script>
+/* ===== board script (board only): builds the markup the plugin emits ===== */
+var ICONS={cube:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',sheet:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M4 16V5a1 1 0 011-1h11"/>',search:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',alert:'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',check:'<path d="M5 12l5 5 9-10"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',retry:'<path d="M20 12a8 8 0 11-2.3-5.7"/><path d="M20 4v5h-5"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 018 0v3"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
+var SPRITE='<svg class="in-sprite" aria-hidden="true">'+Object.keys(ICONS).map(function(k){return '<symbol id="in-i-'+k+'" viewBox="0 0 24 24">'+ICONS[k]+'</symbol>'}).join('')+'</svg>';
+function ic(n){return '<svg class="in-ico" aria-hidden="true"><use href="#in-i-'+n+'"/></svg>'}
+
+/* ===== item row (T-B1, 2026-12-08): the same helper on every Industry board that draws items ===== */
+function iconSample(v){var c=v=='bp'?'#2d5fa8':v=='bpc'?'#4a86b8':'#59636e';return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="'+c+'"/><path d="M16 6l9 5v10l-9 5-9-5V11z" fill="#c9d1d9"/><path d="M7 11l9 5 9-5M16 16v10" stroke="#59636e" fill="none"/></svg>')}
+function qa(s){return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
+function cn(s){return String(s).replace(/ × ?\d.*$/,'').replace(/, \d+ jobs?.*$/,'').replace(/ \([^)]*\)$/,'')}
+function thumb(v,wait){v=v||'icon';return '<span class="in-thumb" data-t="item-ico" data-s="'+(wait?'wait':'ready')+'" data-v="'+v+'" aria-hidden="true">'+(wait?ic(v=='icon'?'cube':'sheet'):'<img alt="" src="'+iconSample(v)+'">')+'</span>'}
+function copyBtn(name){return '<button type="button" class="in-copy-name" data-t="copy-name" aria-label="Copy '+qa(name)+'" title="Copy name">'+ic('copy')+'</button>'}
+function item(inner,name,o){o=o||{};return '<span class="in-item" data-t="item">'+thumb(o.v,o.wait)+inner+copyBtn(name)+'</span>'}
+function iname(n,o){return item('<span class="in-name">'+n+'</span>',cn(n),o)}
+function itemSub(nameHtml,name,sub,o){o=o||{};return '<span class="in-item" data-t="item">'+thumb(o.v,o.wait)+'<span class="in-itx"><span class="in-itn">'+nameHtml+copyBtn(name)+'</span>'+sub+'</span></span>'}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+var FC='<footer class="in-fc" role="contentinfo" data-t="fc-disclaimer">EVE Online and all related materials are the property of Fenris Creations. EVE-Cyno is not affiliated with Fenris Creations.</footer>';
+function root(inner,o){o=o||{};return '<div class="in" data-t="in" data-scheme="'+(o.t||'dark')+'">'+SPRITE+inner+FC+'</div>'}
+function bar(title,sub,tools){return '<div class="in-bar" data-t="bar"><span class="in-title">'+title+'</span>'+(sub?'<span class="in-sub">'+sub+'</span>':'')+'<div class="in-tools">'+(tools||'')+'</div></div>'}
+function btn(label,t,o){o=o||{};return '<button class="in-btn" data-t="'+t+'"'+(o.pri?' data-pri="1"':'')+(o.bad?' data-bad="1"':'')+(o.id?' data-id="'+o.id+'"':'')+(o.dis?' disabled':'')+'>'+(o.ico?ic(o.ico):'')+label+'</button>'}
+function msg(k,t,title,text,extra){return '<div class="in-msg" data-t="'+t+'" data-k="'+k+'"><b>'+title+'</b><span>'+text+'</span>'+(extra||'')+'</div>'}
+function page(title,intro,B){
+ var out='<div class="bd-wrap"><header><h1>'+title+'</h1><p class="bd-intro">'+intro+'</p><span class="bd-sample">Sample data: invented amounts, real SDE item names</span></header><div class="bd-list">';
+ B.forEach(function(b,i){var o=b[2];out+='<section class="bd-board"><h2>'+(i+1)+' · '+b[0]+'</h2>'+(b[1]?'<p>'+b[1]+'</p>':'')+'<div class="bd-pane" data-bd-theme="'+(o.t||'dark')+'" style="--bd-w:'+(o.w||'960px')+';--bd-h:'+(o.h||'auto')+'">'+RENDER(o)+'</div></section>'});
+ document.body.innerHTML=out+'</div></div>';
+}
+
+var QUOTA=20000000;
+function mb(n){return (n/1e6).toFixed(1)+' MB'}
+function store(used){var pct=Math.floor(used/QUOTA*100),s=pct>=95?'full':pct>=80?'warn':'ok';
+ var m={ok:'',warn:'Storage is getting full. Existing projects keep working.',full:'Storage is full. New projects are refused until space is freed; existing projects keep working.'}[s];
+ return '<div class="in-store" data-t="storage-banner" data-s="'+s+'" role="'+(s=='ok'?'status':'alert')+'"><span data-t="storage-text">Storage '+mb(used)+' of '+mb(QUOTA)+' ('+pct+'%)</span><div class="in-prog" data-t="storage-meter"><i style="width:'+Math.min(pct,100)+'%"></i></div>'+(m?'<span class="in-store-msg">'+m+'</span>':'')+'</div>'}
+function nav(sel){var live=[['facilities','Facilities'],['prices','Prices'],['projects','Projects']];
+ return '<div class="in-tabs" role="tablist" data-t="nav">'+live.map(function(t){return '<button class="in-tab" role="tab" data-t="nav-'+t[0]+'" aria-selected="'+(sel==t[0])+'">'+t[1]+'</button>'}).join('')+'</div>'}
+function ph(sel){var N={prices:['Prices panel','plugin-industry-prices.html'],projects:['Projects panel','plugin-industry-projects.html'],facilities:['Facilities panel','plugin-industry-facilities.html']}[sel];return '<div class="bd-ph"><b>'+N[0]+'</b><span>Drawn on '+N[1]+'. The shell only hosts it.</span></div>'}
+function RENDER(o){var sel=o.sel||'facilities',used=o.used==null?3200000:o.used,body,top='';
+ var b=bar('Industry','',o.loading?'':'');
+ if(o.loading)body='<div class="in-body"><div class="in-sk" data-t="msg-loading" aria-busy="true"><div class="in-skel in-skel-w6"></div><div class="in-skel"></div><div class="in-skel in-skel-w8"></div></div><p class="in-age">Opening local storage…</p></div>';
+ else if(o.error)body='<div class="in-body">'+msg('error','msg-error','Local storage cannot be opened','The host refused the storage request. Nothing was changed. Facilities and Prices are unavailable until storage opens.',btn('Try again','retry',{ico:'retry'}))+'</div>';
+ else if(o.empty)body='<div class="in-body">'+msg('empty','msg-empty','Nothing saved yet','Add the structures you build in on Facilities, plan a build on Projects, or look up the cost of a recipe on Prices. Everything stays on this computer.')+'</div>';
+ else body='<div class="in-panel" data-t="panel" data-id="'+sel+'">'+ph(sel)+'</div>';
+ if(o.reset)top='<div class="in-notice" data-t="reset-notice" data-k="warn" role="status"><span>One saved item was unreadable and was moved aside; it was reset to empty. The rest of your data is unchanged.</span><button class="in-btn" data-t="reset-dismiss">Dismiss</button></div>';
+ return root(b+(o.loading||o.error?'':nav(sel))+(o.loading?'':store(used))+top+body,o)}
+var B=[
+ ['Facilities live, storage ok','Three live tabs, no disabled ones. The storage line is always present: usage and a meter.',{}],
+ ['Prices live, storage at warn (84%)','From 80% the storage line turns amber and says so. Nothing is blocked.',{sel:'prices',used:16800000}],
+ ['Storage full (97%)','From 95% the line turns red. New projects are refused; reading, prices and existing projects still work.',{used:19400000}],
+ ['Loading','Local storage is being opened and counted; no nav and no panel until it is done.',{loading:1}],
+ ['Empty, first run','Nothing stored yet. Both live panels remain reachable from the nav.',{empty:1,used:0}],
+ ['Error: storage cannot be opened','The host refused the request. The only action is Try again.',{error:1}],
+ ['Notice: an item was reset','A corrupt saved item was set aside and reset once; the notice stays until dismissed.',{reset:1}],
+ ['Projects live, storage ok','From M6 the Projects tab is enabled and hosts the Projects screen; Materials and Jobs have no tab; they open per project.',{sel:'projects'}],
+ ['Projects live, light theme','',{sel:'projects',t:'light'}],
+ ['Narrow pane (420 px)','Nav tabs scroll, the storage line wraps.',{w:'420px',sel:'prices',used:16800000}],
+ ['Light theme, storage full','',{t:'light',used:19400000}]
+];
+/* item row states (T-B1): the shared row, drawn once here and reused by every screen */
+var ITEMS=[['Tritanium','icon'],['Capital Armor Plates','icon'],['Capital Armor Plates Blueprint','bp'],['Ishtar Blueprint','bpc'],['Organic Mortar Applicators','icon',1]];
+function irow(r,o){return '<div class="in-row in-row-main bd-ir'+(o.k==r[0]?' '+o.cls:'')+'" data-id="'+esc(r[0])+'">'+iname(r[0],{v:r[1],wait:o.wait||r[2]})+'</div>'}
+var RENDER_ITEM0=RENDER;RENDER=function(o){if(!o.items)return RENDER_ITEM0(o);var q=o.items;
+ var extra=q.copied?'<div class="in-toast" role="status" data-t="toast">'+ic('check')+'Copied</div>':'';
+ if(q.fallback)extra='<div class="in-copy" data-t="name-fallback"><b>Press Ctrl+C</b><input class="in-copyf in-copyf-name" data-t="name-field" readonly value="Capital Armor Plates" aria-label="Item name, selected">'+btn('Close','name-close')+'</div>';
+ return root(bar('Industry','','')+'<div class="in-body" data-t="panel" data-id="items"><div class="in-rows">'+ITEMS.map(function(r){return irow(r,q)}).join('')+'</div>'+extra+'</div>',o)};
+B.push(['Item row · placeholder','No icon yet, or an app without images: a neutral square with the category glyph, the same size as the icon.',{items:{wait:1}}],
+ ['Item row · icons','icon, bp and bpc variants; the last row has no icon and keeps the placeholder. Copy buttons are at rest (hidden, still reachable by keyboard).',{items:{}}],
+ ['Item row · hover','The copy button appears on row hover.',{items:{k:'Capital Armor Plates',cls:'bd-hover'}}],
+ ['Item row · keyboard focus','The copy button appears on focus. Its label is "Copy Capital Armor Plates".',{items:{k:'Capital Armor Plates',cls:'bd-focus'}}],
+ ['Item row · copied','Toast for one second.',{items:{k:'Capital Armor Plates',cls:'bd-hover',copied:1}}],
+ ['Item row · clipboard refused','Read-only field with the name selected.',{items:{fallback:1}}],
+ ['Item row · narrow','Copy buttons always shown.',{w:'420px',items:{}}],
+ ['Item row · light','',{t:'light',items:{k:'Capital Armor Plates',cls:'bd-focus',copied:1}}]);
+page('Industry: Shell','Plugin dev.evecyno.industry, the page that hosts the panels. Facilities, Prices and Projects are the only tabs; Materials and Jobs open per project. Sample data only.',B);
+</script></body></html>

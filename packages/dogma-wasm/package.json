@@ -1,0 +1,12 @@
+{
+  "name": "@eve-cyno/dogma-wasm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test test/client.test.mjs test/manifest.test.mjs test/worker.test.mjs test/oracle-lib.test.mjs",
+    "test:oracle": "node --test test/oracle.test.mjs"
+  }
+}

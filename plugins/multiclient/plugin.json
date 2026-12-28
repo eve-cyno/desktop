@@ -1,0 +1,23 @@
+{
+  "id": "dev.evecyno.multiclient",
+  "name": "Multi-client",
+  "version": "0.8.0",
+  "engines": { "eve-cyno-api": "^1.29" },
+  "main": "main.html",
+  "activationEvents": ["onStartup"],
+  "icon": "grid",
+  "description": "Live thumbnails of your EVE clients, cycle groups and hotkeys.",
+  "permissions": { "windowThumbnails": true, "hotkeys": true, "overlays": true, "files": true, "gameEvents": ["combat", "ewar", "mining", "notice"], "notifications": true, "characters": "all" },
+  "contributes": {
+    "overlays": [{ "id": "thumb", "entry": "overlay.html" }, { "id": "badge", "entry": "badge.html" }],
+    "settings": {
+      "type": "object",
+      "properties": {
+        "snap": { "type": "boolean", "title": "Snap thumbnails to each other and to screen edges", "default": true },
+        "zoomOnHover": { "type": "boolean", "title": "Enlarge a thumbnail while the pointer is on it", "default": false },
+        "zoomFactor": { "type": "integer", "title": "Zoom factor (never larger than the client window)", "minimum": 2, "maximum": 10, "default": 2 },
+        "hideDelayMs": { "type": "integer", "title": "Delay before thumbnails hide when no client is focused (ms)", "minimum": 0, "maximum": 5000, "default": 0 }
+      }
+    }
+  }
+}

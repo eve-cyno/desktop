@@ -1,0 +1,181 @@
+# Signs one small file with the product release key and returns only its signature (docs/release-checklist.md, "4. Sign").
+# The plugin marketplace index is not signed here. Only the publishing workflows of eve-cyno/plugins sign it, in an environment with a
+# required reviewer. This workflow had an index purpose until 2026-11-20: it was dropped that day, after this repository's secrets for
+# it were deleted. With those secrets set again, that purpose would sign any head someone sent it, with no review.
+# Started by scripts/release-sign.sh on the release machine, which picks the request id, waits for this run, checks that it is this
+# workflow's run on main, downloads the signature and verifies it again with the app's own verifier.
+# - Manual only (workflow_dispatch), and only on main by a login listed in the Actions variable RELEASE_SIGNERS (comma-separated, no
+#   spaces; empty or unset refuses everyone): the first step fails the run otherwise. No login is written in this repository, and none
+#   reaches the run's log: GitHub prints each step's env block there, so the list is compared in an expression (contains(), which
+#   ignores case) whose true/false alone reaches the step, and the step reads the ref and the login from the runner's own GITHUB_REF and
+#   GITHUB_TRIGGERING_ACTOR (not an env block) and never prints the login. Never run it with debug logging: that expands the expression.
+# - Inputs: purpose (release, the only one), payload (the file, base64), comment (the trusted comment, in the form the app checks) and request
+#   (an id the caller picks, so it finds this run by its name). GitHub takes at most 65,535 characters of inputs, so the file can be about
+#   49 KB at most (this workflow refuses more than 64 KiB decoded too). The payload and the comment are public: they appear in the
+#   run's log (the step env), which anyone who can read the repository can read, once it is public too.
+# - The secret key (an Actions secret) goes to a 0600 file under $RUNNER_TEMP, its passphrase to minisign's stdin through a pipe from
+#   printf, a bash builtin, out of a shell variable that is not exported: neither is ever in an argv, an environment minisign inherits,
+#   a core dump (ulimit -c 0) or the output, and nothing here turns on xtrace. An always() step shreds the key file right after signing.
+# - minisign is Ubuntu's own package from the Ubuntu archive (checked: its owner package, its files, the apt source).
+# - The signature is verified against the pinned public key of that purpose in this ref (host/src/keys/<purpose>.pub) before it leaves,
+#   with the trusted comment and the prehashed algorithm. That is a consistency check (it catches a wrong or swapped secret), not a
+#   protection: whoever can push to this repository can change this file. The protection is the launch gate in the checklist.
+# - Only the .minisig leaves the run, as the artifact `signature`, kept 1 day.
+# selftest-sign checks these rules on this file and runs its shell steps with throwaway keys and stubs.
+name: sign
+run-name: sign ${{ inputs.purpose }} ${{ inputs.request }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      purpose:
+        description: 'The key that signs: release (the app release manifest)'
+        required: true
+        type: choice
+        options:
+          - release
+      payload:
+        description: 'The file to sign, base64 (about 49 KB of file at most: GitHub takes 65,535 characters of inputs)'
+        required: true
+        type: string
+      comment:
+        description: 'The trusted comment: eve-cyno-desktop release stable <x.y.z>'
+        required: true
+        type: string
+      request:
+        description: 'An id for this run, 16 to 64 lower-case hex characters (release-sign.sh finds the run by it)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sign
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check the ref and the signer
+        env:
+          SIGNER_LISTED: ${{ contains(format(',{0},', vars.RELEASE_SIGNERS), format(',{0},', github.triggering_actor)) }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          fail() { echo "::error::$1"; exit 1; }
+          [ "${GITHUB_REF:-}" = refs/heads/main ] || fail "this workflow signs only on main, not on ${GITHUB_REF:-no ref}"
+          [[ "${GITHUB_TRIGGERING_ACTOR:-}" =~ ^[A-Za-z0-9-]{1,39}$ ]] || fail "the run was started by an account that cannot sign"
+          [ "${SIGNER_LISTED:-}" = true ] || fail "the triggering actor is not in RELEASE_SIGNERS (comma-separated, no spaces; empty or unset: nobody may sign)"
+          echo "signer ok on $GITHUB_REF"
+
+      - name: Check the inputs
+        env:
+          PURPOSE: ${{ inputs.purpose }}
+          PAYLOAD: ${{ inputs.payload }}
+          COMMENT: ${{ inputs.comment }}
+          REQUEST: ${{ inputs.request }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          fail() { echo "::error::$1"; exit 1; }
+          case "$PURPOSE" in
+            release) pattern='^eve-cyno-desktop release stable (0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$' ;;
+            *) fail "purpose must be release" ;;
+          esac
+          [[ "$COMMENT" =~ $pattern ]] || fail "the trusted comment is not one the app accepts for $PURPOSE"
+          [[ "$REQUEST" =~ ^[0-9a-f]{16,64}$ ]] || fail "request must be 16 to 64 lower-case hex characters"
+          [[ "$PAYLOAD" =~ ^[A-Za-z0-9+/]+={0,2}$ ]] && (( ${#PAYLOAD} % 4 == 0 )) || fail "payload is not base64 on one line"
+          (( ${#PAYLOAD} <= 87384 )) || fail "payload is over 64 KiB"
+          mkdir -m 700 "$RUNNER_TEMP/sign"
+          printf '%s' "$PAYLOAD" | base64 -d > "$RUNNER_TEMP/sign/payload"
+          size=$(stat -c %s "$RUNNER_TEMP/sign/payload")
+          (( size >= 1 && size <= 65536 )) || fail "payload is $size bytes; it must be 1 to 65536"
+          echo "payload: $size bytes, sha256 $(sha256sum "$RUNNER_TEMP/sign/payload" | cut -d' ' -f1)"
+
+      - name: Check out the pinned public keys
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: host/src/keys
+
+      - name: Install minisign (Ubuntu's package)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends minisign > /dev/null
+
+      - name: Check that minisign is Ubuntu's
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$(command -v minisign)" = /usr/bin/minisign ] || fail "minisign is not /usr/bin/minisign"
+          [ "$(dpkg -S /usr/bin/minisign 2>/dev/null)" = "minisign: /usr/bin/minisign" ] || fail "/usr/bin/minisign is not from the minisign package"
+          ver=$(dpkg-query -W -f='${Version}' minisign 2>/dev/null) && [ -n "$ver" ] || fail "the minisign package is not installed"
+          [ -z "$(dpkg --verify minisign 2>&1)" ] || fail "the files of the minisign package were changed"
+          good() { [[ "$1" =~ ^https?://([a-z0-9-]+\.)?archive\.ubuntu\.com/ubuntu/?$ || "$1" =~ ^https?://security\.ubuntu\.com/ubuntu/?$ ]]; }
+          srcs=$(apt-cache policy minisign | awk -v v="$ver" '$1 == "***" { cur = ($2 == v); next } NF == 2 && $2 ~ /^[0-9]+$/ && $1 !~ /^[0-9]+$/ { cur = ($1 == v); next } cur && $1 ~ /^[0-9]+$/ && $2 != "/var/lib/dpkg/status" { print $2 }')
+          [ -n "$srcs" ] || fail "apt names no source for minisign $ver"
+          while read -r s; do
+            if [ "$s" = mirror+file:/etc/apt/apt-mirrors.txt ]; then
+              n=0
+              while read -r url _; do
+                if [ -z "$url" ] || [[ "$url" == \#* ]]; then continue; fi
+                good "$url" || fail "the runner's apt mirror list names $url, not the Ubuntu archive"
+                n=$((n + 1))
+              done < /etc/apt/apt-mirrors.txt
+              [ "$n" -gt 0 ] || fail "the runner's apt mirror list is empty"
+            else
+              good "$s" || fail "minisign $ver comes from $s, not the Ubuntu archive"
+            fi
+          done <<< "$srcs"
+          echo "minisign $ver ($(minisign -v)) from the Ubuntu archive: $(tr '\n' ' ' <<< "$srcs")"
+
+      - name: Sign with the release key
+        if: inputs.purpose == 'release'
+        env:
+          KEY: ${{ secrets.MINISIGN_RELEASE_KEY }}
+          PASSWORD: ${{ secrets.MINISIGN_RELEASE_PASSWORD }}
+          COMMENT: ${{ inputs.comment }}
+        run: |
+          set -euo pipefail
+          ulimit -c 0
+          umask 077
+          [ -n "$KEY" ] && [ -n "$PASSWORD" ] || { echo "::error::a secret of this key is not set (set both secrets of the key in this repository's settings)"; exit 1; }
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/sign/key"
+          unset KEY
+          pass=$PASSWORD
+          unset PASSWORD
+          printf '%s\n' "$pass" | minisign -S -s "$RUNNER_TEMP/sign/key" -m "$RUNNER_TEMP/sign/payload" -x "$RUNNER_TEMP/sign/payload.minisig" -c "signature from the eve-cyno/desktop signing workflow" -t "$COMMENT" > /dev/null
+          unset pass
+
+      - name: Shred the secret key file
+        if: always()
+        run: |
+          if [ -e "$RUNNER_TEMP/sign/key" ]; then shred -u "$RUNNER_TEMP/sign/key"; fi
+          [ ! -e "$RUNNER_TEMP/sign/key" ]
+
+      - name: Verify against the pinned public key
+        env:
+          PURPOSE: ${{ inputs.purpose }}
+          COMMENT: ${{ inputs.comment }}
+        run: |
+          set -euo pipefail
+          pub="host/src/keys/$PURPOSE.pub"
+          [ -f "$pub" ] || { echo "::error::$pub is not in this ref"; exit 1; }
+          trusted=$(minisign -V -Q -p "$pub" -m "$RUNNER_TEMP/sign/payload" -x "$RUNNER_TEMP/sign/payload.minisig") || { echo "::error::the signature does not verify against $pub"; exit 1; }
+          [ "$trusted" = "$COMMENT" ] || { echo "::error::the signed trusted comment is not the one asked for"; exit 1; }
+          alg=$(sed -n 2p "$RUNNER_TEMP/sign/payload.minisig" | base64 -d | od -An -tx1 | tr -d ' \n' | cut -c1-4)
+          [ "$alg" = 4544 ] || { echo "::error::not a prehashed (ED) signature"; exit 1; }
+          echo "verified against $pub, key id $(head -n 1 "$pub" | awk '{print $NF}')"
+
+      - name: Upload the signature (kept 1 day)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signature
+          path: ${{ runner.temp }}/sign/payload.minisig
+          if-no-files-found: error
+          retention-days: 1

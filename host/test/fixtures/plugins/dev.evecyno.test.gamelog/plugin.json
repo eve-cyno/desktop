@@ -1,0 +1,9 @@
+{
+  "id": "dev.evecyno.test.gamelog",
+  "name": "Gamelog test",
+  "version": "0.1.0",
+  "engines": { "eve-cyno-api": "^1.2" },
+  "main": "index.html",
+  "activationEvents": ["onStartup"],
+  "permissions": { "gameEvents": ["mining", "combat"] }
+}

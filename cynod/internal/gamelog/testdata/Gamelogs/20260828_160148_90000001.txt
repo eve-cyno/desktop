@@ -1,0 +1,20 @@
+------------------------------------------------------------
+  Gamelog
+  Listener: Test Pilot Alpha
+  Session Started: 2026.08.28 16:01:48
+------------------------------------------------------------
+[ 2026.08.28 16:23:51 ] (combat) <color=0xffcc0000><b>36</b> <color=0x77ffffff><font size=10>from</font> <b><color=0xffffffff>Anchoring Testbug</b><font size=10><color=0x77ffffff> - Hits
+[ 2026.08.28 16:23:52 ] (combat) <color=0xff00ffff><b>295</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Sparkneedle Testbug</b><font size=10><color=0x77ffffff> - Small Focused Pulse Laser II - Penetrates
+[ 2026.08.28 16:23:53 ] (combat) Strikeneedle Testbug misses you completely
+[ 2026.08.28 16:23:54 ] (combat) Your Small Focused Pulse Laser II misses Sparkneedle Testbug completely
+[ 2026.08.28 16:23:55 ] (combat) <b>103</b> remote armor repaired to <b>Deacon // Test Pilot Bravo FAKE.CO /</b> - Coreli A-Type Small Remote Armor Repairer
+[ 2026.08.28 16:23:56 ] (combat) <b>66</b> GJ energy neutralized Starving Testbug - Starving Testbug
+[ 2026.08.28 16:23:57 ] (combat) Warp scramble attempt from Anchoring Testbug to you!
+[ 2026.08.28 16:23:58 ] (combat) You're jammed by Rook // Test Pilot Charlie FAKE.CO / - Radar ECM II
+[ 2026.08.28 16:30:00 ] (mining) You mined <b>63</b> units of <b>Veldspar</b>
+[ 2026.08.28 16:30:30 ] (mining) You mined <b>63</b> units of <b>Veldspar</b>
+[ 2026.08.28 16:31:00 ] (notify) Your Miner II has completed operations. Ship's cargo hold is full.
+[ 2026.08.28 16:31:05 ] (notify) The asteroid is depleted
+[ 2026.08.28 16:31:10 ] (notify) Targeting attempt failed as the designated object is no longer present
+[ 2026.08.28 16:31:20 ] (notify) Something the parser has never seen
+[ 2026.08.28 16:31:30 ] (combat) A line the parser has never seen

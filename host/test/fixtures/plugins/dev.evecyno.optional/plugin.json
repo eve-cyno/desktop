@@ -1,0 +1,17 @@
+{
+  "id": "dev.evecyno.optional",
+  "name": "Fixture optional",
+  "version": "1.0.0",
+  "engines": {
+    "eve-cyno-api": "^1.17"
+  },
+  "main": "index.html",
+  "permissions": {
+    "characters": "all",
+    "esi": ["esi-skills.read_skills.v1"],
+    "optional": {
+      "network": ["https://optional.example.test"],
+      "notifications": true
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "_note": "Synthetic error answers esi.get resolves with (not rejections): the broker passes the ESI status through. Bodies are made up; ESI error bodies look like { error: string }.",
+  "status420": { "status": 420, "body": { "error": "Error limited" } },
+  "status429": { "status": 429, "body": { "error": "Too many requests" } },
+  "status500": { "status": 500, "body": { "error": "Internal server error" } },
+  "status503": { "status": 503, "body": { "error": "Service unavailable" } },
+  "status403": { "status": 403, "body": { "error": "Forbidden" } },
+  "status404": { "status": 404, "body": { "error": "Not found" } }
+}

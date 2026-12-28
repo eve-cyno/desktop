@@ -1,0 +1,9 @@
+{
+  "id": "dev.evecyno.latency",
+  "name": "Fixture latency",
+  "version": "0.0.1",
+  "engines": { "eve-cyno-api": "^1.0" },
+  "esiCompatibilityDate": "2026-08-18",
+  "main": "index.html",
+  "permissions": { "logs": ["gamelogs"], "characters": "all" }
+}

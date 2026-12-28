@@ -1,0 +1,518 @@
+{
+  "schema": 1,
+  "id": "dev.evecyno.theme.catppuccin",
+  "name": "Catppuccin themes",
+  "author": "Catppuccin",
+  "version": "1.0.0",
+  "license": "MIT",
+  "themes": [
+    {
+      "id": "latte",
+      "name": "Latte",
+      "scheme": "light",
+      "fonts": {
+        "display": "Figtree",
+        "body": "Figtree",
+        "mono": "JetBrains Mono"
+      },
+      "radius": {
+        "base": 6,
+        "sm": 4,
+        "md": 6,
+        "lg": 8
+      },
+      "roles": {
+        "--c-void": "#eff1f5",
+        "--c-void-2": "#e6e9ef",
+        "--c-nebula": "#ccd0da",
+        "--c-nebula-2": "#bcc0cc",
+        "--c-line": "#acb0be",
+        "--c-line-soft": "#ccd0da",
+        "--c-fg": "#4c4f69",
+        "--c-fg-muted": "#53566e",
+        "--c-fg-dim": "#595c74",
+        "--c-ice": "#04a5e5",
+        "--c-ice-2": "#209fb5",
+        "--c-red": "#fe640b",
+        "--c-red-2": "#df8e1d",
+        "--c-red-glow": "#fe640b8c",
+        "--c-blue": "#1e66f5",
+        "--c-blue-2": "#7287fd",
+        "--c-blue-glow": "#1e66f58c",
+        "--c-green": "#179299",
+        "--c-green-glow": "#17929980",
+        "--c-white-hot": "#eff1f5",
+        "--c-ok": "#40a02b",
+        "--c-warn": "#df8e1d",
+        "--c-bad": "#d20f39",
+        "--c-focus": "#1e66f5",
+        "--c-window": "#dce0e8",
+        "--c-frame": "#e6e9ef",
+        "--c-map": "#dce0e8",
+        "--c-stripe-a": "#dce0e8",
+        "--c-stripe-b": "#e6e9ef",
+        "--c-glass": "#e6e9efc7",
+        "--c-glass-head": "#e6e9efcc",
+        "--c-glass-panel": "#e6e9efb3",
+        "--c-glass-chip": "#ccd0da99",
+        "--c-well": "#dce0e8b3",
+        "--c-well-soft": "#dce0e866",
+        "--c-scrim": "#4c4f6966",
+        "--c-scrim-strong": "#4c4f698c",
+        "--c-scrim-soft": "#4c4f694d",
+        "--c-shadow": "#4c4f6938",
+        "--c-pal-blue": "#1e66f5",
+        "--c-pal-orange": "#fe640b",
+        "--c-pal-green": "#179299",
+        "--c-pal-magenta": "#ea76cb",
+        "--c-pal-lime": "#40a02b",
+        "--c-pal-violet": "#8839ef",
+        "--c-pal-rose": "#e64553",
+        "--c-pal-gold": "#df8e1d",
+        "--k-glow": 22
+      },
+      "accents": {
+        "default": "mauve",
+        "variants": {
+          "rosewater": {
+            "--c-ice": "#dc8a78"
+          },
+          "flamingo": {
+            "--c-ice": "#dd7878"
+          },
+          "pink": {
+            "--c-ice": "#ea76cb",
+            "--c-pal-magenta": "#04a5e5"
+          },
+          "mauve": {
+            "--c-ice": "#8839ef",
+            "--c-pal-violet": "#04a5e5"
+          },
+          "red": {
+            "--c-ice": "#d20f39",
+            "--c-bad": "#fe640b",
+            "--c-pal-orange": "#04a5e5"
+          },
+          "maroon": {
+            "--c-ice": "#e64553",
+            "--c-pal-rose": "#04a5e5",
+            "--c-bad": "#fe640b",
+            "--c-pal-orange": "#04a5e5"
+          },
+          "peach": {
+            "--c-ice": "#fe640b",
+            "--c-pal-orange": "#04a5e5"
+          },
+          "yellow": {
+            "--c-ice": "#df8e1d",
+            "--c-warn": "#fe640b",
+            "--c-pal-gold": "#04a5e5"
+          },
+          "green": {
+            "--c-ice": "#40a02b",
+            "--c-ok": "#179299",
+            "--c-pal-lime": "#04a5e5"
+          },
+          "teal": {
+            "--c-ice": "#179299",
+            "--c-pal-green": "#04a5e5"
+          },
+          "sky": {
+            "--c-ice": "#04a5e5"
+          },
+          "sapphire": {
+            "--c-ice": "#209fb5"
+          },
+          "blue": {
+            "--c-ice": "#1e66f5",
+            "--c-pal-blue": "#04a5e5"
+          },
+          "lavender": {
+            "--c-ice": "#7287fd"
+          }
+        }
+      }
+    },
+    {
+      "id": "frappe",
+      "name": "Frappé",
+      "scheme": "dark",
+      "fonts": {
+        "display": "Figtree",
+        "body": "Figtree",
+        "mono": "JetBrains Mono"
+      },
+      "radius": {
+        "base": 6,
+        "sm": 4,
+        "md": 6,
+        "lg": 8
+      },
+      "roles": {
+        "--c-void": "#303446",
+        "--c-void-2": "#292c3c",
+        "--c-nebula": "#414559",
+        "--c-nebula-2": "#51576d",
+        "--c-line": "#51576d",
+        "--c-line-soft": "#414559",
+        "--c-fg": "#c6d0f5",
+        "--c-fg-muted": "#a5adce",
+        "--c-fg-dim": "#949cbb",
+        "--c-ice": "#99d1db",
+        "--c-ice-2": "#85c1dc",
+        "--c-red": "#ef9f76",
+        "--c-red-2": "#e5c890",
+        "--c-red-glow": "#ef9f768c",
+        "--c-blue": "#8caaee",
+        "--c-blue-2": "#babbf1",
+        "--c-blue-glow": "#8caaee8c",
+        "--c-green": "#81c8be",
+        "--c-green-glow": "#81c8be80",
+        "--c-white-hot": "#f2d5cf",
+        "--c-ok": "#a6d189",
+        "--c-warn": "#e5c890",
+        "--c-bad": "#e78284",
+        "--c-focus": "#babbf1",
+        "--c-window": "#232634",
+        "--c-frame": "#292c3c",
+        "--c-map": "#232634",
+        "--c-stripe-a": "#232634",
+        "--c-stripe-b": "#292c3c",
+        "--c-glass": "#292c3cc7",
+        "--c-glass-head": "#292c3ccc",
+        "--c-glass-panel": "#292c3cb3",
+        "--c-glass-chip": "#41455999",
+        "--c-well": "#23263499",
+        "--c-well-soft": "#23263466",
+        "--c-scrim": "#232634bd",
+        "--c-scrim-strong": "#232634d1",
+        "--c-scrim-soft": "#2326348c",
+        "--c-shadow": "#232634b3",
+        "--c-pal-blue": "#8caaee",
+        "--c-pal-orange": "#ef9f76",
+        "--c-pal-green": "#81c8be",
+        "--c-pal-magenta": "#f4b8e4",
+        "--c-pal-lime": "#a6d189",
+        "--c-pal-violet": "#ca9ee6",
+        "--c-pal-rose": "#ea999c",
+        "--c-pal-gold": "#e5c890",
+        "--k-glow": 30
+      },
+      "accents": {
+        "default": "sky",
+        "variants": {
+          "rosewater": {
+            "--c-ice": "#f2d5cf"
+          },
+          "flamingo": {
+            "--c-ice": "#eebebe"
+          },
+          "pink": {
+            "--c-ice": "#f4b8e4",
+            "--c-pal-magenta": "#99d1db"
+          },
+          "mauve": {
+            "--c-ice": "#ca9ee6",
+            "--c-pal-violet": "#99d1db"
+          },
+          "red": {
+            "--c-ice": "#e78284",
+            "--c-bad": "#ef9f76",
+            "--c-pal-orange": "#99d1db"
+          },
+          "maroon": {
+            "--c-ice": "#ea999c",
+            "--c-pal-rose": "#99d1db",
+            "--c-bad": "#ef9f76",
+            "--c-pal-orange": "#99d1db"
+          },
+          "peach": {
+            "--c-ice": "#ef9f76",
+            "--c-pal-orange": "#99d1db"
+          },
+          "yellow": {
+            "--c-ice": "#e5c890",
+            "--c-warn": "#ef9f76",
+            "--c-pal-gold": "#99d1db"
+          },
+          "green": {
+            "--c-ice": "#a6d189",
+            "--c-ok": "#81c8be",
+            "--c-pal-lime": "#99d1db"
+          },
+          "teal": {
+            "--c-ice": "#81c8be",
+            "--c-pal-green": "#99d1db"
+          },
+          "sky": {
+            "--c-ice": "#99d1db"
+          },
+          "sapphire": {
+            "--c-ice": "#85c1dc"
+          },
+          "blue": {
+            "--c-ice": "#8caaee",
+            "--c-pal-blue": "#99d1db"
+          },
+          "lavender": {
+            "--c-ice": "#babbf1"
+          }
+        }
+      }
+    },
+    {
+      "id": "macchiato",
+      "name": "Macchiato",
+      "scheme": "dark",
+      "fonts": {
+        "display": "Figtree",
+        "body": "Figtree",
+        "mono": "JetBrains Mono"
+      },
+      "radius": {
+        "base": 6,
+        "sm": 4,
+        "md": 6,
+        "lg": 8
+      },
+      "roles": {
+        "--c-void": "#24273a",
+        "--c-void-2": "#1e2030",
+        "--c-nebula": "#363a4f",
+        "--c-nebula-2": "#494d64",
+        "--c-line": "#494d64",
+        "--c-line-soft": "#363a4f",
+        "--c-fg": "#cad3f5",
+        "--c-fg-muted": "#a5adcb",
+        "--c-fg-dim": "#8087a2",
+        "--c-ice": "#91d7e3",
+        "--c-ice-2": "#7dc4e4",
+        "--c-red": "#f5a97f",
+        "--c-red-2": "#eed49f",
+        "--c-red-glow": "#f5a97f8c",
+        "--c-blue": "#8aadf4",
+        "--c-blue-2": "#b7bdf8",
+        "--c-blue-glow": "#8aadf48c",
+        "--c-green": "#8bd5ca",
+        "--c-green-glow": "#8bd5ca80",
+        "--c-white-hot": "#f4dbd6",
+        "--c-ok": "#a6da95",
+        "--c-warn": "#eed49f",
+        "--c-bad": "#ed8796",
+        "--c-focus": "#b7bdf8",
+        "--c-window": "#181926",
+        "--c-frame": "#1e2030",
+        "--c-map": "#181926",
+        "--c-stripe-a": "#181926",
+        "--c-stripe-b": "#1e2030",
+        "--c-glass": "#1e2030c7",
+        "--c-glass-head": "#1e2030cc",
+        "--c-glass-panel": "#1e2030b3",
+        "--c-glass-chip": "#363a4f99",
+        "--c-well": "#18192699",
+        "--c-well-soft": "#18192666",
+        "--c-scrim": "#181926bd",
+        "--c-scrim-strong": "#181926d1",
+        "--c-scrim-soft": "#1819268c",
+        "--c-shadow": "#181926b3",
+        "--c-pal-blue": "#8aadf4",
+        "--c-pal-orange": "#f5a97f",
+        "--c-pal-green": "#8bd5ca",
+        "--c-pal-magenta": "#f5bde6",
+        "--c-pal-lime": "#a6da95",
+        "--c-pal-violet": "#c6a0f6",
+        "--c-pal-rose": "#ee99a0",
+        "--c-pal-gold": "#eed49f",
+        "--k-glow": 30
+      },
+      "accents": {
+        "default": "sky",
+        "variants": {
+          "rosewater": {
+            "--c-ice": "#f4dbd6"
+          },
+          "flamingo": {
+            "--c-ice": "#f0c6c6"
+          },
+          "pink": {
+            "--c-ice": "#f5bde6",
+            "--c-pal-magenta": "#91d7e3"
+          },
+          "mauve": {
+            "--c-ice": "#c6a0f6",
+            "--c-pal-violet": "#91d7e3"
+          },
+          "red": {
+            "--c-ice": "#ed8796",
+            "--c-bad": "#f5a97f",
+            "--c-pal-orange": "#91d7e3"
+          },
+          "maroon": {
+            "--c-ice": "#ee99a0",
+            "--c-pal-rose": "#91d7e3",
+            "--c-bad": "#f5a97f",
+            "--c-pal-orange": "#91d7e3"
+          },
+          "peach": {
+            "--c-ice": "#f5a97f",
+            "--c-pal-orange": "#91d7e3"
+          },
+          "yellow": {
+            "--c-ice": "#eed49f",
+            "--c-warn": "#f5a97f",
+            "--c-pal-gold": "#91d7e3"
+          },
+          "green": {
+            "--c-ice": "#a6da95",
+            "--c-ok": "#8bd5ca",
+            "--c-pal-lime": "#91d7e3"
+          },
+          "teal": {
+            "--c-ice": "#8bd5ca",
+            "--c-pal-green": "#91d7e3"
+          },
+          "sky": {
+            "--c-ice": "#91d7e3"
+          },
+          "sapphire": {
+            "--c-ice": "#7dc4e4"
+          },
+          "blue": {
+            "--c-ice": "#8aadf4",
+            "--c-pal-blue": "#91d7e3"
+          },
+          "lavender": {
+            "--c-ice": "#b7bdf8"
+          }
+        }
+      }
+    },
+    {
+      "id": "mocha",
+      "name": "Mocha",
+      "scheme": "dark",
+      "fonts": {
+        "display": "Figtree",
+        "body": "Figtree",
+        "mono": "JetBrains Mono"
+      },
+      "radius": {
+        "base": 6,
+        "sm": 4,
+        "md": 6,
+        "lg": 8
+      },
+      "roles": {
+        "--c-void": "#1e1e2e",
+        "--c-void-2": "#181825",
+        "--c-nebula": "#313244",
+        "--c-nebula-2": "#45475a",
+        "--c-line": "#45475a",
+        "--c-line-soft": "#313244",
+        "--c-fg": "#cdd6f4",
+        "--c-fg-muted": "#a6adc8",
+        "--c-fg-dim": "#7f849c",
+        "--c-ice": "#89dceb",
+        "--c-ice-2": "#74c7ec",
+        "--c-red": "#fab387",
+        "--c-red-2": "#f9e2af",
+        "--c-red-glow": "#fab3878c",
+        "--c-blue": "#89b4fa",
+        "--c-blue-2": "#b4befe",
+        "--c-blue-glow": "#89b4fa8c",
+        "--c-green": "#94e2d5",
+        "--c-green-glow": "#94e2d580",
+        "--c-white-hot": "#f5e0dc",
+        "--c-ok": "#a6e3a1",
+        "--c-warn": "#f9e2af",
+        "--c-bad": "#f38ba8",
+        "--c-focus": "#b4befe",
+        "--c-window": "#11111b",
+        "--c-frame": "#181825",
+        "--c-map": "#11111b",
+        "--c-stripe-a": "#11111b",
+        "--c-stripe-b": "#181825",
+        "--c-glass": "#181825c7",
+        "--c-glass-head": "#181825cc",
+        "--c-glass-panel": "#181825b3",
+        "--c-glass-chip": "#31324499",
+        "--c-well": "#11111b99",
+        "--c-well-soft": "#11111b66",
+        "--c-scrim": "#11111bbd",
+        "--c-scrim-strong": "#11111bd1",
+        "--c-scrim-soft": "#11111b8c",
+        "--c-shadow": "#11111bb3",
+        "--c-pal-blue": "#89b4fa",
+        "--c-pal-orange": "#fab387",
+        "--c-pal-green": "#94e2d5",
+        "--c-pal-magenta": "#f5c2e7",
+        "--c-pal-lime": "#a6e3a1",
+        "--c-pal-violet": "#cba6f7",
+        "--c-pal-rose": "#eba0ac",
+        "--c-pal-gold": "#f9e2af",
+        "--k-glow": 30
+      },
+      "accents": {
+        "default": "sky",
+        "variants": {
+          "rosewater": {
+            "--c-ice": "#f5e0dc"
+          },
+          "flamingo": {
+            "--c-ice": "#f2cdcd"
+          },
+          "pink": {
+            "--c-ice": "#f5c2e7",
+            "--c-pal-magenta": "#89dceb"
+          },
+          "mauve": {
+            "--c-ice": "#cba6f7",
+            "--c-pal-violet": "#89dceb"
+          },
+          "red": {
+            "--c-ice": "#f38ba8",
+            "--c-bad": "#fab387",
+            "--c-pal-orange": "#89dceb"
+          },
+          "maroon": {
+            "--c-ice": "#eba0ac",
+            "--c-pal-rose": "#89dceb",
+            "--c-bad": "#fab387",
+            "--c-pal-orange": "#89dceb"
+          },
+          "peach": {
+            "--c-ice": "#fab387",
+            "--c-pal-orange": "#89dceb"
+          },
+          "yellow": {
+            "--c-ice": "#f9e2af",
+            "--c-warn": "#fab387",
+            "--c-pal-gold": "#89dceb"
+          },
+          "green": {
+            "--c-ice": "#a6e3a1",
+            "--c-ok": "#94e2d5",
+            "--c-pal-lime": "#89dceb"
+          },
+          "teal": {
+            "--c-ice": "#94e2d5",
+            "--c-pal-green": "#89dceb"
+          },
+          "sky": {
+            "--c-ice": "#89dceb"
+          },
+          "sapphire": {
+            "--c-ice": "#74c7ec"
+          },
+          "blue": {
+            "--c-ice": "#89b4fa",
+            "--c-pal-blue": "#89dceb"
+          },
+          "lavender": {
+            "--c-ice": "#b4befe"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,191 @@
+<!-- source: claude-design-artifact design-system version 1795032757-8b6a project/eve-cyno/project/board-fitmanager-motion.html sha256 bb5c2d59d5a3ac322d6c44b9fd726dc7d0257cc5df72e19d98c0a098c223310b -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board, delta: dev.evecyno.fitmanager, motion for the proposal dock and the meter (proposal M10 of desktop-motion.html, artifact version 1794694839-62ec; Phase 1 board edit B5, drawn 2026-11-18).
+ Not ported. Fit manager's tests pin its own boards; this board does not replace them. The block between "<style>\n" and the "board scaffolding" marker is ported into plugins/fitmanager/static/main.css as one new group.
+Everything between "<style>\n" and "board scaffolding only (bd-*)" is the delta, in the plugin's own names: tokens on .fm, the three levels, three keyframes, the card rules, the spinner, the meter and the rescoped blanket kill. The block <style id="bd-base"> repeats rules of the plugin unchanged, board only, so the demo has something to move.
+Plugin pages get no host CSS: the tokens are the plugin's own copies of --dur-1, --dur-2, --travel-2, --motion, --loop, --ease-out, --ease-in and --ease-in-out of tokens.css; every host name is replaced (mo-rise > fm-rise, mo-in > fm-in, mo-out > fm-out, --dur-2 > --fm-dur-2, and so on); the rules are those of lines 176-180 of desktop-motion.html. The hook classes mo-move and mo-leave keep their names (the board script and the plugin both set them).
+Levels: the plugin reads the resolved level from data-motion="full|reduced|off" on .fm (the host's eveCyno.theme value; the plugin writes it, as it writes data-scheme). With no data-motion the system setting decides (the @media rules): Reduced.
+  Full: a proposal card fades in and rises 8 px (180 ms); the cards below move down (180 ms); a card that ends its check turns its left edge from dashed to its result colour (120 ms) and its numbers and actions fade in (120 ms); an answered card fades out (120 ms) and the cards below close the gap (180 ms); the spinner turns; the meter grows by scaleX (180 ms).
+  Reduced: cards fade in place (120 ms), nothing slides, the gap closes at once, the spinner rests, the meter jumps. Off: instant (durations 0 ms).
+Cost class: Compositor (opacity and transform only), with one layout when a card joins or leaves. The dock's width is never animated.
+Demo: one pane per level; each has its own buttons; nothing plays by itself. The board's own script builds the markup the plugin emits and plays the steps. All text is example text.
+Classes used (fm-*): fm fm-dock fm-dock-h fm-dock-l fm-card fm-card-t fm-card-m fm-card-n fm-card-s fm-acts fm-btn fm-ib fm-spin fm-meter fm-prog (rules and demo markup, as the plugin); is-sm is-pri; mo-move mo-leave (hook classes, new)
+data-t hooks (tests select these): none new (the rules select classes only)
+data-state values: pending checking accepted bad batch share answer (on .fm-card, as the plugin; the card rise and the 120 ms border transition apply to all of them by intent, the board draws the first four)
+Other data attributes: data-motion (full reduced off) on .fm, new; --v-x (0..1) on the .fm-meter > i, replacing --v there
+Renderer: the port keeps one node per card id and updates data-state and the children in place. Today dock-view.ts:178 keyed(`c:${c.id}`, c, ...) rebuilds the card whenever its signature (JSON.stringify(model), :100-102) changes, so fm-rise would replay on every state step and the 120 ms border transition would never run. The alternative is to tie the rise to a first-insert hook, as Assets does with data-new. The card variants of dock-view.ts:206 (batch), :218 (share) and :229 (answer) take the same keyed node.
+Placement: append the group after the last group (l7): the .fm-sw[aria-checked="true"]::after override must follow main.css:109.
+Writers: every writer of the meter must set --v-x (0 to 1) on its existing <i>, never --v (a width in percent), or the bar draws empty (ask-view.ts:174 and batch-view.ts:201 rebuild the <i> today; keep it and set the property): ask-view.ts:170 and :174, batch-view.ts:194 and :201, import-view.ts:197 and :208, rail-view.ts:488, and export-view.ts:67 once its element is confirmed a meter; dom.ts:49 STYLE_PROPS gains the property. rail-view.ts:548 writes --v for .fm-gauge-bar > i (main.css:600), which is not a meter and stays.
+Carry: dark only: the delta adds no colour.
+Board only (not ported): classes bd-*, [data-bd-theme] blocks, the block <style id="bd-base">, the board script.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fit manager motion</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style id="bd-base">
+/* Board only, not ported: the base rules this motion delta sits on. Copied unchanged from plugins/fitmanager/static/main.css (the groups core and dock, as the M10 excerpt of desktop-motion.html draws them) and the meter (main.css:364-365 as of 2026-11-18, minus the two lines the delta rewrites), so the demo draws as the plugin does. */
+.fm{--fm-fs:13px;--fm-fs-s:max(11px,calc(var(--fm-fs) - 2px));background:var(--fm-bg);color:var(--fm-text);font:400 var(--fm-fs)/1.4 var(--fm-font-body)}
+.fm *,.fm *::before,.fm *::after{box-sizing:border-box}
+.fm button,.fm input,.fm textarea,.fm select{font:inherit;color:inherit}
+.fm p{margin:0}
+.fm-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);color:var(--fm-text);white-space:nowrap}
+.fm-btn.is-sm{height:24px;padding:0 8px;font-size:var(--fm-fs-s)}
+.fm-btn.is-pri{background:var(--fm-own);border-color:var(--fm-own);color:var(--fm-pri-ink);font-weight:600}
+.fm-ib{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:var(--fm-radius);background:none;color:var(--fm-text-muted)}
+.fm-spin{display:inline-block;flex:none;width:12px;height:12px;border:2px solid var(--fm-line);border-top-color:var(--fm-own);border-radius:50%;animation:fm-rot .8s linear infinite}
+@keyframes fm-rot{to{transform:rotate(360deg)}}
+.fm-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fm-dock{display:flex;flex-direction:column;min-height:0;background:var(--fm-surface)}
+.fm-dock-h{display:flex;align-items:center;gap:4px;min-height:34px;padding:4px 8px;border-bottom:1px solid var(--fm-line)}
+.fm-dock-h h2{margin:0 auto 0 0;font:600 var(--fm-fs)/1.2 var(--fm-font-display)}
+.fm-dock-l{display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0;padding:8px;overflow:auto}
+.fm-card{display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:1px solid var(--fm-line);border-left:3px solid var(--fm-own);border-radius:var(--fm-radius);background:var(--fm-bg)}
+.fm-card[data-state="bad"]{border-left-color:var(--fm-bad)}
+.fm-card[data-state="accepted"]{border-left-color:var(--fm-ok)}
+.fm-card[data-state="checking"]{border-left-style:dashed}
+.fm-card-t{font-weight:600}
+.fm-card-m{font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-card-n{font:var(--fm-fs-s)/1.5 var(--fm-font-mono);font-variant-numeric:tabular-nums}
+.fm-card-s{font-size:var(--fm-fs-s)}
+.fm-meter{grid-column:1/-1;height:5px;border:1px solid var(--fm-line);border-radius:3px;background:var(--fm-bg);overflow:hidden}
+.fm-meter>i{display:block;height:100%;background:var(--fm-own)}
+.fm-prog{display:flex;flex-direction:column;gap:5px;font-size:var(--fm-fs-s);padding:8px}
+.fm-prog .fm-meter{height:6px}
+.fm-sw{position:relative;flex:none;width:30px;height:18px;padding:0;border:1px solid var(--fm-line);border-radius:9px;background:var(--fm-raised)}
+.fm-sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--fm-text-muted)}
+.fm-sw[aria-checked="true"]{background:var(--fm-own);border-color:var(--fm-own)}
+.fm-sw[aria-checked="true"]::after{left:14px;background:var(--fm-pri-ink)}
+.fm-skel{height:12px;margin:8px 10px;border-radius:3px;background:linear-gradient(90deg,var(--fm-raised),var(--fm-surface),var(--fm-raised));background-size:200% 100%;animation:fm-shim 1.4s linear infinite}
+@keyframes fm-shim{to{background-position:-200% 0}}
+</style>
+<style>
+/* ===== plugin CSS (ported byte for byte): reads only --fm-*. Delta of 2026-11-18: motion (proposal card arrives, state, leaves, the gap, the spinner, the meter), tokens and levels under the fm- prefix. ===== */
+.fm{--fm-dur-1:120ms;--fm-dur-2:180ms;--fm-travel-2:8px;--fm-motion:1;--fm-loop:running;--fm-ease-out:cubic-bezier(0.22, 1, 0.36, 1);--fm-ease-in:cubic-bezier(0.4, 0, 1, 1);--fm-ease-in-out:cubic-bezier(0.65, 0, 0.35, 1)}
+.fm[data-motion="reduced"]{--fm-motion:0;--fm-dur-1:120ms;--fm-dur-2:120ms;--fm-loop:paused}
+.fm[data-motion="off"]{--fm-motion:0;--fm-dur-1:0ms;--fm-dur-2:0ms;--fm-loop:paused}
+@media (prefers-reduced-motion:reduce){.fm:not([data-motion]){--fm-motion:0;--fm-dur-2:120ms;--fm-loop:paused}}
+@keyframes fm-in{from{opacity:0}}
+@keyframes fm-rise{from{opacity:0;transform:translateY(calc(var(--fm-travel-2)*var(--fm-motion)))}}
+@keyframes fm-out{to{opacity:0}}
+.fm-card{animation:fm-rise var(--fm-dur-2) var(--fm-ease-out);transition:border-color var(--fm-dur-1) linear}
+.fm-card-n,.fm-card .fm-acts{animation:fm-in var(--fm-dur-1) linear}
+.fm-card.mo-move{transition:transform calc(var(--fm-dur-2)*var(--fm-motion)) var(--fm-ease-in-out)}
+.fm-card.mo-leave{animation:fm-out var(--fm-dur-1) var(--fm-ease-in) forwards;pointer-events:none}
+.fm-spin{animation-play-state:var(--fm-loop)}
+/* the other loops and fixed-time transitions of the plugin follow the level too (they sit outside the rules above, but the blanket kill below no longer stops them at Off): the skeleton loop (main.css:167), the switch knob (main.css:107, :109: by transform, not by left) and the slot's glow (main.css:194). Loops run only at Full. */
+.fm-skel{animation-play-state:var(--fm-loop)}
+.fm-sw::after{transition:transform calc(var(--fm-dur-1)*var(--fm-motion)) var(--fm-ease-out)}
+.fm-sw[aria-checked="true"]::after{left:2px;transform:translateX(12px)}
+.fm-slot{transition:box-shadow var(--fm-dur-1) linear}
+/* the meter: a bar with a known end grows by scaleX (the writers move from --v, a width in percent, to --v-x, 0 to 1). Replaces main.css:365 (width:var(--v,0%), transition:width .2s). .fm-gauge-bar>i is a gauge, not a meter: it stays on --v. */
+.fm-meter>i{width:100%;transform-origin:0 50%;transform:scaleX(var(--v-x,0));transition:transform calc(var(--fm-dur-2)*var(--fm-motion)) linear}
+/* Replaces main.css:137 (delete that line): the blanket reduced-motion kill now applies only while no level is set; with a level, the tokens decide */
+@media (prefers-reduced-motion:reduce){.fm:not([data-motion]) *,.fm:not([data-motion]) *::before,.fm:not([data-motion]) *::after{animation:none!important;transition:none!important}}
+
+/* ===== board scaffolding only (bd-*): not ported ===== */
+*{box-sizing:border-box}
+html,body{height:auto}
+html{background:#0d1017}
+body{margin:0;padding:28px 24px 60px;background:#0d1017;color:#c9d3e3;font:14px/1.5 system-ui,sans-serif}
+.bd-head{max-width:1000px;margin:0 auto 24px}
+.bd-head .eb{font:600 11px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:#8ea0bd}
+.bd-head h1{margin:6px 0 6px;font:600 24px/1.2 system-ui,sans-serif;color:#f1f5fb}
+.bd-head p{margin:0;color:#a9b6cc;max-width:760px}
+.bd-board{max-width:1000px;margin:0 auto 36px}
+.bd-cap{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-bottom:8px}
+.bd-cap b{color:#f1f5fb;font-weight:600}
+.bd-cap span{color:#9fb0c9;font-size:13px}
+.bd-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
+.bd-play{height:26px;padding:0 10px;border:1px solid #2a3340;border-radius:6px;background:#141a24;color:#e8eef7;font:500 12px/1 system-ui,sans-serif;cursor:pointer}
+.bd-play:hover{border-color:#8fd3f0}
+.bd-play:focus-visible{outline:2px solid #8fd3f0;outline-offset:2px}
+.bd-lbl{color:#9fb0c9;font-size:12.5px}
+.bd-frame{max-width:100%;border:1px solid #2a3340;border-radius:8px;overflow:hidden}
+.bd-multi{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.bd-cell{min-width:0;max-width:100%}
+.bd-note{margin:0 0 10px;color:#a9b6cc;font-size:13px;max-width:900px}
+.bd-tbl{display:grid;grid-template-columns:130px minmax(0,1fr);border:1px solid #2a3340;border-radius:6px;overflow:hidden;font-size:13px;max-width:1000px}
+.bd-tbl > div{padding:6px 10px;border-top:1px solid #1d2531;min-width:0;overflow-wrap:anywhere}
+.bd-tbl > .bd-th{border-top:0;background:#141a24;color:#9fb0c9;font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+.bd-tbl .bd-m,.bd-mono{font-family:ui-monospace,monospace;font-size:12px;color:#8fd3f0}
+.bd-frame[data-bd-theme="dark"]{--fm-bg:#06080c;--fm-surface:#0b0f17;--fm-raised:#121a28;--fm-line:#2a3a55;--fm-text:#e8eef7;--fm-text-muted:#8595b0;--fm-ok:#6ed878;--fm-warn:#ffb84d;--fm-bad:#ff5b6a;--fm-own:#cbb94c;--fm-pri-ink:#030507;--fm-radius:2px;--fm-font-display:"Space Grotesk", system-ui, sans-serif;--fm-font-body:"Space Grotesk", system-ui, sans-serif;--fm-font-mono:"JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;color-scheme:dark}
+</style></head>
+<body>
+<header class="bd-head"><div class="eb">Plugin delta board &middot; dev.evecyno.fitmanager</div><h1>Fit manager: motion (M10)</h1><p>Proposal cards rise in, answered cards fade out and the rest close the gap; the meter grows by scaleX. One pane per level. Sample text only.</p></header>
+<section class="bd-board" id="fm-levels"><div class="bd-cap"><b>M10 &middot; the proposal dock, three levels</b><span>press the buttons in each pane; nothing plays by itself</span></div>
+<div class="bd-multi">
+<div class="bd-cell"><p class="bd-lbl"><b>Full</b> &middot; cards rise 8 px and the gap slides; the spinner turns; the meter grows</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="in">A proposal arrives</button><button type="button" class="bd-play" data-play="accept">Accept the top card</button><button type="button" class="bd-play" data-play="meter">Import progress</button><button type="button" class="bd-play" data-play="sw">Switch</button><button type="button" class="bd-play" data-play="reset">Reset</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:420px"><div class="fm" data-motion="full"><aside class="fm-dock" style="height:300px"><header class="fm-dock-h"><h2>Proposals</h2><button type="button" class="fm-ib" aria-label="Close"><span aria-hidden="true">&times;</span></button></header><div class="fm-dock-l"><article class="fm-card" data-state="pending"><p class="fm-card-t">Shield Gila v3 for Vela Nyx</p><p class="fm-card-m">From AI Chat &middot; Vela Nyx &middot; as of 14:02</p><p class="fm-card-n">3 changes &middot; DPS 489 &rarr; 489 &middot; EHP 66,900 &rarr; 72,300 &middot; Fits</p><div class="fm-acts"><button type="button" class="fm-btn is-sm">Preview</button><button type="button" class="fm-btn is-sm is-pri">Accept as draft</button><button type="button" class="fm-btn is-sm">Reject</button></div></article></div></aside><div class="fm-prog" role="status"><div class="fm-skel" aria-hidden="true"></div><button type="button" class="fm-sw" role="switch" aria-checked="false" aria-label="Keep open"></button><span>Importing fits&hellip; <b class="fm-pn">0 of 8</b></span><span class="fm-meter" aria-hidden="true"><i style="--v-x:0"></i></span></div></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Reduced</b> &middot; cards fade in place; the gap closes at once; the spinner rests; the meter jumps</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="in">A proposal arrives</button><button type="button" class="bd-play" data-play="accept">Accept the top card</button><button type="button" class="bd-play" data-play="meter">Import progress</button><button type="button" class="bd-play" data-play="sw">Switch</button><button type="button" class="bd-play" data-play="reset">Reset</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:420px"><div class="fm" data-motion="reduced"><aside class="fm-dock" style="height:300px"><header class="fm-dock-h"><h2>Proposals</h2><button type="button" class="fm-ib" aria-label="Close"><span aria-hidden="true">&times;</span></button></header><div class="fm-dock-l"><article class="fm-card" data-state="pending"><p class="fm-card-t">Shield Gila v3 for Vela Nyx</p><p class="fm-card-m">From AI Chat &middot; Vela Nyx &middot; as of 14:02</p><p class="fm-card-n">3 changes &middot; DPS 489 &rarr; 489 &middot; EHP 66,900 &rarr; 72,300 &middot; Fits</p><div class="fm-acts"><button type="button" class="fm-btn is-sm">Preview</button><button type="button" class="fm-btn is-sm is-pri">Accept as draft</button><button type="button" class="fm-btn is-sm">Reject</button></div></article></div></aside><div class="fm-prog" role="status"><div class="fm-skel" aria-hidden="true"></div><button type="button" class="fm-sw" role="switch" aria-checked="false" aria-label="Keep open"></button><span>Importing fits&hellip; <b class="fm-pn">0 of 8</b></span><span class="fm-meter" aria-hidden="true"><i style="--v-x:0"></i></span></div></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Off</b> &middot; instant; the spinner rests</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="in">A proposal arrives</button><button type="button" class="bd-play" data-play="accept">Accept the top card</button><button type="button" class="bd-play" data-play="meter">Import progress</button><button type="button" class="bd-play" data-play="sw">Switch</button><button type="button" class="bd-play" data-play="reset">Reset</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:420px"><div class="fm" data-motion="off"><aside class="fm-dock" style="height:300px"><header class="fm-dock-h"><h2>Proposals</h2><button type="button" class="fm-ib" aria-label="Close"><span aria-hidden="true">&times;</span></button></header><div class="fm-dock-l"><article class="fm-card" data-state="pending"><p class="fm-card-t">Shield Gila v3 for Vela Nyx</p><p class="fm-card-m">From AI Chat &middot; Vela Nyx &middot; as of 14:02</p><p class="fm-card-n">3 changes &middot; DPS 489 &rarr; 489 &middot; EHP 66,900 &rarr; 72,300 &middot; Fits</p><div class="fm-acts"><button type="button" class="fm-btn is-sm">Preview</button><button type="button" class="fm-btn is-sm is-pri">Accept as draft</button><button type="button" class="fm-btn is-sm">Reject</button></div></article></div></aside><div class="fm-prog" role="status"><div class="fm-skel" aria-hidden="true"></div><button type="button" class="fm-sw" role="switch" aria-checked="false" aria-label="Keep open"></button><span>Importing fits&hellip; <b class="fm-pn">0 of 8</b></span><span class="fm-meter" aria-hidden="true"><i style="--v-x:0"></i></span></div></div></div></div>
+</div></section>
+<section class="bd-board" id="fm-rules"><div class="bd-cap"><b>Rules</b><span>what the port adds</span></div>
+<div class="bd-tbl"><div class="bd-th">Rule</div><div class="bd-th">Reads</div>
+<div class="bd-m">.fm-card</div><div>animation <span class="bd-mono">fm-rise</span> over <span class="bd-mono">--fm-dur-2</span>, <span class="bd-mono">--fm-ease-out</span>; travel = <span class="bd-mono">--fm-travel-2 &times; --fm-motion</span>; border colour over <span class="bd-mono">--fm-dur-1</span></div>
+<div class="bd-m">.fm-card-n, .fm-card .fm-acts</div><div>animation <span class="bd-mono">fm-in</span> over <span class="bd-mono">--fm-dur-1</span>, linear (they join a card when its check ends)</div>
+<div class="bd-m">.fm-card.mo-move</div><div>the gap: transform over <span class="bd-mono">--fm-dur-2 &times; --fm-motion</span>, <span class="bd-mono">--fm-ease-in-out</span>; the script sets the start offset, then the class</div>
+<div class="bd-m">.fm-card.mo-leave</div><div>animation <span class="bd-mono">fm-out</span> over <span class="bd-mono">--fm-dur-1</span>, <span class="bd-mono">--fm-ease-in</span>, forwards; the card is inert and goes after the delay</div>
+<div class="bd-m">.fm-spin</div><div><span class="bd-mono">animation-play-state: var(--fm-loop)</span>: turns in Full, rests in Reduced and Off</div>
+<div class="bd-m">.fm-meter &gt; i</div><div>width 100 %, <span class="bd-mono">transform: scaleX(var(--v-x))</span>, transition over <span class="bd-mono">--fm-dur-2 &times; --fm-motion</span> (180 ms, jumps at Reduced and Off). Replaces <span class="bd-mono">width: var(--v)</span> with <span class="bd-mono">transition: width .2s</span>.</div>
+<div class="bd-m">Loops and fixed times</div><div>The skeleton loop (<span class="bd-mono">.fm-skel</span>) takes <span class="bd-mono">--fm-loop</span>; the switch knob moves by transform over <span class="bd-mono">--fm-dur-1 &times; --fm-motion</span>; the slot glow takes <span class="bd-mono">--fm-dur-1</span>. At Off they are instant; at Reduced the loop rests.</div>
+<div class="bd-m">Blanket kill</div><div>Replaces <span class="bd-mono">main.css:137</span> (delete it). The rule that stops every animation and transition under <span class="bd-mono">prefers-reduced-motion</span> now applies only to a root with no <span class="bd-mono">data-motion</span>. With a level, the tokens decide.</div>
+<div class="bd-m">Waits</div><div>No motion level changes a wait. Focus never waits for a fade.</div>
+</div></section>
+<script>
+/* ===== board script (board only): plays the demos ===== */
+(function(){
+'use strict';
+var T=new WeakMap();
+function later(c,fn,t){var a=T.get(c)||[];a.push(setTimeout(fn,t));T.set(c,a)}
+function stop(c){(T.get(c)||[]).forEach(clearTimeout);T.set(c,[])}
+function $(s,r){return (r||document).querySelector(s)}
+function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))}
+function dur(n,el){return parseFloat(getComputedStyle(el).getPropertyValue(n))||0}
+function level(el){return el.closest('.fm').getAttribute('data-motion')}
+/* first, last, invert, play: one layout read, then transforms only; Full only */
+function flip(els,change){
+  var before=els.map(function(e){return e.getBoundingClientRect()});
+  change();
+  els.forEach(function(e,i){
+    if(!e.isConnected||level(e)!=='full')return;
+    var a=e.getBoundingClientRect(),dx=before[i].left-a.left,dy=before[i].top-a.top;
+    if(!dx&&!dy)return;
+    e.classList.remove('mo-move');e.style.transition='none';e.style.transform='translate('+dx+'px,'+dy+'px)';
+    e.getBoundingClientRect();
+    e.classList.add('mo-move');e.style.transition='';e.style.transform='';
+    setTimeout(function(){e.classList.remove('mo-move')},dur('--fm-dur-2',e)+60);
+  });
+}
+var CHECK='<article class="fm-card" data-state="checking"><p class="fm-card-t">Ishtar sentry for Vela Nyx</p><p class="fm-card-m">From AI Chat &middot; Vela Nyx &middot; as of 14:06</p><p class="fm-card-s" role="status"><span class="fm-spin" aria-hidden="true"></span> Checking the proposal&hellip;</p></article>';
+var READY='<p class="fm-card-n">2 changes &middot; DPS 512 &rarr; 540 &middot; EHP 41,200 &rarr; 41,200 &middot; Fits</p><div class="fm-acts"><button type="button" class="fm-btn is-sm">Preview</button><button type="button" class="fm-btn is-sm is-pri">Accept as draft</button><button type="button" class="fm-btn is-sm">Reject</button></div>';
+function html(h){var t=document.createElement('template');t.innerHTML=h;return t.content}
+function setMeter(cell,x,txt){$('.fm-meter > i',cell).style.setProperty('--v-x',String(x));$('.fm-pn',cell).textContent=txt}
+function run(cell,what){
+  var list=$('.fm-dock-l',cell),cards=$$('.fm-card:not(.mo-leave)',list);
+  if(what==='in'){
+    if(cards.length>=3)return;
+    var frag=html(CHECK),card=frag.firstElementChild;
+    flip(cards,function(){list.prepend(frag)});
+    later(cell,function(){if(!card.isConnected)return;card.setAttribute('data-state','pending');$('.fm-card-s',card).replaceWith(html(READY))},1300);
+  }else if(what==='accept'){
+    if(!cards.length||cards[0].getAttribute('data-state')!=='pending')return;
+    var c=cards[0];c.setAttribute('data-state','accepted');
+    later(cell,function(){
+      c.classList.add('mo-leave');
+      setTimeout(function(){flip($$('.fm-card',list).filter(function(x){return x!==c}),function(){c.remove()})},dur('--fm-dur-1',c)+30);
+    },600);
+  }else if(what==='meter'){
+    stop(cell);setMeter(cell,0,'0 of 8');
+    [2,5,8].forEach(function(n,i){later(cell,function(){setMeter(cell,n/8,n+' of 8')},400*(i+1))});
+  }else if(what==='sw'){var sw=$('.fm-sw',cell);sw.setAttribute('aria-checked',sw.getAttribute('aria-checked')==='true'?'false':'true');
+  }else if(what==='reset'){
+    stop(cell);list.replaceChildren(html('<article class="fm-card" data-state="pending"><p class="fm-card-t">Shield Gila v3 for Vela Nyx</p><p class="fm-card-m">From AI Chat &middot; Vela Nyx &middot; as of 14:02</p><p class="fm-card-n">3 changes &middot; DPS 489 &rarr; 489 &middot; EHP 66,900 &rarr; 72,300 &middot; Fits</p><div class="fm-acts"><button type="button" class="fm-btn is-sm">Preview</button><button type="button" class="fm-btn is-sm is-pri">Accept as draft</button><button type="button" class="fm-btn is-sm">Reject</button></div></article>'));setMeter(cell,0,'0 of 8');
+  }
+}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-play]');if(!b)return;var c=b.closest('.bd-cell');if(c)run(c,b.getAttribute('data-play'))});
+})();
+</script>
+</body></html>

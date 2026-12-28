@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map</title>
+<link rel="stylesheet" href="main.css">
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+<svg class="map-sprite" aria-hidden="true" focusable="false"><defs>
+<symbol id="map-i-report" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></symbol>
+<symbol id="map-i-hostile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></symbol>
+<symbol id="map-i-friendly" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.500-3 8-7 10-4-2-7-5.500-7-10V6z"/></symbol>
+<symbol id="map-i-ping" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.500 7.500a6.400 6.400 0 0 0 0 9M16.500 7.500a6.400 6.400 0 0 1 0 9M4.800 4.800a10 10 0 0 0 0 14.400M19.200 4.800a10 10 0 0 1 0 14.400"/></symbol>
+<symbol id="map-i-status" viewBox="0 0 24 24"><path d="M3 12h4l2.500-6 4 12 2.500-6H21"/></symbol>
+<symbol id="map-i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.800v.1"/></symbol>
+<symbol id="map-i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></symbol>
+<symbol id="map-i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></symbol>
+<symbol id="map-i-layers" viewBox="0 0 24 24"><path d="M12 4l9 5-9 5-9-5z"/><path d="M3 14l9 5 9-5"/></symbol>
+<symbol id="map-i-eye" viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></symbol>
+<symbol id="map-i-eye-off" viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/><path d="M4 4l16 16"/></symbol>
+<symbol id="map-i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+<symbol id="map-i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="map-i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="map-i-swap" viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></symbol>
+<symbol id="map-i-tag" viewBox="0 0 24 24"><path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.500" cy="8.500" r="1"/></symbol>
+<symbol id="map-i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
+<symbol id="map-i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.200v.1"/></symbol>
+<symbol id="map-i-pin" viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 21s-6-5.500-6-11a6 6 0 0 1 12 0c0 5.500-6 11-6 11z"/></symbol>
+</defs></svg>
+<svg class="map-sprite" aria-hidden="true" focusable="false"><defs>
+<symbol id="map-i-links" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></symbol>
+<symbol id="map-i-back" viewBox="0 0 24 24"><path d="M10 6l-6 6 6 6M4 12h16"/></symbol>
+<symbol id="map-i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="map-i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="map-i-spiral" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="map-i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.500"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></symbol>
+<symbol id="map-i-target" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.500"/></symbol>
+<symbol id="map-i-window" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16"/></symbol>
+<symbol id="map-i-power" viewBox="0 0 24 24"><path d="M12 3v8M6.500 6.500a8 8 0 1 0 11 0"/></symbol>
+<symbol id="map-i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+<symbol id="map-i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></symbol>
+<symbol id="map-i-lock" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="map-i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+<symbol id="map-i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol>
+<symbol id="map-i-wormhole" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></symbol>
+</defs></svg>
+<div class="map" data-t="map" data-scheme="dark" data-view="loading" data-state="loading">
+<div class="map-bar"><div class="map-tabs" role="tablist">
+<button class="map-tab" role="tab" aria-selected="true" data-t="tab-universe" disabled>New Eden</button>
+<button class="map-tab" role="tab" aria-selected="false" data-t="tab-regions" disabled>Regions</button>
+<button class="map-tab" role="tab" aria-selected="false" data-t="tab-distance" disabled>Distance</button>
+<button class="map-tab" role="tab" aria-selected="false" data-t="tab-region" hidden></button>
+</div>
+<div class="map-search"><svg class="map-ico"><use href="#map-i-search"/></svg><input id="map-q" type="search" placeholder="Find a system" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="map-q-list" aria-label="Find a system" data-t="search">
+<ul class="map-opts" id="map-q-list" role="listbox" hidden></ul></div>
+<div class="map-tools"><button class="map-btn" aria-pressed="false" data-t="btn-links"><svg class="map-ico" aria-hidden="true"><use href="#map-i-links"/></svg>Links</button><button class="map-btn" aria-pressed="false" data-t="btn-layers"><svg class="map-ico"><use href="#map-i-layers"/></svg>Layers</button><button class="map-btn" aria-pressed="false" data-t="btn-route"><svg class="map-ico"><use href="#map-i-route"/></svg>Route</button><button class="map-btn" aria-pressed="false" data-t="btn-chars"><svg class="map-ico" aria-hidden="true"><use href="#map-i-user"/></svg>Characters</button></div>
+</div>
+<div class="map-main"><div class="map-stage">
+<canvas data-t="canvas" aria-label="Map of New Eden" hidden></canvas>
+<ul class="map-regions" data-t="region-list" hidden></ul>
+<div class="map-rmode" data-t="regions-mode" hidden><div class="map-seg" role="radiogroup" aria-label="Regions view"><button role="radio" data-mode="list" aria-checked="true">List</button><button role="radio" data-mode="graph" aria-checked="false">Graph</button></div><span class="map-rleg" aria-hidden="true" title="The kind of space most of a region's systems are in"><i data-type="high"></i>High-sec<i data-type="low"></i>Low-sec<i data-type="null"></i>Null-sec</span></div>
+<div class="map-rgraph" data-t="region-graph" hidden></div>
+<div class="map-msg" data-t="state-loading" role="status"><div class="map-spin"></div><b>Loading the universe</b><span>Reading the bundled data pack</span></div>
+<div class="map-msg" data-t="state-error" role="alert" hidden><svg class="map-ico"><use href="#map-i-alert"/></svg><b>Map data unavailable</b><code></code></div>
+<div class="map-dist" hidden>
+<span class="map-centre" data-t="distance-centre">Centre <b>none</b></span><label for="dj-none">Jumps<input id="dj-none" type="number" min="1" max="10" value="5" data-t="distance-jumps"></label>
+</div>
+<div class="map-hint" hidden>Search for a system or click one in New Eden to set the centre.</div>
+<div class="map-card" data-t="card" hidden></div>
+<button class="map-btn sm map-recenter" data-t="recenter" hidden><svg class="map-ico" aria-hidden="true"><use href="#map-i-target"/></svg>Recenter</button>
+</div>
+<aside class="map-side" hidden><div class="map-h">Layers</div>
+<div class="map-sub">Kind</div><div class="map-chips">
+<button class="map-chip" data-t="filter-kind" data-kind="report" aria-pressed="true"><svg class="map-ico" data-kind="report"><use href="#map-i-report"/></svg>Report</button>
+<button class="map-chip" data-t="filter-kind" data-kind="hostile" aria-pressed="true"><svg class="map-ico" data-kind="hostile"><use href="#map-i-hostile"/></svg>Hostile</button>
+<button class="map-chip" data-t="filter-kind" data-kind="friendly" aria-pressed="false"><svg class="map-ico" data-kind="friendly"><use href="#map-i-friendly"/></svg>Friendly</button>
+<button class="map-chip" data-t="filter-kind" data-kind="ping" aria-pressed="false"><svg class="map-ico" data-kind="ping"><use href="#map-i-ping"/></svg>Ping</button>
+<button class="map-chip" data-t="filter-kind" data-kind="status" aria-pressed="false"><svg class="map-ico" data-kind="status"><use href="#map-i-status"/></svg>Status</button>
+<button class="map-chip" data-t="filter-kind" data-kind="info" aria-pressed="false"><svg class="map-ico" data-kind="info"><use href="#map-i-info"/></svg>Info</button></div>
+<div class="map-sub">Tag</div><div class="map-chips">
+</div>
+<ul class="map-layers" data-t="layers"></ul>
+<p class="map-empty" data-t="layers"><b>No layers yet</b>Plugins that use the map add theirs here.</p>
+</aside>
+<aside class="map-side" hidden><div class="map-h map-hrow">Route<button class="map-btn sm" data-t="route-used" aria-expanded="false" hidden>Use route of ▾</button></div><div class="map-menu" data-t="route-used-menu" hidden></div>
+<div class="map-fields"><div class="map-field"><label class="map-sub" for="r0-from">From</label><input id="r0-from" placeholder="System" autocomplete="off" data-t="route-from"></div><div class="map-field"><label class="map-sub" for="r0-to">To</label><input id="r0-to" placeholder="System" autocomplete="off" data-t="route-to"></div><button class="map-ib" data-t="route-swap" title="Swap"><svg class="map-ico"><use href="#map-i-swap"/></svg></button></div>
+<div class="map-seg" data-t="route-mode" role="radiogroup" aria-label="Route mode"><button role="radio" data-mode="fastest" aria-checked="true">Fastest</button><button role="radio" data-mode="safest" aria-checked="false">Safest</button></div>
+<div class="map-jbrow"><button class="map-tgl" role="switch" aria-checked="true" data-t="route-jb"><span class="map-sw"></span>Use jump bridges</button><span class="map-jbn" data-t="route-jb-count"></span></div>
+<p class="map-jbnote" data-t="route-jb-hint" hidden></p>
+<button class="map-jbnote map-jbskip" data-t="route-jb-skipped" aria-expanded="false" hidden></button>
+<p class="map-jbnote map-jbdetail" data-t="route-jb-detail" role="status" hidden></p>
+<div class="map-jbrow"><button class="map-tgl" role="switch" aria-checked="false" data-t="route-zarzakh" aria-describedby="r0-zarzakh-hint"><span class="map-sw"></span>Fly through Zarzakh</button></div>
+<p class="map-jbnote" id="r0-zarzakh-hint">Off: routes do not pass through. Zarzakh locks you to your entry gate for 6 hours.</p>
+<div class="map-avoid" data-t="route-avoid"><span class="map-sub">Avoid</span><input class="map-add" data-t="route-avoid-add" aria-label="Add a system to avoid" id="r0-avoid" placeholder="Add a system to avoid" autocomplete="off"></div>
+<button class="map-go" data-t="route-go">Find route</button>
+<div class="map-sum" hidden><b data-t="route-jumps">0</b> jumps<span data-t="route-bridges" hidden></span></div>
+<button class="map-btn" data-t="route-clear" hidden>Clear route</button>
+<ol class="map-rows" data-t="route-rows" hidden></ol>
+<p class="map-none" data-t="route-none" role="status" hidden><svg class="map-ico"><use href="#map-i-alert"/></svg><b>No route</b><span></span></p>
+<div class="map-send" data-t="send" hidden></div>
+</aside>
+<aside class="map-side" aria-label="Region links" data-t="links-panel" hidden>
+<div class="map-nav"><button class="map-back" data-t="links-back" aria-disabled="true" aria-label="Back, nothing to go back to"><svg class="map-ico" aria-hidden="true"><use href="#map-i-back"/></svg>Back</button><span class="map-where" data-t="links-where"></span></div>
+<div class="map-h">Region links</div>
+<div class="map-sum" data-t="links-sum"></div>
+<ul class="map-groups" data-t="links-groups"></ul>
+<p class="map-empty" role="status" data-t="links-empty"><svg class="map-ico" aria-hidden="true"><use href="#map-i-spiral"/></svg><b>No gate leaves this region</b>Systems here have no gate to another region. The map shows gates only.</p>
+</aside>
+<aside class="map-side" aria-label="Characters" data-t="chars-panel" hidden>
+<div class="map-h">Characters</div>
+<button class="map-active" data-t="chars-active" aria-pressed="false"><svg class="map-ico" aria-hidden="true"><use href="#map-i-window"/></svg><b>Active</b><small>Follow the character of the active EVE window</small></button>
+<div data-t="chars-notes"></div>
+<div class="map-sub">Follow</div>
+<ul class="map-layers" role="radiogroup" aria-label="Follow a character" data-t="chars-list"></ul>
+<p class="map-empty" role="status" data-t="chars-empty">No characters to follow</p>
+<ul class="map-grants" data-t="grants"></ul>
+</aside>
+</div>
+<footer class="map-legal" role="contentinfo">EVE Online and all related materials are the property of Fenris Creations. EVE-Cyno is not affiliated with Fenris Creations.</footer>
+</div>
+<script type="module" src="pages/main.js"></script>
+</body>
+</html>

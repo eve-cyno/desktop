@@ -1,0 +1,95 @@
+<!-- source: claude-design-artifact design-system version 1793495097-f4e7 project/eve-cyno/project/plugin-map-dots.html sha256 98f25a6c83650d4b17bcc8c27b8a948fc79d96de432638e47b93836758d04c08 -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.map, what stands around a system (plugins/map). Round DP2, Intel lane. Sample layout, sample counts.
+What it shows: when someone reports enemies in a system, the map draws one mark per enemy around it. A known ship is a symbol of its class, anyone else is a dot. +12 with 2 known cruisers is 2 symbols and 10 dots.
+Only shown markers of kind `hostile` get marks, from any consumer. Other kinds keep the ring and the badge.
+Service: marker field `ships?: { class, count }[]`, new in evecyno.map 1.1.0. `class` is one of the thirteen below. The sum of `count` that is above the marker's `count` is ignored. No class means no symbol: a dot.
+Marks go on their own circle, not on the marker ring: the ring is 7 px and does not grow with zoom. The circle starts at ring + dot-gap, or with a symbol on it at ring + sym-gap + half the largest symbol, so a symbol clears the ring. It grows with what is on it: a dot takes dot-pitch of the circle, a symbol its own size plus sym-pad.
+Order: clockwise from 12 o'clock, symbols first in the order of the list below, the heaviest threat first, then dots. Marks are spaced evenly by pitch.
+At most sym-max symbols and dot-max marks. What does not fit is carried by the badge: 40 hostiles are 24 marks and a badge saying 40. A ninth known ship is a dot.
+When system names show (label-min from the map board), the circle keeps label-gap degrees free around 3 o'clock, because the name starts there.
+The badge is the same box as today, but it sits outside the circle: at x + r - 1, y - r - 9 with r the larger of the ring and the circle. So it never hides a mark.
+Low zoom: marks draw when the scene's median neighbour distance on screen is at least dot-min-spacing px. Below it the ring and the badge stay as they are today.
+Colour: dots in the ring colour (--map-ring). Symbols are outlines of sym-w px in the label colour (--map-label), which reads apart from the ring and from a dot. No new token. One batched path per frame each for dots and symbols, before the badges.
+Symbols: traced from the game's ship tree (screenshots of 2026-11-01), with the game's relative sizes: a capital is larger than a frigate. Points are in px around the mark's centre, y down, a cruiser is 8 px wide. `z` closes a path, `|` starts another.
+Which class a ship is, by its SDE group, is Intel's business. Not on the screenshots, so taken by role and unverified: Force Auxiliary and Supercarrier (carrier), Titan (dreadnought), Blockade Runner and Deep Space Transport (hauler), Expedition Command Ship (industrialcommand), Special Edition Yachts (frigate). A capsule has no icon: a dot.
+symbol dreadnought: z 0,-6.1 6.6,0.8 6.6,3.4 2.1,3.4 0,6.1 -2.1,3.4 -6.6,3.4 -6.6,0.8
+symbol carrier: z 0,-6.6 5.7,0 0,6.6 -5.7,0
+symbol battleship: z -4,4.8 -4,-0.5 0,-4.8 4,-0.5 4,4.8 0,0.5
+symbol battlecruiser: z -3.8,2.7 -3.8,-0.3 0,-4.3 3.8,-0.3 3.8,2.7 | -4,4.3 4,4.3
+symbol cruiser: z -4,3.5 -4,0.6 0,-3.5 4,0.6 4,3.5
+symbol destroyer: z -3.8,1.1 0,-2.6 3.8,1.1 | -4.1,2.6 4.1,2.6
+symbol frigate: z -3.8,1.9 0,-1.9 3.8,1.9
+symbol corvette: -3.7,1.7 0,-1.7 3.7,1.7
+symbol shuttle: -6.3,1.8 -3.1,1.8 0,-1.8 3.1,1.8 6.3,1.8
+symbol freighter: z -6.1,2.6 -6.1,-4.1 -3.9,-6.7 3.9,-6.7 6.1,-4.1 6.1,2.6 3.5,-0.5 -3.5,-0.5 | z -5,4.2 -2.7,1.7 2.7,1.7 5,4.2 2.7,6.7 -2.7,6.7
+symbol industrialcommand: z -6.1,4.6 -6.1,-1.8 -3.7,-4.6 3.7,-4.6 6.1,-1.8 6.1,4.6 3.1,1.3 -3.1,1.3
+symbol hauler: z -5.2,2.5 -5.2,-1.6 -2.7,-4.4 2.7,-4.4 5.2,-1.6 5.2,2.5 | -5.2,4.4 5.2,4.4
+symbol mining: z -5.1,3.4 -5.1,-0.6 -2.7,-3.4 2.7,-3.4 5.1,-0.6 5.1,3.4
+canvas numbers: dot-r=1.5 dot-pitch=4 dot-max=24 dot-gap=3 dot-min-spacing=22 sym-pad=2 sym-max=8 sym-gap=2 sym-w=1.25 label-gap=50
+Later, not this round: a card that lists what stands there by class.
+Board only: everything here is a sample drawn by the board script with the map's own numbers (node-r=3, ring gap 4, ring-w=2, the badge box, the label at x + 7).
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map marks</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--c-void:#06080c;--c-fg:#e8eef7;--c-fg-muted:#8595b0;--c-line:#2a3a55;--f-display:"Space Grotesk",system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace}
+body{margin:0;background:var(--c-void);color:var(--c-fg);font:15px/1.5 var(--f-display)}
+.bd-wrap{max-width:1100px;margin:0 auto;padding:28px;display:flex;flex-direction:column;gap:28px}
+h1{margin:0;font:500 28px/1.2 var(--f-display);letter-spacing:-.02em}
+p{margin:0;color:var(--c-fg-muted);font-size:13px;max-width:80ch}
+h2{margin:0 0 6px;font:500 11px/1.2 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--c-fg-muted)}
+canvas{display:block;width:100%;border:1px solid var(--c-line)}
+</style></head>
+<body><div class="bd-wrap">
+<header><h1>What stands around a system</h1><p>One mark per reported enemy: a symbol of its class when the ship is known, a dot when it is not. Drawn with the map's numbers, in the dark and the light scheme.</p></header>
+<section><h2>1 · The thirteen symbols, 4 × real size</h2><p>Traced from the game's ship tree, with the game's relative sizes.</p><canvas id="l" data-h="120"></canvas></section>
+<section><h2>2 · Close-up, 3 × real size</h2><p>2 cruisers and one more. 12 with 1 battleship and 3 cruisers. 24 cruisers: 8 symbols and 16 dots. 40 with 2 dreadnoughts: 24 marks, the badge says 40.</p><canvas id="z" data-h="240"></canvas></section>
+<section><h2>3 · Region zoom with names</h2><p>Neighbours 80 px apart. The circle keeps the name free.</p><canvas id="a" data-h="200"></canvas></section>
+<section><h2>4 · Close neighbours at region zoom</h2><p>Neighbours 34 px apart, no names: the worst common case. Circles may touch; they stay readable because each has its own badge.</p><canvas id="b" data-h="170"></canvas></section>
+<section><h2>5 · Low zoom</h2><p>Neighbours 16 px apart, under dot-min-spacing: no marks. Ring and badge as today.</p><canvas id="c" data-h="130"></canvas></section>
+<section><h2>6 · Other kinds</h2><p>A report marker (a pasted Local list, kills) with count 12, and a clr status marker of count 0: a ring, no marks.</p><canvas id="d" data-h="150"></canvas></section>
+<section><h2>7 · Light scheme</h2><canvas id="e" data-h="200"></canvas></section>
+</div>
+<script>
+var DARK={ground:'#080b11',gate:'#34445f',node:'#ef4b4b',ring:'#ff8a1f',badge:'#ff8a1f',ink:'#190b00',label:'#e8eef7',halo:'#080b11'};
+var LIGHT={ground:'#eff1f5',gate:'#aab3c6',node:'#c4182c',ring:'#e5640c',badge:'#e5640c',ink:'#fff',label:'#1f2330',halo:'#eff1f5'};
+var N=3,GAP=4,RW=2,DR=1.5,PITCH=4,MAX=24,DGAP=3,SPAD=2,SMAX=8,SGAP=2,SW=1.25,LGAP=50*Math.PI/180;
+var ORDER=[],SYM={};
+[].filter.call(document.childNodes,function(n){return n.nodeType===8&&/^symbol /m.test(n.data)})[0].data.replace(/^symbol (\w+): (.*)$/gm,function(_,k,v){ORDER.push(k);var parts=v.split(' | ').map(function(p){var w=p.trim().split(' '),z=w[0]==='z';if(z)w.shift();return {z:z,pts:w.map(function(q){return q.split(',').map(Number)})}}),all=[].concat.apply([],parts.map(function(p){return p.pts})),xs=all.map(function(q){return q[0]}),ys=all.map(function(q){return q[1]});parts.size=Math.max(Math.max.apply(null,xs)-Math.min.apply(null,xs),Math.max.apply(null,ys)-Math.min.apply(null,ys));SYM[k]=parts});
+function pitch(i){return i==='dot'?PITCH:SYM[i].size+SPAD}
+function marks(m){var out=[],s=m.ships||{};ORDER.forEach(function(c){for(var i=0;i<(s[c]||0);i++)if(out.length<SMAX)out.push(c)});var n=Math.min(m.n,MAX);while(out.length<n)out.push('dot');return out}
+function place(rr,it,named){var big=it.reduce(function(a,i){return i==='dot'?a:Math.max(a,SYM[i].size)},0),arc=it.reduce(function(a,i){return a+pitch(i)},0),free=2*Math.PI-(named?LGAP:0),r=Math.max(big?rr+SGAP+big/2:rr+DGAP,arc/free),k=free/arc,cum=0,first=pitch(it[0]),out=[];
+ it.forEach(function(i){var p=pitch(i),a=-Math.PI/2+(cum+p/2-first/2)*k;if(named&&a>-LGAP/2)a+=LGAP;out.push({i:i,x:r*Math.cos(a),y:r*Math.sin(a)});cum+=p});return {r:r,at:out}}
+function symbol(x,c,px,py){SYM[c].forEach(function(p){p.pts.forEach(function(q,i){x[i?'lineTo':'moveTo'](px+q[0],py+q[1])});if(p.z)x.closePath()})}
+function prep(id,col,z){var c=document.getElementById(id),dpr=2,w=c.clientWidth,h=+c.dataset.h;c.width=w*dpr;c.height=h*dpr;c.style.height=h+'px';var x=c.getContext('2d');x.scale(dpr,dpr);x.fillStyle=col.ground;x.fillRect(0,0,w,h);x.scale(z||1,z||1);return x}
+function draw(id,col,sys,edges,dots,z,named){
+ var x=prep(id,col,z);
+ x.strokeStyle=col.gate;x.lineWidth=1;x.beginPath();edges.forEach(function(e){x.moveTo(sys[e[0]].x,sys[e[0]].y);x.lineTo(sys[e[1]].x,sys[e[1]].y)});x.stroke();
+ sys.forEach(function(s){x.fillStyle=col.node;x.beginPath();x.arc(s.x,s.y,N,0,7);x.fill();if(s.name&&named){x.textBaseline='middle';x.lineWidth=3;x.strokeStyle=col.halo;x.font='11px Space Grotesk, sans-serif';x.strokeText(s.name,s.x+7,s.y);x.fillStyle=col.label;x.fillText(s.name,s.x+7,s.y)}});
+ var rr=N+GAP;
+ x.strokeStyle=col.ring;x.lineWidth=RW;x.beginPath();sys.forEach(function(s){if(s.m){x.moveTo(s.x+rr,s.y);x.arc(s.x,s.y,rr,0,7)}});x.stroke();
+ var placed=[];sys.forEach(function(s){if(!s.m||s.kind!=='hostile'||!dots||!s.m.n)return;var q=place(rr,marks(s.m),named);s.r=q.r;placed.push([s,q])});
+ x.fillStyle=col.ring;x.beginPath();placed.forEach(function(p){p[1].at.forEach(function(a){if(a.i==='dot'){var px=p[0].x+a.x,py=p[0].y+a.y;x.moveTo(px+DR,py);x.arc(px,py,DR,0,7)}})});x.fill();
+ x.strokeStyle=col.label;x.lineWidth=SW;x.lineJoin='round';x.beginPath();placed.forEach(function(p){p[1].at.forEach(function(a){if(a.i!=='dot')symbol(x,a.i,p[0].x+a.x,p[0].y+a.y)})});x.stroke();
+ x.font='700 10px JetBrains Mono, monospace';x.textAlign='center';x.textBaseline='middle';
+ sys.forEach(function(s){if(!s.m||!s.m.n)return;var r=Math.max(rr,s.r||0),t=String(s.m.n),bw=Math.max(14,x.measureText(t).width+8),bx=s.x+r-1,by=s.y-r-9;x.fillStyle=col.badge;x.beginPath();x.roundRect(bx,by,bw,13,6);x.fill();x.fillStyle=col.ink;x.fillText(t,bx+bw/2,by+7)});
+ x.textAlign='left';x.textBaseline='alphabetic';
+}
+function legend(){var x=prep('l',DARK,4),w=document.getElementById('l').clientWidth/4;x.strokeStyle=DARK.label;x.lineWidth=SW;x.lineJoin='round';var step=(w-20)/(ORDER.length-1);ORDER.forEach(function(c,i){x.beginPath();symbol(x,c,10+i*step,12);x.stroke()});x.scale(1/4,1/4);x.fillStyle=DARK.label;x.font='9px JetBrains Mono, monospace';x.textAlign='center';ORDER.forEach(function(c,i){x.fillText(c==='industrialcommand'?'ind. command':c,(10+i*step)*4,92)});x.textAlign='left'}
+function line(ms,g,y){return ms.map(function(m,i){return {x:70+i*g,y:y+(i%2?22:-20),name:m.name,m:m.n===undefined?null:m,kind:m.kind||'hostile'}})}
+function chain(n){var e=[];for(var i=0;i+1<n;i++)e.push([i,i+1]);return e}
+var S1=[{name:'1DQ1-A',n:3,ships:{cruiser:2}},{name:'G95F-H',n:1},{name:'Q-XEB3',n:12,ships:{battleship:1,cruiser:3}},{name:'B-DBYQ',n:24,ships:{cruiser:24}},{name:'O-ZXUV',n:40,ships:{dreadnought:2}},{name:'YZS5-4',n:2,ships:{frigate:1,destroyer:1}}];
+function all(){
+ legend();
+ var z=[{x:40,y:42,m:{n:3,ships:{cruiser:2}},kind:'hostile'},{x:130,y:42,m:{n:12,ships:{battleship:1,cruiser:3}},kind:'hostile'},{x:230,y:42,m:{n:24,ships:{cruiser:24}},kind:'hostile'},{x:325,y:42,m:{n:40,ships:{dreadnought:2}},kind:'hostile'}];draw('z',DARK,z,[],true,3);
+ var a=line(S1,170,100);draw('a',DARK,a,chain(a.length),true,1,true);
+ var b=line([{n:12,ships:{battleship:1,cruiser:3}},{n:24,ships:{cruiser:24}},{n:3},{n:40},{n:1,ships:{frigate:1}},{},{n:12},{n:6,ships:{destroyer:2}}],84,85);draw('b',DARK,b,chain(b.length),true);
+ var c=[];for(var i=0;i<30;i++)c.push({x:40+i*16+(i%3)*2,y:32+(i%5)*16,m:i%7===0?{n:i%2?12:40}:null,kind:'hostile'});draw('c',DARK,c,chain(c.length),false);
+ var d=line([{name:'Local paste',n:12,kind:'report'},{name:'clr',n:0,kind:'status'},{name:'hostile',n:12,ships:{cruiser:2}}],220,70);d[1].m={n:0};draw('d',DARK,d,chain(3),true,1,true);
+ var e=line(S1,170,100);draw('e',LIGHT,e,chain(e.length),true,1,true);
+}
+document.fonts&&document.fonts.ready?document.fonts.ready.then(all):all();addEventListener('resize',all);
+</script></body></html>

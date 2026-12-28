@@ -1,0 +1,8 @@
+{"id":"info","op":"Info","params":{}}
+{"id":"catalog-rigs","op":"Catalog","params":{"rigTypeIds":[37146,37153,43732,46496]}}
+{"id":"raitaru-null-ships","op":"FacilityTerms","params":{"filterId":3,"activity":1,"me":10,"te":20,"skills":{"industry":5,"advancedIndustry":5,"reactions":5},"facility":{"structureTypeId":35825,"rigTypeIds":[37146,37153,43732],"security":"null"}}}
+{"id":"tatara-low-hybrid","op":"FacilityTerms","params":{"filterId":16,"activity":11,"me":0,"te":0,"skills":{"industry":5,"advancedIndustry":5,"reactions":5},"facility":{"structureTypeId":35836,"rigTypeIds":[46496],"security":"low"}}}
+{"id":"tatara-low-biochemical","op":"FacilityTerms","params":{"filterId":17,"activity":11,"me":0,"te":0,"skills":{"industry":5,"advancedIndustry":5,"reactions":5},"facility":{"structureTypeId":35836,"rigTypeIds":[46496],"security":"low"}}}
+{"id":"tatara-low-composite","op":"FacilityTerms","params":{"filterId":18,"activity":11,"me":0,"te":0,"skills":{"industry":5,"advancedIndustry":5,"reactions":5},"facility":{"structureTypeId":35836,"rigTypeIds":[46496],"security":"low"}}}
+{"id":"sotiyo-supercap-unconfirmed","op":"FacilityTerms","params":{"filterId":3,"activity":1,"me":10,"te":20,"skills":{"industry":5,"advancedIndustry":5,"reactions":5},"facility":{"structureTypeId":35827,"rigTypeIds":[],"security":"null","services":[35877],"sovUpgradeConfirmed":false}}}
+{"id":"sotiyo-supercap-no-services","op":"FacilityTerms","params":{"filterId":3,"activity":1,"me":10,"te":20,"skills":{"industry":5,"advancedIndustry":5,"reactions":5},"facility":{"structureTypeId":35827,"rigTypeIds":[],"security":"null","services":[],"sovUpgradeConfirmed":false}}}

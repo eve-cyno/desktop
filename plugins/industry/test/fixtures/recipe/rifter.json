@@ -1,0 +1,72 @@
+{
+ "note": "Real engine answers (SDE 3682781_20261110), captured 2026-12-04 at engine 2.0.0 and byte-equal at engine 2.1.0 (rechecked 2026-12-05), from packages/industry-wasm/dist via test/helpers/engine.mjs realClient: search {text:\"Rifter\",kind:\"buildable\",limit:20}, recipe {typeId:587}, and recipe(typeId).name of each input.",
+ "search": [
+  {
+   "typeId": 587,
+   "name": "Rifter",
+   "group": 25,
+   "category": 6
+  }
+ ],
+ "recipe": {
+  "typeId": 587,
+  "name": "Rifter",
+  "blueprint": false,
+  "marketOnly": false,
+  "activities": [
+   {
+    "kind": "manufacturing",
+    "activity": 1,
+    "blueprintId": 691,
+    "blueprintName": "Rifter Blueprint",
+    "seconds": 6000,
+    "inputs": [
+     {
+      "typeId": 34,
+      "quantity": 32000
+     },
+     {
+      "typeId": 35,
+      "quantity": 6000
+     },
+     {
+      "typeId": 36,
+      "quantity": 2500
+     },
+     {
+      "typeId": 37,
+      "quantity": 500
+     }
+    ],
+    "outputs": [
+     {
+      "typeId": 587,
+      "quantity": 1
+     }
+    ],
+    "runsPerCopy": 30,
+    "probE4": 0,
+    "skills": [
+     {
+      "typeId": 3380,
+      "name": "",
+      "attr": 440,
+      "e4": -40000
+     },
+     {
+      "typeId": 3388,
+      "name": "",
+      "attr": 1961,
+      "e4": -30000
+     }
+    ]
+   }
+  ]
+ },
+ "names": {
+  "34": "Tritanium",
+  "35": "Pyerite",
+  "36": "Mexallon",
+  "37": "Isogen"
+ }
+}

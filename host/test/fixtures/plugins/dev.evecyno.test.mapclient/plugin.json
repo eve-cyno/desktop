@@ -1,0 +1,8 @@
+{
+  "id": "dev.evecyno.test.mapclient",
+  "name": "Map client test",
+  "version": "0.1.0",
+  "engines": { "eve-cyno-api": "^1.3" },
+  "main": "index.html",
+  "permissions": { "services": { "evecyno.map": "^1" } }
+}

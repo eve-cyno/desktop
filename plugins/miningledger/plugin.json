@@ -1,0 +1,18 @@
+{
+  "id": "dev.evecyno.miningledger",
+  "name": "Mining Ledger",
+  "author": "EVE-Cyno",
+  "version": "0.4.2",
+  "engines": { "eve-cyno-api": "^1.4" },
+  "main": "main.html",
+  "activationEvents": ["onStartup"],
+  "icon": "chart",
+  "description": "Mining ore, volume and ISK per session and per hour, for every character you play.",
+  "permissions": {
+    "gameEvents": ["mining"],
+    "files": true,
+    "storage": { "quotaMB": 1 },
+    "network": ["https://data.eve-cyno.dev"],
+    "characters": "all"
+  }
+}

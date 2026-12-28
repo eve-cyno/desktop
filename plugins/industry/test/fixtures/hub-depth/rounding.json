@@ -1,0 +1,90 @@
+[
+ {
+  "text": "1.005",
+  "hundredths": "101"
+ },
+ {
+  "text": "0.29",
+  "hundredths": "29"
+ },
+ {
+  "text": "4.35",
+  "hundredths": "435"
+ },
+ {
+  "text": "2.675",
+  "hundredths": "268"
+ },
+ {
+  "text": "8.115",
+  "hundredths": "812"
+ },
+ {
+  "text": "0.005",
+  "hundredths": "1"
+ },
+ {
+  "text": "0.004",
+  "hundredths": null
+ },
+ {
+  "text": "0.0049999",
+  "hundredths": null
+ },
+ {
+  "text": "0",
+  "hundredths": null
+ },
+ {
+  "text": "1",
+  "hundredths": "100"
+ },
+ {
+  "text": "0.1",
+  "hundredths": "10"
+ },
+ {
+  "text": "0.30000000000000004",
+  "hundredths": "30"
+ },
+ {
+  "text": "1000.005",
+  "hundredths": "100001"
+ },
+ {
+  "text": "1234567.89",
+  "hundredths": "123456789"
+ },
+ {
+  "text": "99999999999.99",
+  "hundredths": "9999999999999"
+ },
+ {
+  "text": "10000000000000",
+  "hundredths": "1000000000000000"
+ },
+ {
+  "text": "10000000000000.01",
+  "hundredths": null
+ },
+ {
+  "text": "1e-06",
+  "hundredths": null
+ },
+ {
+  "text": "5e-3",
+  "hundredths": "1"
+ },
+ {
+  "text": "1.5e+21",
+  "hundredths": null
+ },
+ {
+  "text": "123.455",
+  "hundredths": "12346"
+ },
+ {
+  "text": "123.445",
+  "hundredths": "12345"
+ }
+]

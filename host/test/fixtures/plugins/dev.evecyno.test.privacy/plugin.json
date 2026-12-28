@@ -1,0 +1,16 @@
+{
+  "id": "dev.evecyno.test.privacy",
+  "name": "Fixture privacy",
+  "version": "0.0.1",
+  "engines": { "eve-cyno-api": "^1.0" },
+  "main": "index.html",
+  "color": "#3a8fff",
+  "background": true,
+  "activationEvents": ["onStartup"],
+  "permissions": {
+    "characters": "all",
+    "esi": ["esi-location.read_location.v1", "esi-location.read_online.v1"],
+    "network": ["https://data.eve-cyno.dev", "https://zkillboard.com"],
+    "logs": ["gamelogs"]
+  }
+}

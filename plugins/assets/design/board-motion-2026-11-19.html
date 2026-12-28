@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board, delta: dev.evecyno.assets, motion for the sync (proposal M11 of desktop-motion.html, artifact version 1794694839-62ec; Phase 1 board edit B6, drawn 2026-11-18).
+ Not ported. Assets' tests pin its own boards; this board does not replace them. The block between "<style>\n" and the "board scaffolding" marker is ported into plugins/assets/static/style.css (scripts/port-css.mjs, BOARDS) as one new group.
+Everything between "<style>\n" and "board scaffolding only (bd-*)" is the delta, in the plugin's own names: tokens on .as, the three levels, four keyframes, the status, row and progress rules and the rescoped blanket kill. The first <style> (the base, board only) repeats rules of the plugin unchanged, board only, so the demo has something to move.
+Plugin pages get no host CSS: the tokens are the plugin's own copies of --dur-1, --dur-2, --dur-mark and --motion of tokens.css; every host name is replaced (mo-in > as-in, mo-mark > as-mark, --dur-1 > --as-dur-1, and so on); the rules are those of lines 189-196 of desktop-motion.html.
+Levels: the plugin reads the resolved level from data-motion="full|reduced|off" on .as (the host's eveCyno.theme value; the plugin writes it, as it writes data-scheme and data-density). With no data-motion the system setting decides (the @media rules): Reduced.
+  Full: the status line fades to its new text (120 ms) when the state changes (Syncing, Synced, needs attention, trouble), never for the counts inside one state; a row that is new or changed after a sync fades in (120 ms) and carries a 2 px edge mark for 1.2 s (it holds 660 ms and fades 540 ms); a progress bar with a known end grows by scaleX (180 ms).
+  Reduced: the same fades (120 ms) and the same mark (nothing in it travels); the bar jumps. Off: no mark, no fade, text and bar at once.
+Cost class: Compositor (opacity on a pseudo-element, scaleX on the bar). Only rows inside the virtual list's viewport get a mark.
+Demo: one pane per level; each has its own Sync now button; nothing plays by itself. The board's own script builds the markup the plugin emits and plays the steps. All text is example text.
+Classes used (as-*): as as-status as-sline as-row as-cell as-prog (rules and demo markup, as the plugin)
+data-t hooks (tests select these): none new (the rules select classes only)
+data-state values: wait busy bad (on .as-prog, as the plugin; wait and busy are not scaled)
+Other data attributes: data-motion (full reduced off) on .as, new; data-rev (a b) on .as-sline, new; data-new (a b) on .as-row, new; --as-x (0..1) on the .as-prog > i, new
+Writers: every writer of a known-end bar must set --as-x (done / total, 0 to 1) on the existing .as-prog > i and drop its inline width, or the bar draws empty: firstrun.ts:97 rebuilds the bar and writes width:N% today; keep the <i> and set the property.
+Port (scripts/port-css.mjs): this board joins BOARDS after the last one; its second <style> is the source. It redefines selectors of the shared base on purpose, so list them in OVERRIDES for this board: .as, .as-pend, .as-chev .as-ico, .as-prog[data-state="busy"]>i. It also retires three lines of that base, to delete there: style.css:100 (the chevron's transition .12s), :168 (the unconditional busy-bar reduced-motion block) and :177 (the unconditional blanket kill, which would still beat the levels at Full if it stayed).
+Sticky header: .as-head (div.as-row.as-head, style.css:85) is position:sticky in the product, and the delta must not override it. The edge mark needs a positioned row only for the ::before, so position:relative sits on .as-row[data-new], not on .as-row (an unscoped .as-row rule has the same specificity as .as-head and comes later, so it would make the column header scroll away). The base copy above has no .as-head and is left as it is.
+Carry: dark only: the delta adds no colour.
+Board only (not ported): classes bd-*, [data-bd-theme] blocks, the first <style> (the base), the board script.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assets motion</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Board only, not ported: the base rules this motion delta sits on. Copied unchanged from plugins/assets/static/style.css (the groups status, list and progress), so the demo draws as the plugin does. */
+.as{--as-row-h:28px;--as-line-soft:color-mix(in srgb,var(--as-line) 55%,transparent);position:relative;display:flex;flex-direction:column;width:100%;min-width:0;overflow:hidden;box-sizing:border-box;background:var(--as-bg);color:var(--as-text);font:13px/1.4 var(--as-font-body);border:1px solid var(--as-line)}
+.as *,.as *::before,.as *::after{box-sizing:border-box}
+.as-status{position:relative;display:flex;flex-direction:column;gap:2px;padding:6px 12px;border-bottom:1px solid var(--as-line);background:var(--as-bg);font:12px/1.45 var(--as-font-mono);color:var(--as-text-muted);font-variant-numeric:tabular-nums}
+.as-sline{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.as-row{display:grid;grid-template-columns:var(--as-cols);align-items:center;gap:0 12px;height:var(--as-row-h);padding:0 12px;border-bottom:1px solid var(--as-line-soft)}
+.as-cell{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.as-cell[data-num]{text-align:right;font:12px var(--as-font-mono)}
+.as-prog{position:relative;width:100%;height:4px;border-radius:2px;background:var(--as-line);overflow:hidden}
+.as-prog>i{display:block;height:100%;background:var(--as-own)}
+.as-prog[data-state="wait"]>i{width:100%;background:repeating-linear-gradient(90deg,var(--as-raised) 0 6px,transparent 6px 12px)}
+.as-prog[data-state="busy"]>i{width:100%;background:repeating-linear-gradient(90deg,var(--as-own) 0 6px,transparent 6px 12px);background-size:24px 100%;animation:as-busy 1s linear infinite}
+@keyframes as-busy{to{background-position:24px 0}}
+.as-pbox{padding:8px 12px;border-bottom:1px solid var(--as-line)}
+.as-pend{display:inline-block;width:52px;height:8px;border-radius:2px;background:linear-gradient(90deg,var(--as-raised) 30%,var(--as-line) 50%,var(--as-raised) 70%);background-size:220% 100%;animation:as-sh 1.4s linear infinite}
+@keyframes as-sh{to{background-position:-220% 0}}
+.as-chev{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;color:var(--as-text-muted)}
+.as-chev .as-ico{width:14px;height:14px;transition:transform .12s}
+.as-row[aria-expanded="true"] .as-chev .as-ico{transform:rotate(90deg)}
+.as-ico{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<style>
+/* ===== plugin CSS (ported byte for byte): reads only --as-*. Delta of 2026-11-18: motion for M11 (the status line, the rows a sync changed, the progress bar), tokens and levels under the as- prefix. ===== */
+.as{--as-dur-1:120ms;--as-dur-2:180ms;--as-dur-mark:1200ms;--as-motion:1;--as-loop:running}
+.as[data-motion="reduced"]{--as-motion:0;--as-dur-1:120ms;--as-dur-2:120ms;--as-dur-mark:1200ms;--as-loop:paused}
+.as[data-motion="off"]{--as-motion:0;--as-dur-1:0ms;--as-dur-2:0ms;--as-dur-mark:0ms;--as-loop:paused}
+@media (prefers-reduced-motion:reduce){.as:not([data-motion]){--as-motion:0;--as-dur-2:120ms;--as-loop:paused}}
+@keyframes as-in{from{opacity:0}}
+@keyframes as-in-b{from{opacity:0}}
+@keyframes as-mark{0%,55%{opacity:1}100%{opacity:0}}
+@keyframes as-mark-b{0%,55%{opacity:1}100%{opacity:0}}
+.as-sline[data-rev]{animation:as-in var(--as-dur-1) linear}
+.as-sline[data-rev="b"]{animation-name:as-in-b}
+.as-row[data-new]{position:relative;animation:as-in var(--as-dur-1) linear}
+.as-row[data-new]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--as-own);opacity:0;animation:as-mark var(--as-dur-mark) linear}
+.as-row[data-new="b"]::before{animation-name:as-mark-b}
+/* a bar with a known end grows by scaleX (the writers set --as-x, done / total, 0 to 1); the wait and busy bars keep their own look and are not scaled */
+.as-prog:not([data-state="wait"],[data-state="busy"])>i{width:100%;transform-origin:0 50%;transform:scaleX(var(--as-x,0));transition:transform calc(var(--as-dur-2)*var(--as-motion)) linear}
+/* the other loops and fixed-time transitions follow the level too (the blanket kill below no longer stops them at Off): the pending skeleton (style.css:111), the busy bar (:166) and the chevron turn (:100). Loops run only at Full. */
+.as-pend{animation-play-state:var(--as-loop)}
+.as-prog[data-state="busy"]>i{animation-play-state:var(--as-loop)}
+.as-chev .as-ico{transition:transform calc(var(--as-dur-1)*var(--as-motion)) linear}
+/* the busy bar at Reduced and Off keeps the static look the system setting gave it (a short bar and an ellipsis), so a stopped stripe never reads as done. Replaces style.css:168 (delete it): the same two rules, keyed on the level; with no level the system setting decides. */
+.as[data-motion="reduced"] .as-prog[data-state="busy"]>i,.as[data-motion="off"] .as-prog[data-state="busy"]>i{width:40%}
+.as[data-motion="reduced"] .as-prog[data-state="busy"]::after,.as[data-motion="off"] .as-prog[data-state="busy"]::after{content:"…";position:absolute;right:0;top:-9px;font-size:12px;line-height:1;color:var(--as-text-dim)}
+@media (prefers-reduced-motion:reduce){.as:not([data-motion]) .as-prog[data-state="busy"]>i{animation:none;width:40%}.as:not([data-motion]) .as-prog[data-state="busy"]::after{content:"…";position:absolute;right:0;top:-9px;font-size:12px;line-height:1;color:var(--as-text-dim)}}
+/* Replaces style.css:177 (delete it): the blanket reduced-motion kill now applies only while no level is set; with a level, the tokens decide */
+@media (prefers-reduced-motion:reduce){.as:not([data-motion]) *,.as:not([data-motion]) *::before,.as:not([data-motion]) *::after{transition:none!important;animation:none!important}}
+
+/* ===== board scaffolding only (bd-*): not ported ===== */
+*{box-sizing:border-box}
+html,body{height:auto}
+html{background:#0d1017}
+body{margin:0;padding:28px 24px 60px;background:#0d1017;color:#c9d3e3;font:14px/1.5 system-ui,sans-serif}
+.bd-head{max-width:1000px;margin:0 auto 24px}
+.bd-head .eb{font:600 11px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:#8ea0bd}
+.bd-head h1{margin:6px 0 6px;font:600 24px/1.2 system-ui,sans-serif;color:#f1f5fb}
+.bd-head p{margin:0;color:#a9b6cc;max-width:760px}
+.bd-board{max-width:1000px;margin:0 auto 36px}
+.bd-cap{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-bottom:8px}
+.bd-cap b{color:#f1f5fb;font-weight:600}
+.bd-cap span{color:#9fb0c9;font-size:13px}
+.bd-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
+.bd-play{height:26px;padding:0 10px;border:1px solid #2a3340;border-radius:6px;background:#141a24;color:#e8eef7;font:500 12px/1 system-ui,sans-serif;cursor:pointer}
+.bd-play:hover{border-color:#8fd3f0}
+.bd-play:focus-visible{outline:2px solid #8fd3f0;outline-offset:2px}
+.bd-lbl{color:#9fb0c9;font-size:12.5px}
+.bd-frame{max-width:100%;border:1px solid #2a3340;border-radius:8px;overflow:hidden}
+.bd-multi{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.bd-cell{min-width:0;max-width:100%}
+.bd-note{margin:0 0 10px;color:#a9b6cc;font-size:13px;max-width:900px}
+.bd-tbl{display:grid;grid-template-columns:130px minmax(0,1fr);border:1px solid #2a3340;border-radius:6px;overflow:hidden;font-size:13px;max-width:1000px}
+.bd-tbl > div{padding:6px 10px;border-top:1px solid #1d2531;min-width:0;overflow-wrap:anywhere}
+.bd-tbl > .bd-th{border-top:0;background:#141a24;color:#9fb0c9;font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+.bd-tbl .bd-m,.bd-mono{font-family:ui-monospace,monospace;font-size:12px;color:#8fd3f0}
+.bd-frame[data-bd-theme="dark"]{--as-bg:#0b0f17;--as-surface:#121a28;--as-raised:#1b2638;--as-line:#2a3a55;--as-text:#e8eef7;--as-text-muted:#8595b0;--as-text-dim:#7e8da9;--as-bad:#ff5b6a;--as-warn:#ffb84d;--as-own:#5fd0a8;--as-cols:minmax(0,1fr) 80px 200px;--as-font-display:"Space Grotesk", system-ui, sans-serif;--as-font-body:"Space Grotesk", system-ui, sans-serif;--as-font-mono:"JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;color-scheme:dark}
+</style></head>
+<body>
+<header class="bd-head"><div class="eb">Plugin delta board &middot; dev.evecyno.assets</div><h1>Assets: motion (M11)</h1><p>The status line fades on a change of state; rows a sync changed carry an edge mark for 1.2 s; a bar with a known end grows by scaleX. One pane per level. Sample text only.</p></header>
+<section class="bd-board" id="as-levels"><div class="bd-cap"><b>M11 &middot; sync, three levels</b><span>press Sync now in each pane; nothing plays by itself</span></div>
+<div class="bd-multi">
+<div class="bd-cell"><p class="bd-lbl"><b>Full</b> &middot; the line fades on a change of state; changed rows fade in and carry the mark for 1.2 s; the bar grows</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="sync">Sync now</button><button type="button" class="bd-play" data-play="exp">Expand the first row</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:520px"><div class="as" data-motion="full"><div class="as-status" role="status"><p class="as-sline" style="margin:0">Synced at 13:20 &middot; 3 characters &middot; next update about 14:20</p></div><div class="as-pbox"><div class="as-prog" aria-hidden="true"><i style="--as-x:1"></i></div></div><div class="as-pbox" style="display:flex;gap:12px;align-items:center"><div class="as-prog" data-state="busy" style="flex:1" aria-hidden="true"><i></i></div><span class="as-pend" aria-hidden="true"></span></div><div class="as-rows"><div class="as-row" aria-expanded="false"><span class="as-cell"><span class="as-chev"><svg class="as-ico" viewBox="0 0 24 24" aria-hidden="true" width="14" height="14"><path d="M9 6l6 6-6 6"/></svg></span> Tritanium</span><span class="as-cell" data-num>412,000</span><span class="as-cell">Jita IV - Moon 4</span></div><div class="as-row"><span class="as-cell">Nanite Repair Paste</span><span class="as-cell" data-num>1,180</span><span class="as-cell">Jita IV - Moon 4</span></div><div class="as-row"><span class="as-cell">Hobgoblin II</span><span class="as-cell" data-num>25</span><span class="as-cell">1DQ1-A, Gila</span></div><div class="as-row"><span class="as-cell">Scourge Rage Heavy Missile</span><span class="as-cell" data-num>8,000</span><span class="as-cell">1DQ1-A, Gila</span></div><div class="as-row"><span class="as-cell">Warp Scrambler II</span><span class="as-cell" data-num>4</span><span class="as-cell">Amarr VIII</span></div></div></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Reduced</b> &middot; the same fades and mark; the bar jumps</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="sync">Sync now</button><button type="button" class="bd-play" data-play="exp">Expand the first row</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:520px"><div class="as" data-motion="reduced"><div class="as-status" role="status"><p class="as-sline" style="margin:0">Synced at 13:20 &middot; 3 characters &middot; next update about 14:20</p></div><div class="as-pbox"><div class="as-prog" aria-hidden="true"><i style="--as-x:1"></i></div></div><div class="as-pbox" style="display:flex;gap:12px;align-items:center"><div class="as-prog" data-state="busy" style="flex:1" aria-hidden="true"><i></i></div><span class="as-pend" aria-hidden="true"></span></div><div class="as-rows"><div class="as-row" aria-expanded="false"><span class="as-cell"><span class="as-chev"><svg class="as-ico" viewBox="0 0 24 24" aria-hidden="true" width="14" height="14"><path d="M9 6l6 6-6 6"/></svg></span> Tritanium</span><span class="as-cell" data-num>412,000</span><span class="as-cell">Jita IV - Moon 4</span></div><div class="as-row"><span class="as-cell">Nanite Repair Paste</span><span class="as-cell" data-num>1,180</span><span class="as-cell">Jita IV - Moon 4</span></div><div class="as-row"><span class="as-cell">Hobgoblin II</span><span class="as-cell" data-num>25</span><span class="as-cell">1DQ1-A, Gila</span></div><div class="as-row"><span class="as-cell">Scourge Rage Heavy Missile</span><span class="as-cell" data-num>8,000</span><span class="as-cell">1DQ1-A, Gila</span></div><div class="as-row"><span class="as-cell">Warp Scrambler II</span><span class="as-cell" data-num>4</span><span class="as-cell">Amarr VIII</span></div></div></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Off</b> &middot; no mark, no fade; text and bar at once</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="sync">Sync now</button><button type="button" class="bd-play" data-play="exp">Expand the first row</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:520px"><div class="as" data-motion="off"><div class="as-status" role="status"><p class="as-sline" style="margin:0">Synced at 13:20 &middot; 3 characters &middot; next update about 14:20</p></div><div class="as-pbox"><div class="as-prog" aria-hidden="true"><i style="--as-x:1"></i></div></div><div class="as-pbox" style="display:flex;gap:12px;align-items:center"><div class="as-prog" data-state="busy" style="flex:1" aria-hidden="true"><i></i></div><span class="as-pend" aria-hidden="true"></span></div><div class="as-rows"><div class="as-row" aria-expanded="false"><span class="as-cell"><span class="as-chev"><svg class="as-ico" viewBox="0 0 24 24" aria-hidden="true" width="14" height="14"><path d="M9 6l6 6-6 6"/></svg></span> Tritanium</span><span class="as-cell" data-num>412,000</span><span class="as-cell">Jita IV - Moon 4</span></div><div class="as-row"><span class="as-cell">Nanite Repair Paste</span><span class="as-cell" data-num>1,180</span><span class="as-cell">Jita IV - Moon 4</span></div><div class="as-row"><span class="as-cell">Hobgoblin II</span><span class="as-cell" data-num>25</span><span class="as-cell">1DQ1-A, Gila</span></div><div class="as-row"><span class="as-cell">Scourge Rage Heavy Missile</span><span class="as-cell" data-num>8,000</span><span class="as-cell">1DQ1-A, Gila</span></div><div class="as-row"><span class="as-cell">Warp Scrambler II</span><span class="as-cell" data-num>4</span><span class="as-cell">Amarr VIII</span></div></div></div></div></div>
+</div></section>
+<section class="bd-board" id="as-rules"><div class="bd-cap"><b>Rules</b><span>what the port adds</span></div>
+<div class="bd-tbl"><div class="bd-th">Rule</div><div class="bd-th">Reads</div>
+<div class="bd-m">.as-sline[data-rev]</div><div>animation <span class="bd-mono">as-in</span> over <span class="bd-mono">--as-dur-1</span>, linear; the <span class="bd-mono">b</span> twin restarts it; the plugin flips <span class="bd-mono">data-rev</span> only when the state changes, never for counts</div>
+<div class="bd-m">.as-row[data-new]</div><div>animation <span class="bd-mono">as-in</span> over <span class="bd-mono">--as-dur-1</span></div>
+<div class="bd-m">.as-row[data-new]::before</div><div>2 px edge mark, animation <span class="bd-mono">as-mark</span> over <span class="bd-mono">--as-dur-mark</span> (1200 ms: holds 660, fades 540; 0 at Off, so no mark)</div>
+<div class="bd-m">.as-prog &gt; i</div><div>width 100 %, <span class="bd-mono">transform: scaleX(var(--as-x))</span>, transition over <span class="bd-mono">--as-dur-2 &times; --as-motion</span> (180 ms, at once at Reduced and Off). Not for <span class="bd-mono">data-state</span> wait or busy.</div>
+<div class="bd-m">Loops and fixed times</div><div>The pending skeleton and the busy bar take <span class="bd-mono">--as-loop</span> (they run only at Full); the chevron turn moves over <span class="bd-mono">--as-dur-1 &times; --as-motion</span>. At Reduced and Off the busy bar shows a short bar and an ellipsis instead of a paused stripe. Replaces style.css:100 and :168.</div>
+<div class="bd-m">Blanket kill</div><div>Replaces <span class="bd-mono">style.css:177</span> (delete it). The rule that stops every animation and transition under <span class="bd-mono">prefers-reduced-motion</span> now applies only to a root with no <span class="bd-mono">data-motion</span>.</div>
+<div class="bd-m">Waits</div><div>No motion level changes a wait. Nothing here waits for an animationend; the plugin clears the mark by timer (1300 ms).</div>
+</div></section>
+<script>
+/* ===== board script (board only): plays the demos ===== */
+(function(){
+'use strict';
+var T=new WeakMap();
+function later(c,fn,t){var a=T.get(c)||[];a.push(setTimeout(fn,t));T.set(c,a)}
+function stop(c){(T.get(c)||[]).forEach(clearTimeout);T.set(c,[])}
+function $(s,r){return (r||document).querySelector(s)}
+function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))}
+function html(h){var t=document.createElement('template');t.innerHTML=h;return t.content}
+/* restart a fade on an element that stays in the DOM: flip data-rev between a and b */
+function rev(el){el.setAttribute('data-rev',el.getAttribute('data-rev')==='a'?'b':'a')}
+var ROWS='<div class="as-row" aria-expanded="false"><span class="as-cell"><span class="as-chev"><svg class="as-ico" viewBox="0 0 24 24" aria-hidden="true" width="14" height="14"><path d="M9 6l6 6-6 6"/></svg></span> Tritanium</span><span class="as-cell" data-num>412,000</span><span class="as-cell">Jita IV - Moon 4</span></div><div class="as-row"><span class="as-cell">Nanite Repair Paste</span><span class="as-cell" data-num>1,180</span><span class="as-cell">Jita IV - Moon 4</span></div><div class="as-row"><span class="as-cell">Hobgoblin II</span><span class="as-cell" data-num>25</span><span class="as-cell">1DQ1-A, Gila</span></div><div class="as-row"><span class="as-cell">Scourge Rage Heavy Missile</span><span class="as-cell" data-num>8,000</span><span class="as-cell">1DQ1-A, Gila</span></div><div class="as-row"><span class="as-cell">Warp Scrambler II</span><span class="as-cell" data-num>4</span><span class="as-cell">Amarr VIII</span></div>';
+var NEWROW='<div class="as-row" data-new="a"><span class="as-cell">Caldari Navy Antimatter Charge M</span><span class="as-cell" data-num>2,400</span><span class="as-cell">Jita IV - Moon 4</span></div>';
+function sync(cell){
+  var line=$('.as-sline',cell),rows=$('.as-rows',cell),bar=$('.as-prog > i',cell);
+  var ticks=['Syncing 1 of 3 characters \u00b7 Aster Quill: assets page 1 of 4','Syncing 1 of 3 characters \u00b7 Aster Quill: assets page 3 of 4','Syncing 2 of 3 characters \u00b7 Bryn Tolvar: assets page 2 of 2','Syncing 3 of 3 characters \u00b7 Cale Morrow: assets page 1 of 1'];
+  stop(cell);rows.replaceChildren(html(ROWS));bar.style.setProperty('--as-x','0');
+  line.textContent=ticks[0];rev(line);                  /* a change of state: Synced to Syncing */
+  ticks.slice(1).forEach(function(t,i){later(cell,function(){line.textContent=t},450*(i+1))});   /* counts inside one state: no motion */
+  [0.25,0.5,0.75,1].forEach(function(x,i){later(cell,function(){bar.style.setProperty('--as-x',String(x))},450*i)});
+  later(cell,function(){
+    var r=$$('.as-row',rows);
+    line.textContent='Synced at 14:20 \u00b7 3 characters \u00b7 next update about 15:20';rev(line);
+    $('[data-num]',r[1]).textContent='1,240';r[1].setAttribute('data-new','a');
+    $('[data-num]',r[3]).textContent='6,500';r[3].setAttribute('data-new','a');
+    r[1].after(html(NEWROW));
+    later(cell,function(){$$('[data-new]',rows).forEach(function(x){x.removeAttribute('data-new')})},1300);
+  },450*ticks.length);
+}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-play]');if(!b)return;var c=b.closest('.bd-cell');if(!c)return;if(b.getAttribute('data-play')==='exp'){var r=$('.as-row',c);r.setAttribute('aria-expanded',r.getAttribute('aria-expanded')==='true'?'false':'true')}else sync(c)});
+})();
+</script>
+</body></html>

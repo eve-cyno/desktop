@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "ES2023", "module": "ES2022", "moduleResolution": "bundler", "outDir": "build", "rootDir": "../..",
+    "strict": true, "skipLibCheck": true, "types": ["node"], "typeRoots": ["../../host/node_modules/@types"],
+    "paths": {
+      "@eve-cyno/plugin-api": ["../../packages/plugin-api/src/index.ts"], "@eve-cyno/store-core/*": ["../../packages/store-core/src/*"],
+      "@eve-cyno/host/tokenbucket.js": ["../../host/src/tokenbucket.ts"], "@eve-cyno/host/typeicons.js": ["../../host/src/typeicons.ts"]
+    }
+  },
+  "include": ["src", "test"]
+}

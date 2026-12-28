@@ -1,0 +1,9 @@
+{
+  "id": "dev.evecyno.wasmoff",
+  "name": "Fixture wasm off",
+  "version": "0.0.1",
+  "engines": { "eve-cyno-api": "^1.30" },
+  "main": "index.html",
+  "permissions": { "characters": "none", "fit": true, "overlays": true, "network": ["https://wasm-origin.test"] },
+  "contributes": { "overlays": [{ "id": "probe", "entry": "overlay.html" }] }
+}

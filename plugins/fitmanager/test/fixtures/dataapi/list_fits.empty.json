@@ -1,0 +1,4 @@
+{
+  "_note": "NOT VERIFIED. A synthetic list_fits answer with no match: ok true, empty fits. The real wording of the text is unknown.",
+  "result": { "ok": true, "tool": "list_fits", "text": "NO FITS FOUND", "data": { "total": 0, "fits": [] }, "attribution": [] }
+}

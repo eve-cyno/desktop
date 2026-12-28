@@ -1,0 +1,1067 @@
+{
+  "id": "dev.evecyno.assets",
+  "name": "Assets",
+  "version": "0.8.0",
+  "engines": {
+    "eve-cyno-api": "^1.28"
+  },
+  "esiCompatibilityDate": "2026-08-18",
+  "main": "main.html",
+  "activationEvents": [
+    "onStartup"
+  ],
+  "background": true,
+  "suspendUnderPressure": true,
+  "icon": "box",
+  "description": "Everything your characters own: where it is and what it is worth. Item lists stay on this computer; AI Chat gets only Industry's plans, never what you hold.",
+  "permissions": {
+    "characters": "all",
+    "esi": [
+      "esi-assets.read_assets.v1",
+      "esi-wallet.read_character_wallet.v1",
+      "esi-universe.read_structures.v1",
+      "esi-markets.read_character_orders.v1",
+      "esi-contracts.read_character_contracts.v1",
+      "esi-industry.read_character_jobs.v1"
+    ],
+    "optional": {
+      "esi": [
+        "esi-characters.read_corporation_roles.v1",
+        "esi-assets.read_corporation_assets.v1",
+        "esi-corporations.read_divisions.v1",
+        "esi-markets.read_corporation_orders.v1",
+        "esi-industry.read_corporation_jobs.v1",
+        "esi-wallet.read_corporation_wallets.v1",
+        "esi-characters.read_blueprints.v1",
+        "esi-corporations.read_blueprints.v1",
+        "esi-markets.structure_markets.v1"
+      ]
+    },
+    "database": {
+      "quotaMB": 1024
+    },
+    "data": [
+      "sde.types",
+      "sde.universe",
+      "market.hubs"
+    ],
+    "files": true
+  },
+  "contributes": {
+    "commands": [
+      {
+        "id": "sync-now",
+        "title": "Assets: sync now"
+      },
+      {
+        "id": "sync-report",
+        "title": "Assets: save sync report"
+      }
+    ],
+    "statusItems": [
+      {
+        "id": "sync",
+        "title": "Assets sync"
+      }
+    ],
+    "tile": {
+      "action": {
+        "command": "sync-now",
+        "label": "Sync now"
+      }
+    },
+    "settings": {
+      "type": "object",
+      "title": "Assets",
+      "properties": {
+        "syncPaused": {
+          "type": "boolean",
+          "title": "Pause background sync",
+          "description": "Assets keeps showing what it has and reads nothing new from ESI.",
+          "default": false
+        },
+        "priceStaleHours": {
+          "type": "integer",
+          "title": "Prices count as stale after",
+          "minimum": 2,
+          "maximum": 72,
+          "default": 6,
+          "x-unit": "hours"
+        },
+        "searchOnEnter": {
+          "type": "boolean",
+          "title": "Search only when I press Enter",
+          "description": "For very large lists: typing does not filter until you press Enter.",
+          "default": false
+        },
+        "startView": {
+          "type": "string",
+          "title": "Open on",
+          "enum": [
+            "last",
+            "items",
+            "tree",
+            "worth"
+          ],
+          "x-enumLabels": [
+            "Where I left off",
+            "Items",
+            "Tree",
+            "Worth"
+          ],
+          "default": "last"
+        },
+        "timeBasis": {
+          "type": "string",
+          "title": "Show times in",
+          "description": "Pointing at a time shows it in both. CSV files always use UTC.",
+          "enum": [
+            "local",
+            "utc"
+          ],
+          "x-enumLabels": [
+            "Local time",
+            "EVE time (UTC)"
+          ],
+          "default": "local"
+        },
+        "shareOwned": {
+          "type": "boolean",
+          "title": "Share totals with other plugins",
+          "description": "Plugins you allowed to use Assets can ask how many of each item your characters own and what they are worth. They never learn where things are.",
+          "default": true
+        },
+        "shareStock": {
+          "type": "boolean",
+          "title": "Share stock at places with Industry",
+          "description": "Industry can see item quantities at every place. It asks only for the places you tick in its wizard. With AI Chat it shares only the plan: project names and revisions, step names, plan targets, plan totals worked out as if nothing were in stock and without the system cost index, build or supply for each step and who made each choice (you, the default or Assist), the ME and TE the plan uses (plan input), the per-run material and time factors with their structure and rig terms, the facility kind (structure or NPC), stage and job progress counts, finish hours, how many proposals are pending, and how many steps an Assist run places and how many whole hours sooner or later it finishes. It never shares the items or quantities you hold, which blueprints you own, job rows, characters, locations, skills or slots.",
+          "default": true
+        },
+        "shareIndustry": {
+          "type": "boolean",
+          "title": "Share blueprints and jobs with Industry",
+          "description": "Industry sees your blueprints (ME, TE, runs) and your industry jobs, so it can tick off steps. With AI Chat it shares only the plan: project names and revisions, step names, plan targets, plan totals worked out as if nothing were in stock and without the system cost index, build or supply for each step and who made each choice (you, the default or Assist), the ME and TE the plan uses (plan input), the per-run material and time factors with their structure and rig terms, the facility kind (structure or NPC), stage and job progress counts, finish hours, how many proposals are pending, and how many steps an Assist run places and how many whole hours sooner or later it finishes. It never shares the items or quantities you hold, which blueprints you own, job rows, characters, locations, skills or slots.",
+          "default": true
+        },
+        "shareCorp": {
+          "type": "boolean",
+          "title": "Share corporation data with Industry",
+          "description": "Industry also sees your corporation's hangars, blueprints and jobs that Assets reads with your roles. The roles each one needs: Director for hangars and blueprints, Factory Manager for jobs. With AI Chat it shares no corporation data beyond the job progress counts and the Assist finish change, which may include corporation jobs.",
+          "default": false
+        }
+      }
+    },
+    "services": [
+      {
+        "id": "assets.owned",
+        "version": "1.0.0",
+        "methods": {
+          "status": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "characterIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "uniqueItems": true
+                }
+              }
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ready": {
+                  "type": "boolean"
+                },
+                "characters": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "asOf": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "ready",
+                "characters",
+                "complete",
+                "asOf"
+              ]
+            }
+          },
+          "owned": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "characterIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "uniqueItems": true
+                },
+                "typeIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "minItems": 1,
+                  "maxItems": 1000,
+                  "uniqueItems": true
+                },
+                "by": {
+                  "type": "string",
+                  "enum": [
+                    "total",
+                    "owner"
+                  ]
+                }
+              },
+              "required": [
+                "typeIds"
+              ]
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "asOf": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "characters": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "typeId": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "quantity": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "owners": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "characterId": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "quantity": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "characterId",
+                            "quantity"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "typeId",
+                      "quantity"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "asOf",
+                "characters",
+                "complete",
+                "items"
+              ]
+            }
+          },
+          "worth": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "characterIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "uniqueItems": true
+                },
+                "by": {
+                  "type": "string",
+                  "enum": [
+                    "total",
+                    "owner"
+                  ]
+                }
+              }
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "asOf": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "characters": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "priceAsOf": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "total": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "coverage": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "owners": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "characterId": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "total": {
+                        "type": "number"
+                      },
+                      "coverage": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "characterId",
+                      "total",
+                      "coverage"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "asOf",
+                "priceAsOf",
+                "characters",
+                "complete",
+                "total",
+                "coverage"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "assets.stock",
+        "version": "1.1.0",
+        "methods": {
+          "stockAt": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "typeIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "minItems": 1,
+                  "maxItems": 1000,
+                  "uniqueItems": true
+                },
+                "places": {
+                  "type": "array",
+                  "maxItems": 100,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "place",
+                          "system",
+                          "region"
+                        ]
+                      },
+                      "id": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id"
+                    ]
+                  }
+                },
+                "holders": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "char",
+                      "corp"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "uniqueItems": true
+                },
+                "characterIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "typeIds"
+              ]
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "asOf": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "asOfByOwner": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 25
+                  },
+                  "additionalProperties": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  }
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "typeId": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "placeId": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "holder": {
+                        "type": "string",
+                        "enum": [
+                          "char",
+                          "corp"
+                        ]
+                      },
+                      "ownerKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 25
+                      },
+                      "flagClass": {
+                        "type": "string",
+                        "enum": [
+                          "hangar",
+                          "container",
+                          "ship",
+                          "deliveries",
+                          "corp-division-1",
+                          "corp-division-2",
+                          "corp-division-3",
+                          "corp-division-4",
+                          "corp-division-5",
+                          "corp-division-6",
+                          "corp-division-7"
+                        ]
+                      },
+                      "quantity": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "typeId",
+                      "placeId",
+                      "holder",
+                      "ownerKey",
+                      "flagClass",
+                      "quantity"
+                    ]
+                  }
+                },
+                "corp": {
+                  "type": "string",
+                  "enum": [
+                    "shared",
+                    "sharing-off",
+                    "none"
+                  ]
+                }
+              },
+              "required": [
+                "asOf",
+                "rows"
+              ]
+            }
+          },
+          "places": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "holders": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "char",
+                      "corp"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "uniqueItems": true
+                },
+                "characterIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "uniqueItems": true
+                }
+              }
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "asOf": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "placeId": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 4096
+                      },
+                      "systemId": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "station",
+                          "system",
+                          "structure",
+                          "no_access",
+                          "named",
+                          "unknown"
+                        ]
+                      },
+                      "holderKinds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "char",
+                            "corp"
+                          ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 2,
+                        "uniqueItems": true
+                      }
+                    },
+                    "required": [
+                      "placeId",
+                      "name",
+                      "systemId",
+                      "kind",
+                      "holderKinds"
+                    ]
+                  }
+                },
+                "corp": {
+                  "type": "string",
+                  "enum": [
+                    "shared",
+                    "sharing-off",
+                    "none"
+                  ]
+                }
+              },
+              "required": [
+                "asOf",
+                "places"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "assets.industry",
+        "version": "1.1.0",
+        "methods": {
+          "blueprints": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "characterIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "uniqueItems": true
+                },
+                "holders": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "char",
+                      "corp"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "uniqueItems": true
+                },
+                "typeIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "minItems": 1,
+                  "maxItems": 1000,
+                  "uniqueItems": true
+                }
+              }
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "asOf": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "typeId": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "original",
+                          "copy"
+                        ]
+                      },
+                      "quantity": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "me": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "te": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "placeId": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "holder": {
+                        "type": "string",
+                        "enum": [
+                          "char",
+                          "corp"
+                        ]
+                      },
+                      "ownerKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 25
+                      },
+                      "itemKey": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 20
+                      }
+                    },
+                    "required": [
+                      "typeId",
+                      "kind",
+                      "quantity",
+                      "me",
+                      "te",
+                      "runs",
+                      "placeId",
+                      "holder",
+                      "ownerKey",
+                      "itemKey"
+                    ]
+                  }
+                },
+                "corp": {
+                  "type": "string",
+                  "enum": [
+                    "shared",
+                    "sharing-off",
+                    "none"
+                  ]
+                }
+              },
+              "required": [
+                "asOf",
+                "rows"
+              ]
+            }
+          },
+          "jobs": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "activeOnly": {
+                  "type": "boolean"
+                },
+                "characterIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "uniqueItems": true
+                },
+                "holders": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "char",
+                      "corp"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "uniqueItems": true
+                },
+                "sinceMs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              }
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "asOf": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "jobId": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "activity": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "blueprintTypeId": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "productTypeId": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "licensedRuns": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                      },
+                      "startAt": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "endAt": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "completedAt": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "successfulRuns": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "facilityId": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "placeId": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "holder": {
+                        "type": "string",
+                        "enum": [
+                          "char",
+                          "corp"
+                        ]
+                      },
+                      "ownerKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 25
+                      },
+                      "installedByCountedCharacter": {
+                        "type": "boolean"
+                      },
+                      "installerId": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "jobId",
+                      "activity",
+                      "blueprintTypeId",
+                      "productTypeId",
+                      "runs",
+                      "licensedRuns",
+                      "status",
+                      "startAt",
+                      "endAt",
+                      "facilityId",
+                      "placeId",
+                      "holder",
+                      "ownerKey",
+                      "installedByCountedCharacter"
+                    ]
+                  }
+                },
+                "corp": {
+                  "type": "string",
+                  "enum": [
+                    "shared",
+                    "sharing-off",
+                    "none"
+                  ]
+                }
+              },
+              "required": [
+                "asOf",
+                "rows"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+}

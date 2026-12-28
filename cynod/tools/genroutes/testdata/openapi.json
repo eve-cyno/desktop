@@ -1,0 +1,260 @@
+{
+  "components": {
+    "parameters": {
+      "ProjectID": {
+        "in": "path",
+        "name": "project_id",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/UUID"
+        }
+      }
+    },
+    "schemas": {
+      "CorporationID": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "Name": {
+        "type": "string"
+      },
+      "UUID": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "securitySchemes": {
+      "OAuth2": {
+        "flows": {
+          "authorizationCode": {
+            "scopes": {
+              "esi-alliances.read_contacts.v1": "esi-alliances.read_contacts.v1",
+              "esi-assets.read_assets.v1": "esi-assets.read_assets.v1",
+              "esi-assets.read_corporation_assets.v1": "x",
+              "esi-characters.read_corporation_roles.v1": "x",
+              "esi-corporations.read_divisions.v1": "x",
+              "esi-industry.read_corporation_jobs.v1": "x",
+              "esi-markets.read_corporation_orders.v1": "x",
+              "esi-wallet.read_corporation_wallets.v1": "x",
+              "esi-characters.read_blueprints.v1": "x",
+              "esi-corporations.read_blueprints.v1": "x",
+              "esi-characters.read_contacts.v1": "esi-characters.read_contacts.v1",
+              "esi-clones.read_clones.v1": "esi-clones.read_clones.v1",
+              "esi-clones.read_implants.v1": "esi-clones.read_implants.v1",
+              "esi-corporations.read_projects.v1": "x",
+              "esi-fittings.read_fittings.v1": "esi-fittings.read_fittings.v1",
+              "esi-fittings.write_fittings.v1": "esi-fittings.write_fittings.v1",
+              "esi-location.read_location.v1": "esi-location.read_location.v1",
+              "esi-markets.structure_markets.v1": "x",
+              "esi-planets.manage_planets.v1": "x",
+              "esi-search.search_structures.v1": "x",
+              "esi-corporations.track_members.v1": "x",
+              "esi.cosmetic.char:read": "x",
+              "esi-location.read_online.v1": "esi-location.read_online.v1",
+              "esi-location.read_ship_type.v1": "esi-location.read_ship_type.v1",
+              "esi-mail.send_mail.v1": "esi-mail.send_mail.v1",
+              "esi-skills.read_skillqueue.v1": "esi-skills.read_skillqueue.v1",
+              "esi-skills.read_skills.v1": "esi-skills.read_skills.v1",
+              "esi-ui.open_window.v1": "esi-ui.open_window.v1",
+              "esi-ui.write_waypoint.v1": "esi-ui.write_waypoint.v1",
+              "esi-wallet.read_character_wallet.v1": "esi-wallet.read_character_wallet.v1",
+              "esi.activity.char:read": "esi.activity.char:read"
+            }
+          }
+        }
+      }
+    }
+  },
+  "info": {
+    "title": "fixture",
+    "version": "2099-01-02"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/alliances/{alliance_id}/contacts": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alliance_id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "OAuth2": [
+              "esi-alliances.read_contacts.v1"
+            ]
+          }
+        ]
+      }
+    },
+    "/characters/{character_id}/fittings": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "OAuth2": [
+              "esi-fittings.read_fittings.v1"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "OAuth2": [
+              "esi-fittings.write_fittings.v1"
+            ]
+          }
+        ]
+      }
+    },
+    "/characters/{character_id}/location": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "OAuth2": [
+              "esi-location.read_location.v1"
+            ]
+          }
+        ]
+      }
+    },
+    "/characters/{character_id}/portrait": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/characters/{character_id}/skillqueue": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "OAuth2": [
+              "esi-skills.read_skillqueue.v1"
+            ]
+          }
+        ]
+      }
+    },
+    "/corporations/{corporation_id}/projects/{project_id}": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectID"
+          }
+        ],
+        "security": [
+          {
+            "OAuth2": [
+              "esi-corporations.read_projects.v1"
+            ]
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "corporation_id",
+          "schema": {
+            "$ref": "#/components/schemas/CorporationID"
+          }
+        }
+      ]
+    },
+    "/corporations/{corporation_id}/projects/{project_id}/contribution/{character_id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corporation_id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "$ref": "#/components/schemas/UUID",
+              "description": "x"
+            }
+          },
+          {
+            "in": "path",
+            "name": "character_id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "OAuth2": [
+              "esi-corporations.read_projects.v1"
+            ]
+          }
+        ]
+      }
+    },
+    "/status": {
+      "get": {}
+    },
+    "/ui/openwindow/information": {
+      "post": {
+        "security": [
+          {
+            "OAuth2": [
+              "esi-ui.open_window.v1"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

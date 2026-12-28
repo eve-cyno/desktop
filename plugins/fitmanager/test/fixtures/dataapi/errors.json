@@ -1,0 +1,8 @@
+{
+  "_note": "Synthetic data API failures. The DataApiResult { ok: false, reason, message, retryAfterSec? } envelope is the plugin API's (reasons quota, key_required, key_rejected, not_found, bad_arguments, unavailable); the message texts are made up. rate_limited is not here: dataapi.call REJECTS with code rate_limited (60 calls a minute), it never resolves.",
+  "quota": { "ok": false, "reason": "quota", "message": "The keyless trial is used up.", "retryAfterSec": 120 },
+  "quotaNoRetry": { "ok": false, "reason": "quota", "message": "The keyless trial is used up." },
+  "key_required": { "ok": false, "reason": "key_required", "message": "This tool needs a data key." },
+  "key_rejected": { "ok": false, "reason": "key_rejected", "message": "The data key was rejected." },
+  "unavailable": { "ok": false, "reason": "unavailable", "message": "The data API could not be reached." }
+}

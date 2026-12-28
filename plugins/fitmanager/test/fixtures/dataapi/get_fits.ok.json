@@ -1,0 +1,17 @@
+{
+  "_note": "NOT VERIFIED. A synthetic get_fits answer for fit_id fx-gila-001 (one fit with its EFT text). Shape of `data` is a guess (see list_fits.ok.json). The EFT body uses made-up item names.",
+  "result": {
+    "ok": true,
+    "tool": "get_fits",
+    "text": "[Gila, Synthetic Gila Alpha]\nFixture Module High\nFixture Module Mid\nFixture Module Low\n\nFixture Drone x5\n\nsource: https://example.invalid/workbench/fx-gila-001",
+    "data": {
+      "total": 1,
+      "fits": [
+        { "fit_id": "fx-gila-001", "ship_name": "Gila", "name": "Synthetic Gila Alpha", "tags": ["pve"], "source": "workbench", "source_url": "https://example.invalid/workbench/fx-gila-001", "author": "Fixture Author One", "license": "Test License 1.0",
+          "eft": "[Gila, Synthetic Gila Alpha]\nFixture Module High\nFixture Module Mid\nFixture Module Low\n\nFixture Drone x5\n",
+          "attribution": { "source": "workbench", "source_url": "https://example.invalid/workbench/fx-gila-001", "author": "Fixture Author One", "license": "Test License 1.0" } }
+      ]
+    },
+    "attribution": [ { "name": "Fixture Workbench", "url": "https://example.invalid/workbench", "license": "Test License 1.0" } ]
+  }
+}

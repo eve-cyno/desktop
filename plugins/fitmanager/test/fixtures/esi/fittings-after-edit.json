@@ -1,0 +1,16 @@
+{
+  "_note": "Synthetic ESI answer for the same character after an in-game edit: Fixture Alpha is unchanged in content but has a new fitting_id (ESI ids change on every edit), Fixture Beta got a different module (new hash, same name), Fixture Gamma is gone, Fixture Delta is new. No real character id or name. Made up ids.",
+  "status": 200,
+  "lastModified": 1793793780000,
+  "body": [
+    { "fitting_id": 700011, "name": "Fixture Alpha", "description": "first synthetic fit", "ship_type_id": 910001,
+      "items": [
+        { "type_id": 920001, "flag": "HiSlot0", "quantity": 1 }, { "type_id": 920002, "flag": "MedSlot0", "quantity": 1 },
+        { "type_id": 920003, "flag": "LoSlot0", "quantity": 1 }, { "type_id": 920004, "flag": "RigSlot0", "quantity": 1 },
+        { "type_id": 930001, "flag": "DroneBay", "quantity": 5 }, { "type_id": 940001, "flag": "Cargo", "quantity": 100 } ] },
+    { "fitting_id": 700012, "name": "Fixture Beta", "description": "", "ship_type_id": 910002,
+      "items": [ { "type_id": 920005, "flag": "HiSlot0", "quantity": 1 }, { "type_id": 920099, "flag": "MedSlot0", "quantity": 1 } ] },
+    { "fitting_id": 700013, "name": "Fixture Delta", "description": "", "ship_type_id": 910003,
+      "items": [ { "type_id": 920008, "flag": "HiSlot0", "quantity": 1 } ] }
+  ]
+}

@@ -1,0 +1,40 @@
+/* source: claude-design design-project eve-cyno/project/desktop-host-boards.css etag 1792752334308450 */
+/* EVE-CYNO desktop host, board-only helpers (round 3b, promoted 2026-10-20).
+   Draw static states on the design boards: hover, keyboard focus, the scrollbar while idle, hovered or dragged,
+   dimension lines and the board layout. Not ported: the port uses the real :hover, :focus-visible and scroll position.
+   Load after tokens.css and desktop-host.css. */
+
+/* ---------- privacy ---------- */
+.pr2.hv { background: color-mix(in srgb, var(--c-ice) 6%, transparent); box-shadow: inset 2px 0 0 var(--c-ice); margin: 0 -8px; padding-left: 8px; padding-right: 8px; } /* board only: hover or focus */
+
+/* ---------- keyboard focus: board only, draws :focus-visible (desktop-host.css has the real rules: .btn, .sel and every control) ---------- */
+.kbf { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.snav .si.kbf, .stabs span.kbf, .seg2 span.kbf, .hr.kbf, .ni.kbf, .orow.kbf, .gh.kbf, .dlg-l.kbf { outline-offset: -2px; }
+
+/* ---------- home, reorder ---------- */
+.tile.hov .tgrip, .tile.kbf .tgrip { opacity: 1; }
+.tile.hov { background: color-mix(in srgb, var(--pc, var(--c-line)) 5%, rgba(11,15,23,.78)); } /* board only: hover */
+.tile.kbf { outline: 2px solid var(--c-focus); outline-offset: 3px; } /* board only: :focus-visible */
+
+/* ---------- home and settings, the drawn scrollbar ---------- */
+.sbar { position: absolute; top: 4px; bottom: 4px; right: 2px; width: 10px; z-index: 5; pointer-events: none; border-radius: 5px; } /* board only: draws the bar */
+.sbar i { position: absolute; left: 2px; right: 2px; top: var(--t, 0px); height: var(--h, 120px); min-height: 32px; border-radius: 3px; background: var(--c-line); }
+.sbar.hv { background: color-mix(in srgb, var(--c-fg) 6%, transparent); } .sbar.hv i { left: 1px; right: 1px; background: var(--c-fg-dim); }
+.sbar.dr { background: color-mix(in srgb, var(--c-ice) 8%, transparent); } .sbar.dr i { left: 1px; right: 1px; background: var(--c-ice); box-shadow: 0 0 8px var(--c-ice-glow); }
+
+/* ---------- board layout and dimension lines ---------- */
+.r3b-pad { padding: 20px 24px; }
+.r3b-row { display: flex; gap: 24px; align-items: flex-start; }
+.r3b-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dimh, .dimv { position: absolute; z-index: 7; font: 10px var(--f-mono); letter-spacing: .08em; color: var(--c-ice); }
+.dimh { height: 0; border-top: 1px dashed var(--c-ice); } .dimh span { position: absolute; left: 50%; top: -15px; transform: translateX(-50%); white-space: nowrap; }
+.dimv { width: 0; border-left: 1px dashed var(--c-ice); } .dimv span { position: absolute; top: 50%; left: 6px; transform: translateY(-50%); white-space: nowrap; }
+
+/* ---------- Round 4 (B5b): board-only helpers (.r4-*), promoted 2026-10-23; not ported ---------- */
+.r4-frame { position: relative; border: 1px dashed var(--c-line); border-radius: var(--radius); padding: 10px 12px 12px; margin: 0 0 14px; min-width: 0; }
+.r4-frame > .lbl:first-child { display: block; margin: 0 0 8px; color: var(--c-ice); }
+.r4-frame > .slab { margin: 0; }
+.r4-lab { width: 96px; flex: none; color: var(--c-ice); }
+.r4-tip { position: absolute; z-index: 6; max-width: 280px; padding: 5px 9px; border: 1px solid var(--c-line); background: var(--c-void-2); color: var(--c-fg); font-size: 11.5px; border-radius: var(--radius); box-shadow: 0 6px 18px color-mix(in srgb, var(--c-void) 80%, transparent); }
+.r4-stage { display: flex; gap: 24px; align-items: flex-start; padding: 20px 24px; }
+.r4-stage > .r4-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }

@@ -1,0 +1,89 @@
+{
+  "id": "dev.evecyno.test.echo",
+  "name": "Fixture echo provider",
+  "version": "1.0.0",
+  "engines": {
+    "eve-cyno-api": "^1.0"
+  },
+  "main": "index.html",
+  "activationEvents": ["onService:test.echo", "onService:test.other"],
+  "contributes": {
+    "services": [
+      {
+        "id": "test.echo",
+        "version": "1.0.0",
+        "methods": {
+          "echo": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "get": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      },
+      {
+        "id": "test.other",
+        "version": "1.0.0",
+        "methods": {
+          "get": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    ]
+  }
+}

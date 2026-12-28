@@ -1,0 +1,24 @@
+{
+  "id": "dev.evecyno.test.settings",
+  "name": "Fixture settings",
+  "version": "0.0.1",
+  "engines": { "eve-cyno-api": "^1.0" },
+  "main": "index.html",
+  "color": "#3a8fff",
+  "background": true,
+  "activationEvents": ["onStartup"],
+  "contributes": {
+    "settings": {
+      "type": "object",
+      "title": "Fixture settings",
+      "properties": {
+        "name": { "type": "string", "title": "Display name", "description": "Shown on the tile.", "minLength": 1, "maxLength": 40, "default": "Scout" },
+        "range": { "type": "integer", "title": "Range", "description": "How far to look.", "minimum": 1, "maximum": 10, "default": 5, "x-unit": "jumps" },
+        "alerts": { "type": "boolean", "title": "Alerts", "description": "Notify on hostiles.", "default": false },
+        "filter": { "type": "string", "title": "Filter", "enum": ["hostile", "neutral", "all"], "x-enumLabels": ["Hostiles only", "Neutrals", "Everyone"], "default": "hostile" },
+        "region": { "type": "string", "title": "Region", "enum": ["a", "b", "c", "d", "e", "f"], "x-enumLabels": ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"], "x-preview": true, "default": "a" },
+        "nickname": { "type": "string", "title": "Nickname", "maxLength": 20 }
+      }
+    }
+  }
+}

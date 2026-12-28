@@ -1,0 +1,50 @@
+{
+  "_source": {
+    "repo": "eve-cyno-data",
+    "module": "eve-cyno.dev/go/data",
+    "version": "v0.12.6",
+    "files": [
+      "tools/appraise_estimate.go",
+      "tools/appraise_estimate_test.go"
+    ],
+    "note": "Every `text` below is a verbatim literal of its `file` in the data module at this version (formatEstimate and estimateAppraisal, with the test vectors of appraise_estimate_test.go). The plugin builds its answers from these. cynod/internal/engine/appraise_wording_test.go fails when the pinned module no longer holds a text; on a bump of the data pin read the formatter again and update this file and the parser (src/adapters/dataapi.ts)."
+  },
+  "verbatim": {
+    "total": {
+      "file": "tools/appraise_estimate_test.go",
+      "text": "**Estimated value (ESI average prices): 10.00 ISK**"
+    },
+    "source": {
+      "file": "tools/appraise_estimate_test.go",
+      "text": "Source: EVE's average price per item from ESI (GET /markets/prices), as of 2026-10-14 11:23 UTC, refreshed once a day. "
+    },
+    "row": {
+      "file": "tools/appraise_estimate_test.go",
+      "text": "  Alpha x4 @ 2.50 = 10.00 ISK"
+    },
+    "noPrice": {
+      "file": "tools/appraise_estimate_test.go",
+      "text": "No ESI average price (left out of the total): Beta x3"
+    },
+    "unknown": {
+      "file": "tools/appraise_estimate_test.go",
+      "text": "Not recognised as EVE items (left out): Gamma 5"
+    },
+    "nonePriced": {
+      "file": "tools/appraise_estimate_test.go",
+      "text": "No estimate (ESI average prices): none of these items has an ESI average price."
+    },
+    "unavailable503": {
+      "file": "tools/appraise_estimate_test.go",
+      "text": "No estimate (ESI average prices): the prices are unavailable right now (HTTP 503)."
+    },
+    "retry": {
+      "file": "tools/appraise_estimate.go",
+      "text": "Try again in a few minutes."
+    },
+    "source2": {
+      "file": "tools/appraise_estimate_test.go",
+      "text": "This is an estimate, not live Jita buy or sell prices; a Janice appraisal gives those."
+    }
+  }
+}

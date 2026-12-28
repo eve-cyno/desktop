@@ -1,0 +1,16 @@
+{
+  "id": "dev.evecyno.test.ui",
+  "name": "Fixture UI",
+  "version": "0.0.1",
+  "engines": { "eve-cyno-api": "^1.0" },
+  "main": "index.html",
+  "color": "#ff8000",
+  "icon": "radar",
+  "description": "Fixture plugin for the host UI tests: a static page that records the events and keys it receives.",
+  "contributes": {
+    "commands": [{ "id": "ui.ping", "title": "Ping" }, { "id": "ui.toastSoon", "title": "Toast in 5 s" }],
+    "statusItems": [{ "id": "live" }],
+    "tile": { "action": { "command": "ui.ping", "label": "Ping" } }
+  },
+  "permissions": { "notifications": true }
+}

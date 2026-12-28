@@ -1,0 +1,34 @@
+[
+  {
+    "path": "01-jumps.webp",
+    "caption": "Every open Thera and Turnur connection, with the jumps from your own system.",
+    "width": 1280,
+    "height": 384,
+    "size": 32412,
+    "sha256": "1593f500c256aec90b1a6ff9ae28599e2d723df7807a162de0752c0ef7f0cf4c"
+  },
+  {
+    "path": "02-end-of-life.webp",
+    "caption": "Connections with under four hours left are marked, so you can skip the ones about to close.",
+    "width": 1280,
+    "height": 384,
+    "size": 37388,
+    "sha256": "5cbecec15c637849349e0fdcafed75f32d48cdb3ee64e85a6bfa716dde9ed109"
+  },
+  {
+    "path": "03-wormhole-exits.webp",
+    "caption": "Exits into wormhole space show their class; filter by hub, space and ship size.",
+    "width": 1280,
+    "height": 416,
+    "size": 36922,
+    "sha256": "a32089b41d20399a21f993dec31bba0eff04d9cdd648308d2d480e7939bf8140"
+  },
+  {
+    "path": "04-light.webp",
+    "caption": "Follows your theme, light or dark.",
+    "width": 1280,
+    "height": 384,
+    "size": 31170,
+    "sha256": "49a2106748f284690067448c6a346073f586f6e65347df9bea77cb536d03650c"
+  }
+]

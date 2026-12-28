@@ -1,0 +1,9 @@
+{
+  "id": "dev.evecyno.test.netwindows",
+  "name": "Network windows test",
+  "version": "0.1.0",
+  "engines": { "eve-cyno-api": "^1.0" },
+  "main": "index.html",
+  "activationEvents": ["onStartup"],
+  "permissions": { "overlays": true, "network": ["https://data.eve-cyno.dev"] }
+}

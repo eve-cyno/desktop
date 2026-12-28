@@ -1,0 +1,257 @@
+/* source: claude-design-artifact design-system version 1794298176-da68 project/eve-cyno/project/tokens.themes-draft.css sha256 7a57e3e6bde8172225234a1a8a0605a6f475112d9029ae834c71494b7428c4a2 */
+/* EVE-CYNO design tokens, THEMES DRAFT (round 4, 2026-10-20). tokens.css itself is unchanged.
+   Palette derived from the cynosural beacon photo:
+   black-space void, ice-cyan brand (chat), red-hot beacon (PVP),
+   electric blue-violet beacon (PVE), faint green corona accent.
+
+   THEME SCHEME
+   - Themes change colours, suggested fonts, corner radius and density; never layout.
+   - Cyno is the only built-in theme and the default: the :root values below are today's tokens.css plus the new roles
+     at today's literals.
+   - Every other theme comes from a theme package: a theme.json plus an optional LICENSE, no code and no permissions
+     (not a plugin). The user adds it in Settings > Appearance > "Add theme..." (system file picker); the host validates
+     it and generates the CSS blocks. Example: catppuccin-themes.package-draft.css.
+   - The host picks a theme with data-theme on the root element of every host page and native window:
+       data-theme = "cyno" | "pkg:<package-id>/<theme-id>"   (e.g. "pkg:catppuccin-themes/mocha")
+   - Accent: data-accent on the same element, one of the variant names the active theme declares (Cyno declares none).
+     A variant sets the host's own accent role, --c-ice. The host refuses a variant whose accent equals a plugin palette
+     slot or a status colour; the theme moves that slot or status inside the variant, so the permission-request state
+     (accent title bar) never looks like a plugin window or an alert.
+   - Fonts are a user setting, independent of the theme. A theme only suggests a font per role (--f-display-theme,
+     --f-body-theme, --f-mono-theme) by name from the bundled list below. The user overrides a role with
+       data-font-display | data-font-body | data-font-mono = "space-grotesk" | "figtree" | "jetbrains-mono" | "system"
+     on the root; no attribute = the theme's suggestion ("Reset to the theme's fonts" removes all three).
+     Resolved: --f-<role> = var(--f-<role>-user, var(--f-<role>-theme)).
+   - Density: data-density = "normal" (default) | "compact", independent of the theme.
+   - Scopes nest: the same attributes on any element theme everything below it (theme cards, previews, the design boards).
+     Every role derived from another role is declared in the scope rule, so it recomputes inside a nested scope. */
+
+/* ---------- theme-independent ---------- */
+:root {
+  /* Bundled fonts (OFL): the only fonts a theme can suggest or a user can pick. */
+  --font-space-grotesk:  "Space Grotesk", system-ui, sans-serif;
+  --font-figtree:        "Figtree", system-ui, sans-serif;
+  --font-jetbrains-mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  --font-system:         system-ui, sans-serif;                          /* "System default" for Display and Body */
+  --font-system-mono:    ui-monospace, "SF Mono", Consolas, monospace;   /* "System default" for Mono */
+
+  /* Board backdrop: the game or desktop behind host windows (drawn on the boards only). Not themed. */
+  --c-backdrop:      #04060a;
+  --c-backdrop-hi:   #15213a;
+  --c-backdrop-lo:   #0f1a2e;
+  --c-backdrop-grid: rgba(42,58,85,.18);
+
+  /* Layout */
+  --maxw: 1200px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* ---------- Cyno (built in, default) ---------- */
+:root, [data-theme="cyno"] {
+  --scheme: dark;               /* the host reads it for native window chrome */
+  color-scheme: dark;
+
+  /* Space */
+  --c-void:         #06080c;
+  --c-void-2:       #0b0f17;
+  --c-nebula:       #121a28;
+  --c-nebula-2:     #1b2638;
+  --c-line:         #2a3a55;
+  --c-line-soft:    #19223340;
+
+  /* Text */
+  --c-fg:           #e8eef7;
+  --c-fg-muted:     #8595b0;
+  --c-fg-dim:       #7e8da9;
+
+  /* CYNO SPECTRUM — share chroma; vary hue.
+     ice (chat; the host accent), blue (PVE), red (PVP), green (aux corona).
+     --c-ice-glow is derived in the scope rule (Cyno: rgba(74, 214, 245, 0.45)). */
+  --c-ice:          #4ad6f5;
+  --c-ice-2:        #00b6d9;
+
+  --c-red:          #ff8c3d;
+  --c-red-2:        #ffba6e;
+  --c-red-glow:     rgba(255, 140, 61, 0.55);
+
+  --c-blue:         #7d8bff;
+  --c-blue-2:       #a5b4ff;
+  --c-blue-glow:    rgba(125, 139, 255, 0.55);
+
+  --c-green:        #5fd0a8;
+  --c-green-glow:   rgba(95, 208, 168, 0.5);
+
+  --c-white-hot:    #f5fbff;
+
+  --c-ok:           #6ed878;
+  --c-warn:         #ffb84d;
+  --c-bad:          #ff5b6a;
+  --c-focus:        #4ad6f5;            /* keyboard focus ring (buttons, selects, tiles) */
+
+  /* Window and surfaces */
+  --c-window:       #030507;            /* window background: page body; native window colour before first paint */
+  --c-frame:        #080b11;            /* plugin frame surface */
+  --c-map:          #06090e;            /* canvas or map area inside a plugin view */
+  --c-stripe-a:     #0a0e15;            /* placeholder stripes */
+  --c-stripe-b:     #0c121b;
+
+  /* Glass, wells, scrims, shadow */
+  --c-glass:        rgba(11,15,23,.78); /* tiles, character cards, catalogue cards */
+  --c-glass-head:   rgba(11,15,23,.8);  /* plugin header bar */
+  --c-glass-panel:  rgba(11,15,23,.7);  /* settings slabs */
+  --c-glass-chip:   rgba(18,26,40,.6);  /* character chips */
+  --c-well:         rgba(0,0,0,.35);    /* inputs, toggles, selects, sunken boxes */
+  --c-well-soft:    rgba(0,0,0,.25);    /* plugin identity box in dialogs */
+  --c-scrim:        rgba(3,5,8,.74);    /* behind dialogs */
+  --c-scrim-strong: rgba(3,5,8,.82);    /* shield over other windows while a prompt is open */
+  --c-scrim-soft:   rgba(3,5,8,.55);    /* behind the command palette (no blur) */
+  --c-shadow:       rgba(0,0,0,.55);    /* floating window shadow */
+  --k-glow:         45%;                /* strength of the accent glow */
+
+  /* Plugin palette: 8 slots, never the host accent. desktop-host.css reads them as --p-*. */
+  --c-pal-blue:     #7d8bff;
+  --c-pal-orange:   #ff8c3d;
+  --c-pal-green:    #5fd0a8;
+  --c-pal-magenta:  #e07ad0;
+  --c-pal-lime:     #b6d957;
+  --c-pal-violet:   #bc98f9;
+  --c-pal-rose:     #f486aa;
+  --c-pal-gold:     #cbb94c;
+
+  /* Type: the theme's suggestion per role (the user can override; resolved --f-* in the scope rule) */
+  --f-display-theme: var(--font-space-grotesk);
+  --f-body-theme:    var(--font-space-grotesk);
+  --f-mono-theme:    var(--font-jetbrains-mono);
+
+  /* Corner radius scale */
+  --radius:    2px;   /* panels, tiles, controls, dialogs (desktop-host --r) */
+  --radius-sm: 3px;   /* keys, small marks */
+  --radius-md: 4px;   /* menu rows */
+  --radius-lg: 6px;   /* rail and section-nav highlights */
+}
+
+/* ---------- density ---------- */
+:root, [data-density="normal"] {
+  --density: normal;  /* the host reads it */
+  --sp-1: 2px; --sp-2: 4px; --sp-3: 8px; --sp-4: 12px; --sp-5: 16px; --sp-6: 24px;
+  --sz-ctl: 28px;     /* buttons, chips, inputs */
+  --gap-tiles: 14px;  /* gap between Home tiles */
+  --pad-page: 24px;   /* side padding of a page */
+  --pad-tile-y: 12px; --pad-tile-x: 14px;
+  --pad-row: 9px;     /* settings and list rows */
+}
+[data-density="compact"] {
+  /* Same values as today's compact variants (.tiles.cmp, .ph.c, .slab.tight, .btn.sm). */
+  --density: compact;
+  --sp-1: 2px; --sp-2: 3px; --sp-3: 6px; --sp-4: 8px; --sp-5: 12px; --sp-6: 16px;
+  --sz-ctl: 24px;
+  --gap-tiles: 10px;
+  --pad-page: 16px;
+  --pad-tile-y: 8px; --pad-tile-x: 12px;
+  --pad-row: 3px;
+}
+
+/* ---------- fonts: the user's choice per role (Settings > Appearance > Fonts) ---------- */
+[data-font-display="space-grotesk"]  { --f-display-user: var(--font-space-grotesk); }
+[data-font-display="figtree"]        { --f-display-user: var(--font-figtree); }
+[data-font-display="jetbrains-mono"] { --f-display-user: var(--font-jetbrains-mono); }
+[data-font-display="system"]         { --f-display-user: var(--font-system); }
+[data-font-body="space-grotesk"]     { --f-body-user: var(--font-space-grotesk); }
+[data-font-body="figtree"]           { --f-body-user: var(--font-figtree); }
+[data-font-body="jetbrains-mono"]    { --f-body-user: var(--font-jetbrains-mono); }
+[data-font-body="system"]            { --f-body-user: var(--font-system); }
+[data-font-mono="space-grotesk"]     { --f-mono-user: var(--font-space-grotesk); }
+[data-font-mono="figtree"]           { --f-mono-user: var(--font-figtree); }
+[data-font-mono="jetbrains-mono"]    { --f-mono-user: var(--font-jetbrains-mono); }
+[data-font-mono="system"]            { --f-mono-user: var(--font-system-mono); }
+
+/* ---------- scope rule: derived roles, recomputed on every element that starts a scope ---------- */
+:root, [data-theme], [data-accent], [data-density], [data-font-display], [data-font-body], [data-font-mono] {
+  --c-ice-glow:        color-mix(in srgb, var(--c-ice) var(--k-glow), transparent);
+  --c-bad-glow:        color-mix(in srgb, var(--c-bad) 16%, transparent);  /* Cyno: rgba(255,91,106,.16) */
+  --c-bad-wash:        color-mix(in srgb, var(--c-bad) 7%, transparent);   /* Cyno: rgba(255,91,106,.07) */
+  --c-bad-glow-strong: color-mix(in srgb, var(--c-bad) 30%, transparent);  /* Cyno: rgba(255,91,106,.3) */
+  --c-map-glow:        color-mix(in srgb, var(--c-pal-orange) 10%, transparent); /* Cyno: rgba(255,140,61,.1) */
+  /* text roles (contrast, 2026-11-09): the colour to draw a role as TEXT (and as a text-sized icon). A dark colour scheme draws the role as it is;
+     a light one draws it darker: OKLCH lightness at most .45 (accent), .49 (warn), .50 (bad) or .44 (ok), same hue, chroma scaled with the lightness. A light theme's
+     accent and status colours are fills (Latte --c-warn #df8e1d is 2.2:1 on a card); these reach 4.5:1 on every ground text sits on (Latte: ice #6529b5, ok #2e771e,
+     warn #88550d, bad #bb0c32 for mauve, green, yellow and red). Use --c-<role> for fills, borders, dots and icons next to text; --c-<role>-text for the words. */
+  --c-ice-text:        light-dark(oklch(from var(--c-ice)  min(l, .45) calc(c * min(1, .45 / l)) h), var(--c-ice));
+  --c-ok-text:         light-dark(oklch(from var(--c-ok)   min(l, .44) calc(c * min(1, .44 / l)) h), var(--c-ok));
+  --c-warn-text:       light-dark(oklch(from var(--c-warn) min(l, .49) calc(c * min(1, .49 / l)) h), var(--c-warn));
+  --c-bad-text:        light-dark(oklch(from var(--c-bad)  min(l, .50) calc(c * min(1, .50 / l)) h), var(--c-bad));
+  /* control edge (contrast, 2026-11-09): the 1px border of a control that is off (the switch), 3:1 or more against the surface in a light scheme; a dark scheme keeps --c-line */
+  --c-line-ctl:        light-dark(color-mix(in srgb, var(--c-fg-dim) 85%, var(--c-void)), var(--c-line));
+  /* fonts: the user's choice wins over the theme's suggestion */
+  --f-display: var(--f-display-user, var(--f-display-theme));
+  --f-body:    var(--f-body-user, var(--f-body-theme));
+  --f-mono:    var(--f-mono-user, var(--f-mono-theme));
+  /* desktop-host.css aliases, recomputed here so a nested scope themes them too */
+  --p-blue: var(--c-pal-blue); --p-orange: var(--c-pal-orange); --p-green: var(--c-pal-green); --p-magenta: var(--c-pal-magenta);
+  --p-lime: var(--c-pal-lime); --p-violet: var(--c-pal-violet); --p-rose: var(--c-pal-rose); --p-gold: var(--c-pal-gold);
+  --r: var(--radius);
+}
+[data-theme] { color: var(--c-fg); }                          /* a nested scope restarts the ink */
+[data-theme], [data-font-body] { font-family: var(--f-body); } /* ... and the body type */
+
+/* ---------- theme packages ----------
+   A theme package is theme.json plus an optional LICENSE (shown in Settings > Appearance > Licence); no code, no
+   permissions. theme.json names the package (id, name, author, version) and lists its themes, values only. Per theme:
+     { "id": "mocha", "name": "Mocha", "scheme": "dark",
+       "fonts":  { "display": "Figtree", "body": "Figtree", "mono": "JetBrains Mono" },   (names from the bundled list)
+       "radius": { "base": 6, "sm": 4, "md": 6, "lg": 8 },                                   (0 to 12 px)
+       "roles":  { "--c-void": "#1e1e2e", "--c-fg": "#cdd6f4", ... },
+       "accents": { "default": "sky", "variants": { "mauve": { "--c-ice": "#cba6f7", "--c-pal-violet": "#89dceb" }, ... } } }
+   The host writes [data-theme="pkg:<package-id>/<theme-id>"] { ... } and one
+   [data-theme="pkg:<package-id>/<theme-id>"][data-accent="<variant>"] { ... } per variant (plus the descendant form).
+   Role keys a theme may set: --c-window, --c-void, --c-void-2, --c-nebula, --c-nebula-2, --c-line, --c-line-soft,
+   --c-fg, --c-fg-muted, --c-fg-dim, --c-ice, --c-white-hot, --c-ok, --c-warn, --c-bad, --c-focus, --c-frame, --c-map,
+   --c-stripe-a, --c-stripe-b, the glass, well, scrim and shadow roles, --k-glow, the 8 --c-pal-* slots, the spectrum.
+   Fonts become --f-<role>-theme; missing keys fall back to Cyno, except --c-scrim-soft and --c-focus, which take the
+   theme's own --c-scrim and --c-ice when the theme sets them, else Cyno's; derived roles come from the scope rule above.
+   "Add theme..." refuses the whole package, with one line why, when: there is no valid theme.json ("Not a theme
+   package"); a key, value or font is not allowed; --c-fg on --c-void or --c-void-2 is under 4.5:1 ("Body text is too
+   faint on its background"); --c-fg-muted or --c-fg-dim is under 3:1 ("Secondary text is too faint" -- the floor for a package; the bundled Latte keeps 4.5:1); or --c-ice equals
+   a palette slot or a status colour ("The accent matches a plugin or status colour"). The same package id and version
+   gives "Already installed". "Remove" deletes the package; if one of its themes is active, the user is back on Cyno. */
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--c-void);
+  color: var(--c-fg);
+  font-family: var(--f-body);
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "ss01", "ss02", "cv11";
+}
+a { color: inherit; text-decoration: none; }
+img, svg { display: block; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+
+/* Reusable cyno-marker — the rotated diamond crosshair from the icon */
+.cyno-mark {
+  display: inline-block;
+  width: 10px; height: 10px;
+  transform: rotate(45deg);
+  background: var(--c-ice);
+  box-shadow: 0 0 12px var(--c-ice-glow), 0 0 2px var(--c-ice);
+  position: relative;
+}
+.cyno-mark::after {
+  content: "";
+  position: absolute; inset: 3px;
+  background: var(--c-white-hot);
+  box-shadow: 0 0 4px var(--c-white-hot);
+}
+@keyframes cyno-pulse {
+  0%, 100% { opacity: 0.85; transform: rotate(45deg) scale(1); }
+  50%      { opacity: 1;    transform: rotate(45deg) scale(1.18); }
+}
+.cyno-mark.pulse { animation: cyno-pulse 3s var(--ease-in-out) infinite; }

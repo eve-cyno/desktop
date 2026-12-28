@@ -1,0 +1,13 @@
+{
+  "id": "dev.evecyno.test.surface",
+  "name": "Fixture surface",
+  "version": "0.0.1",
+  "engines": { "eve-cyno-api": "^1.0" },
+  "main": "index.html",
+  "contributes": {
+    "commands": [{ "id": "ping", "title": "Ping" }],
+    "statusItems": [{ "id": "main", "title": "Surface" }],
+    "settings": { "type": "object", "properties": { "interval": { "type": "integer", "minimum": 1, "default": 30 } } }
+  },
+  "permissions": { "characters": "none", "storage": { "quotaMB": 1 } }
+}

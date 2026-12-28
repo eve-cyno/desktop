@@ -1,0 +1,32 @@
+{
+  "id": "dev.evecyno.intel",
+  "name": "Intel",
+  "author": "EVE-Cyno",
+  "version": "0.2.2",
+  "engines": { "eve-cyno-api": "^1.28" },
+  "main": "main.html",
+  "activationEvents": ["onStartup"],
+  "background": true,
+  "icon": "radar",
+  "description": "Reads intel reports, shows hostiles on the map and warns you when they come close.",
+  "permissions": {
+    "characters": "selected", "esi": ["esi-location.read_location.v1", "esi-location.read_online.v1", "esi-ui.write_waypoint.v1"], "logs": ["chatlogs"],
+    "data": ["sde.universe"], "clipboard": ["read"], "notifications": true, "services": { "evecyno.map": "^1" }, "network": ["https://data.eve-cyno.dev"]
+  },
+  "contributes": {
+    "settings": {
+      "type": "object",
+      "title": "Intel",
+      "properties": {
+        "expiryMinutes": { "type": "integer", "title": "A report stays open for", "minimum": 1, "maximum": 240, "default": 15, "x-unit": "minutes" },
+        "alarmLoudJumps": { "type": "integer", "title": "Loud alarm within", "description": "A toast with the loud alarm sound.", "minimum": 0, "default": 2, "x-unit": "jumps" },
+        "alarmQuietJumps": { "type": "integer", "title": "Quiet alarm within", "description": "A toast, with the quiet alarm sound if you pick one. A loud range above this one acts as both.", "minimum": 0, "default": 5, "x-unit": "jumps" },
+        "alarmSound": { "type": "boolean", "title": "Play alarm sounds", "default": true },
+        "alarmTone": { "type": "string", "title": "Loud alarm sound", "enum": ["nuclear", "pulse", "klaxon", "rising", "scan", "siren", "burst", "base", "chord", "fall", "hit", "low"], "x-enumLabels": ["Nuclear alarm", "Alarm pulse", "Ship klaxon", "Rising klaxon", "Scanning", "Siren", "Short alarm", "Base alarm", "Rising chord", "Falling signal", "Reverb hit", "Low signal"], "x-preview": true, "default": "nuclear" },
+        "alarmQuietTone": { "type": "string", "title": "Quiet alarm sound", "enum": ["none", "nuclear", "pulse", "klaxon", "rising", "scan", "siren", "burst", "base", "chord", "fall", "hit", "low"], "x-enumLabels": ["No sound", "Nuclear alarm", "Alarm pulse", "Ship klaxon", "Rising klaxon", "Scanning", "Siren", "Short alarm", "Base alarm", "Rising chord", "Falling signal", "Reverb hit", "Low signal"], "x-preview": true, "default": "none" },
+        "alarmVolume": { "type": "integer", "title": "Alarm volume", "description": "Play above uses this volume. The system's volume mixer applies on top.", "minimum": 10, "maximum": 100, "default": 100, "x-unit": "%" },
+        "homeSystems": { "type": "string", "title": "Home systems", "description": "One system per line. The alarm counts jumps from these as well as from your online characters.", "x-multiline": true, "maxLength": 4096, "default": "" }
+      }
+    }
+  }
+}

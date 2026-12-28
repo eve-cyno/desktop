@@ -1,0 +1,13 @@
+{
+  "id": "dev.evecyno.test.esi",
+  "name": "Fixture ESI",
+  "version": "0.0.1",
+  "engines": { "eve-cyno-api": "^1.0" },
+  "main": "index.html",
+  "description": "Fixture for the end-to-end ESI test (--test=e2e-esi): the test calls eveCyno from this page; it calls nothing itself.",
+  "activationEvents": ["onStartup"],
+  "permissions": {
+    "characters": "selected",
+    "esi": ["esi-location.read_location.v1", "esi-location.read_online.v1"]
+  }
+}

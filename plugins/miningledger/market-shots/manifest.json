@@ -1,0 +1,18 @@
+[
+  {
+    "path": "01-session.webp",
+    "caption": "Mining Ledger totals your session for each pilot and shows what the haul reprocesses into.",
+    "width": 820,
+    "height": 658,
+    "size": 42034,
+    "sha256": "64890a9faae0672590b886b522478b21d954e4435937bcb01446413bad15bbd9"
+  },
+  {
+    "path": "02-ores.webp",
+    "caption": "Open a pilot to see each ore: units, volume, ISK and the products it reprocesses into.",
+    "width": 820,
+    "height": 844,
+    "size": 60874,
+    "sha256": "8a6755ab4e62c54ca4bc7a6ab6de7d8e8dc1edb76259f8583a301cb762412fbc"
+  }
+]

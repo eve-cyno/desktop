@@ -1,0 +1,25 @@
+------------------------------------------------------------
+  Gamelog
+  Listener: Test Pilot Charlie
+  Session Started: 2026.10.25 18:15:00
+------------------------------------------------------------
+[ 2026.10.25 18:15:05 ] (None) Undocking from Testsys VI - Moon 12 - Test Factory to Testsys solar system.
+[ 2026.10.25 18:16:01 ] (mining) You mined <b>63</b> units of <b>Veldspar</b>
+[ 2026.10.25 18:16:02 ] (mining) You mined <b>64</b> units of <b>Veldspar</b>
+[ 2026.10.25 18:16:02 ] (mining) Critical mining success! You mined an additional 21 units of Veldspar
+[ 2026.10.25 18:16:03 ] (mining) You mined <b>65</b> units of <b>Veldspar</b>
+[ 2026.10.25 18:16:04 ] (mining) You mined <b>66</b> units of <b>Veldspar</b>
+[ 2026.10.25 18:17:01 ] (mining) You mined <b>63</b> units of <b>Veldspar</b>
+[ 2026.10.25 18:17:02 ] (mining) You mined <b>64</b> units of <b>Veldspar</b>
+[ 2026.10.25 18:17:03 ] (mining) You mined <b>65</b> units of <b>Veldspar</b>
+[ 2026.10.25 18:17:04 ] (mining) You mined <b>66</b> units of <b>Veldspar</b>
+[ 2026.10.25 18:18:01 ] (mining) You mined <b>63</b> units of <b>Veldspar</b>
+[ 2026.10.25 18:18:02 ] (mining) You mined <b>64</b> units of <b>Veldspar</b>
+[ 2026.10.25 18:18:03 ] (mining) You mined <b>65</b> units of <b>Veldspar</b>
+[ 2026.10.25 18:18:03 ] (mining) Critical mining success! You mined an additional 21 units of Veldspar
+[ 2026.10.25 18:18:04 ] (mining) You mined <b>66</b> units of <b>Veldspar</b>
+[ 2026.10.25 18:18:30 ] (notify) Successfully compressed Veldspar into 120 Compressed Veldspar.
+[ 2026.10.25 18:19:02 ] (notify) ORE Strip Miner deactivates as it finds the resource it was harvesting a pale shadow of its former glory.
+[ 2026.10.25 18:19:05 ] (notify) Your ORE Strip Miner has completed operations. Ship's cargo hold is full.
+[ 2026.10.25 18:19:06 ] (notify) Strip Miner I deactivates as the item it was targeted at is no longer present.
+[ 2026.10.25 18:20:00 ] (None) Jumping from Testsys to Othersys

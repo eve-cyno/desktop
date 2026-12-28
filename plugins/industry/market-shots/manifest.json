@@ -1,0 +1,34 @@
+[
+  {
+    "path": "01-what.webp",
+    "caption": "Start a project by naming what you want to build, or paste a list.",
+    "width": 1272,
+    "height": 560,
+    "size": 22292,
+    "sha256": "cf9c6efd2924b2280c552894713b18da946bc3462eee4c8e611e20055e50394b"
+  },
+  {
+    "path": "02-plan.webp",
+    "caption": "See the whole plan on one time lane, and change the pace or the longest job.",
+    "width": 1272,
+    "height": 558,
+    "size": 48512,
+    "sha256": "4315c7ed95157c85d278ae75dbdf8ce77db3810afea79c0fa96a4f56cad4aa14"
+  },
+  {
+    "path": "03-build-or-buy.webp",
+    "caption": "Build or buy each group or item: the hint says what the switch saves and how it moves the finish.",
+    "width": 1272,
+    "height": 605,
+    "size": 82178,
+    "sha256": "17dd4cea5a2053b8ecf09c88e8d2d4a80ff37be169b8d46b458973968bbb4782"
+  },
+  {
+    "path": "04-materials.webp",
+    "caption": "See everything still to buy, priced from your market, and copy it as a multibuy.",
+    "width": 1260,
+    "height": 673,
+    "size": 36450,
+    "sha256": "5482b24fdcf8561c1c632bd6d8f35ae4f41e32a120c1824f240f86c10d634c0a"
+  }
+]

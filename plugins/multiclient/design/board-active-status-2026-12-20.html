@@ -1,0 +1,99 @@
+<!-- source: claude-design-artifact design-system version 1797780521-4c4c project/eve-cyno/project/board-multiclient-active-status-2026-12-20.html sha256 82ff68cb693a319386a51c95e17cc618f6003197bb05c5bdeba1d4cf82baee47 -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board, delta: dev.evecyno.multiclient, the active client keeps its highlight under a status .
+
+Why: .mc-ovb-frame[data-level][data-state] repaints the one border ring the highlight uses, and fills the gaps of the dashes with the ink, so an active client with a status lost its highlight.
+Delta (the first style group below the base): one ring, no second ring. On an active frame with the highlight on, the status dashes or dots draw over the highlight and the gaps between them show the highlight colour instead of the ink (the masked fill becomes var(--mc-hl-color)). Frames that are not active, or have data-hl="0", keep the ink. Pulse, reduced motion, selection ticks, widths 1-6 px and both looks are unchanged. No border space is reserved; slotRect is unchanged.
+Classes used (mc-*): mc-ovb mc-ovb-frame (as the plugin); no new class, no new keyframes, no pseudo-element. Data attributes: data-active data-hl data-level data-state data-selected (as the plugin).
+data-t hooks: bframe (unchanged).
+Cost class: none; one background colour swap on a frame that already paints it.
+Board only (not ported): classes bd-*, [data-bd-theme] blocks, the block <style id="bd-base">, the demo.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-client: active highlight under a status</title>
+<style id="bd-base">
+/* Board only, not ported: the base rules this delta sits on, as they stand in plugins/multiclient/static/overlay.css after this delta (the frame layer root and the pulse keyframes). */
+.mc-ovb{--mc-st-ink:#05070b;--mc-st-alert:#ff6b78;--mc-st-alert2:#ff9aa4;--mc-st-attn:#ffb84d;--mc-st-ok:#6ed878;--mc-st-rep:#5cc8ff;--mc-st-muted:#b8c3d6;
+  --mc-ovb-top:0px;--mc-ovb-bot:var(--mc-band,0px);
+  position:relative;width:100%;height:100%;overflow:hidden;box-sizing:border-box;container-type:inline-size;pointer-events:none;
+  user-select:none;-webkit-user-select:none;font:600 13px/1.25 var(--mc-font-body)}
+.mc-ovb *,.mc-ovb *::before,.mc-ovb *::after{box-sizing:border-box}
+@keyframes mc-fr-pulse{50%{border-color:color-mix(in srgb,var(--mc-fr-alert) 35%,transparent)}}
+.bd-pic{position:absolute;inset:0;background:linear-gradient(160deg,#1c2a44,#0e1626 60%,#2a1a30)}
+.bd-pic b{position:absolute;left:10px;top:50%;font:500 11px/1 ui-monospace,monospace;color:#8ea0bd}
+</style>
+<style>
+/* ===== as it stands (overlay.css, inset frame group) ===== */
+.mc-ovb-frame{--mc-fr-alert:var(--mc-st-alert);--mc-fr-attn:var(--mc-st-attn);position:absolute;inset:0;border:var(--mc-hl-width,2px) solid transparent;border-radius:var(--mc-radius);pointer-events:none}
+.mc-ovb-frame[data-active="1"]{border-color:var(--mc-hl-color,#4aa3ff)}
+.mc-ovb-frame[data-hl="0"][data-active="1"]{border-color:transparent}
+.mc-ovb-frame[data-hover="1"]:not([data-active="1"]){border-color:rgba(255,255,255,.55)}
+.mc-ovb-frame[data-level][data-state]{background:var(--mc-st-ink);mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0)}
+.mc-ovb-frame[data-level="alert"][data-state]{border-color:var(--mc-fr-alert);border-style:dashed;animation:mc-fr-pulse 1.2s steps(2,jump-none) 5}
+.mc-ovb-frame[data-level="attention"][data-state]{border-color:var(--mc-fr-attn);border-style:dotted}
+/* the alert pulse keeps the levels of the motion board: Full only; Reduced and Off stop it, and, with no level set, the system setting does */
+.mc-ovb[data-motion="reduced"] .mc-ovb-frame[data-level="alert"][data-state],.mc-ovb[data-motion="off"] .mc-ovb-frame[data-level="alert"][data-state]{animation:none}
+@media (prefers-reduced-motion:reduce){.mc-ovb:not([data-motion]) .mc-ovb-frame[data-level="alert"][data-state]{animation:none}}
+/* The selection cue never touches the border colour: four corner ticks in --mc-text with a 1 px --mc-bg under-stroke are painted on the border ring itself (leg 12 px, thickness the highlight width); they replace only the corner 12 px of the ring, the edges keep the highlight or status colour. */
+.mc-ovb-frame[data-selected="1"]::after{content:"";position:absolute;inset:calc(-1 * var(--mc-hl-width,2px));pointer-events:none;--w:var(--mc-hl-width,2px);
+  background:
+    linear-gradient(var(--mc-text),var(--mc-text)) 0 0/12px var(--w) no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 0 0/var(--w) 12px no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 100% 0/12px var(--w) no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 100% 0/var(--w) 12px no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 0 100%/12px var(--w) no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 0 100%/var(--w) 12px no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 100% 100%/12px var(--w) no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 100% 100%/var(--w) 12px no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 0 0/13px calc(var(--w) + 1px) no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 0 0/calc(var(--w) + 1px) 13px no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 100% 0/13px calc(var(--w) + 1px) no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 100% 0/calc(var(--w) + 1px) 13px no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 0 100%/13px calc(var(--w) + 1px) no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 0 100%/calc(var(--w) + 1px) 13px no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 100% 100%/13px calc(var(--w) + 1px) no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 100% 100%/calc(var(--w) + 1px) 13px no-repeat}
+
+/* ===== board: active under status 2026-12-20 (board-active-status-2026-12-20.html): one ring; on the active client the gaps between the status dashes or dots show the highlight colour instead of the ink ===== */
+/* This rule comes after the inset-frame group of overlay.css and has a higher weight. Only an ACTIVE frame with the highlight on (not data-hl="0") changes; the border, the dashes, the dots, the pulse and the mask are the rules above. No border space is reserved, slotRect is unchanged. */
+.mc-ovb-frame[data-active="1"]:not([data-hl="0"])[data-level][data-state]{background:var(--mc-hl-color,#4aa3ff)}
+
+/* ===== board scaffolding only (bd-*): not ported ===== */
+*{box-sizing:border-box}
+html,body{height:auto}
+html{background:#0d1017}
+body{margin:0;padding:28px 24px 60px;background:#0d1017;color:#c9d3e3;font:14px/1.5 system-ui,sans-serif}
+.bd-head{max-width:1000px;margin:0 auto 24px}
+.bd-head .eb{font:600 11px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:#8ea0bd}
+.bd-head h1{margin:6px 0 6px;font:600 24px/1.2 system-ui,sans-serif;color:#f1f5fb}
+.bd-head p{margin:0;color:#a9b6cc;max-width:760px}
+.bd-board{max-width:1000px;margin:0 auto 36px}
+.bd-cap{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-bottom:8px}
+.bd-cap b{color:#f1f5fb;font-weight:600}
+.bd-cap span{color:#9fb0c9;font-size:13px}
+.bd-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
+.bd-play{height:26px;padding:0 10px;border:1px solid #2a3340;border-radius:6px;background:#141a24;color:#e8eef7;font:500 12px/1 system-ui,sans-serif;cursor:pointer}
+.bd-play:hover{border-color:#8fd3f0}
+.bd-play:focus-visible{outline:2px solid #8fd3f0;outline-offset:2px}
+.bd-lbl{color:#9fb0c9;font-size:12.5px}
+.bd-frame{max-width:100%;border:1px solid #2a3340;border-radius:8px;overflow:hidden}
+.bd-multi{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.bd-cell{min-width:0;max-width:100%}
+.bd-note{margin:0 0 10px;color:#a9b6cc;font-size:13px;max-width:900px}
+.bd-tbl{display:grid;grid-template-columns:130px minmax(0,1fr);border:1px solid #2a3340;border-radius:6px;overflow:hidden;font-size:13px;max-width:1000px}
+.bd-tbl > div{padding:6px 10px;border-top:1px solid #1d2531;min-width:0;overflow-wrap:anywhere}
+.bd-tbl > .bd-th{border-top:0;background:#141a24;color:#9fb0c9;font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+.bd-tbl .bd-m,.bd-mono{font-family:ui-monospace,monospace;font-size:12px;color:#8fd3f0}
+.bd-frame[data-bd-theme="dark"]{--mc-radius:2px;--mc-hl-width:2px;--mc-hl-color:#4aa3ff;--mc-warn:#ffb84d;--mc-font-body:"Space Grotesk", system-ui, sans-serif;--mc-label-px:12px;background:repeating-linear-gradient(135deg,#0a0e15 0 10px,#0c121b 10px 20px);color-scheme:dark}
+.bd-ovs{display:flex;flex-wrap:wrap;gap:16px;padding:16px;justify-content:center}
+
+.bd-chip{position:absolute;left:8px;top:8px;padding:2px 7px;border-radius:4px;font:600 11px/1.4 system-ui,sans-serif;background:rgba(5,7,11,.85);color:#e8eef7}
+.bd-strip{position:absolute;left:0;right:0;bottom:0;height:22px;padding:0 8px;display:flex;align-items:center;font:600 11px/1 system-ui,sans-serif;background:rgba(5,7,11,.85);color:#e8eef7}
+.bd-bright{background:linear-gradient(160deg,#f3efe2,#d9e6f2 60%,#f5e6c8)!important}
+.bd-ov{position:relative;width:220px;height:140px;background:#06080c}
+</style></head>
+<body>
+<header class="bd-head"><div class="eb">Plugin delta board &middot; dev.evecyno.multiclient</div><h1>Multi-client: the active client stays highlighted under a status</h1><p>One ring. The status dashes (red, tackled) and dots (amber, stopped mining and the other attention statuses) draw over the highlight, and the gaps between them show the highlight colour instead of the dark ink. Sample text only.</p></header>
+<section class="bd-board"><div class="bd-cap"><b>Active client under a status</b><span>one ring; gaps = highlight colour on an active client, ink otherwise</span></div><div class="bd-multi"><div class="bd-cell"><p class="bd-lbl"><b>Active + alert (Badges)</b> &middot; blue between red dashes; pulse at Full</p><div class="bd-frame" data-bd-theme="dark" style="width:220px"><div class="bd-ov" style="--mc-hl-width:2px;"><div class="bd-pic"><b>picture</b></div><div class="bd-chip">Tackled</div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-level="alert" data-state="live"></div></div></div></div></div><div class="bd-cell"><p class="bd-lbl"><b>Active + attention (Strip)</b> &middot; blue between amber dots</p><div class="bd-frame" data-bd-theme="dark" style="width:220px"><div class="bd-ov" style="--mc-hl-width:2px;"><div class="bd-pic"><b>picture</b></div><div class="bd-strip">Stopped mining</div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-level="attention" data-state="live"></div></div></div></div></div><div class="bd-cell"><p class="bd-lbl"><b>Active, no status</b> &middot; as today</p><div class="bd-frame" data-bd-theme="dark" style="width:220px"><div class="bd-ov" style="--mc-hl-width:2px;"><div class="bd-pic"><b>picture</b></div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-state="live"></div></div></div></div></div><div class="bd-cell"><p class="bd-lbl"><b>Inactive + alert</b> &middot; unchanged: dark gaps</p><div class="bd-frame" data-bd-theme="dark" style="width:220px"><div class="bd-ov" style="--mc-hl-width:2px;"><div class="bd-pic"><b>picture</b></div><div class="bd-chip">Tackled</div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-level="alert" data-state="live"></div></div></div></div></div><div class="bd-cell"><p class="bd-lbl"><b>Highlight off + alert</b> &middot; unchanged: dark gaps</p><div class="bd-frame" data-bd-theme="dark" style="width:220px"><div class="bd-ov" style="--mc-hl-width:2px;"><div class="bd-pic"><b>picture</b></div><div class="bd-chip">Tackled</div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-hl="0" data-level="alert" data-state="live"></div></div></div></div></div><div class="bd-cell"><p class="bd-lbl"><b>Active + alert, 1 px</b> &middot; </p><div class="bd-frame" data-bd-theme="dark" style="width:220px"><div class="bd-ov" style="--mc-hl-width:1px;"><div class="bd-pic"><b>picture</b></div><div class="bd-chip">Tackled</div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-level="alert" data-state="live"></div></div></div></div></div><div class="bd-cell"><p class="bd-lbl"><b>Active + attention, 1 px</b> &middot; </p><div class="bd-frame" data-bd-theme="dark" style="width:220px"><div class="bd-ov" style="--mc-hl-width:1px;"><div class="bd-pic"><b>picture</b></div><div class="bd-strip">Stopped mining</div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-level="attention" data-state="live"></div></div></div></div></div><div class="bd-cell"><p class="bd-lbl"><b>Active + alert, 6 px</b> &middot; </p><div class="bd-frame" data-bd-theme="dark" style="width:220px"><div class="bd-ov" style="--mc-hl-width:6px;"><div class="bd-pic"><b>picture</b></div><div class="bd-chip">Tackled</div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-level="alert" data-state="live"></div></div></div></div></div><div class="bd-cell"><p class="bd-lbl"><b>Active + attention, 6 px</b> &middot; </p><div class="bd-frame" data-bd-theme="dark" style="width:220px"><div class="bd-ov" style="--mc-hl-width:6px;"><div class="bd-pic"><b>picture</b></div><div class="bd-strip">Stopped mining</div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-level="attention" data-state="live"></div></div></div></div></div><div class="bd-cell"><p class="bd-lbl"><b>Selected + active + alert</b> &middot; ticks on the ring, as today</p><div class="bd-frame" data-bd-theme="dark" style="width:220px"><div class="bd-ov" style="--mc-hl-width:2px;"><div class="bd-pic"><b>picture</b></div><div class="bd-chip">Tackled</div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-selected="1" data-level="alert" data-state="live"></div></div></div></div></div><div class="bd-cell"><p class="bd-lbl"><b>2 px on a bright game picture</b> &middot; dash and gap read as two colours</p><div class="bd-frame" data-bd-theme="dark" style="width:220px"><div class="bd-ov" style="--mc-hl-width:2px;"><div class="bd-pic bd-bright"><b>picture</b></div><div class="bd-chip">Tackled</div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-level="alert" data-state="live"></div></div></div></div></div><div class="bd-cell"><p class="bd-lbl"><b>2 px attention on a bright picture</b> &middot; dots and gaps read as two colours</p><div class="bd-frame" data-bd-theme="dark" style="width:220px"><div class="bd-ov" style="--mc-hl-width:2px;"><div class="bd-pic bd-bright"><b>picture</b></div><div class="bd-strip">Stopped mining</div><div class="mc-ovb" data-density="normal"><div class="mc-ovb-frame" data-active="1" data-level="attention" data-state="live"></div></div></div></div></div></div></section>
+</body></html>

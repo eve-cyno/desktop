@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.fitmanager ("Fit manager"), import and export.
+Design board, not product code.
+Spec: the fit-manager spec, decisions of 2026-11-04, section 23 (boards), 18 (states and exact texts), 17 (window), 19 (accessibility).
+Tokens: dark = Cyno roles of the design-system Artifact design-system version 1793746560-68a0 (project/eve-cyno/project/tokens.css and tokens.themes-draft.css, read only);
+  light = the light theme block of the map boards (plugins/map/design/board-route-*-2026-11-03.html). Look of ring, slot list and stat rail from project/eve-cyno/project/fitting.html (same Artifact version).
+Three CSS blocks: (1) theme mapping (board only; the plugin maps ThemeInfo to --fm-* like Map), (2) plugin CSS to port byte for byte, reads only --fm-*,
+  split in named groups (core cd88214a0191b823, table 8ef50c34a1929df7, form 608106214dbcd69c: sha256, first 16 hex); a group is byte-identical on every board that
+  carries it, and the ten boards together carry every group; (3) .bd-* board chrome, not ported. Class names fm-* are the port's; data-tier h|m|l|r|s|d carries the slot letter.
+Board only, not ported: .bd-* elements (state tags, ghosts, host mocks), [data-bd-theme] blocks, the inline --a (ring angle), --v (meter fill) and --i (window row) values,
+  which the plugin sets from data, and the script at the end, which clones every cell into a light twin and drives the Both / Dark / Light switch.
+Self-contained: no external CSS, fonts, images or scripts; opens by double-click. Names of characters, corporations, alliances and authors are invented placeholders.
+Texts are the spec's (section 18) with placeholders filled by sample values; sample numbers are invented, not engine output.
+States on this board:
+ IM-1 empty and filled; IM-2 chip
+ IM-3, IM-4, IM-5, IM-6, IM-7
+ IM-8 preview with doctrines and duplicates; IM-9 target with collection name
+ IM-10; IM-11 re-import diff; IM-12; IM-13
+ EX-1, EX-2, EX-3, EX-7
+ EX-4 one-file backup (host store) and chunked backup (development stand-in, marked); EX-5; EX-6 restore
+ LB-21 reminder (stand-in)
+ Very narrow dialog
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fit manager board: import and export</title>
+<style>
+/* ===== (1) theme mapping: board only. The plugin writes these on :root from eveCyno.theme (ThemeInfo), 1:1 like Map:
+   --fm-window=colors.window --fm-bg=colors.background --fm-surface=colors.surface --fm-raised=colors.raised --fm-line=colors.line
+   --fm-text=colors.text --fm-text-muted=colors.textMuted --fm-text-dim=colors.textDim --fm-ok=colors.ok --fm-warn=colors.warn --fm-bad=colors.bad
+   --fm-own=colors.own --fm-radius=radius (with unit) --fm-font-display/-body/-mono=fonts.*; data-scheme="dark|light" (ThemeInfo.scheme) and
+   data-density="normal|compact" (ThemeInfo.density) go on .fm. Dark = Cyno (tokens.css of the design-system Artifact); light = the light
+   block of the map boards (theme package values). ===== */
+.bd-frame[data-bd-theme="dark"]{--fm-window:#030507;--fm-bg:#06080c;--fm-surface:#0b0f17;--fm-raised:#121a28;--fm-line:#2a3a55;--fm-text:#e8eef7;--fm-text-muted:#8595b0;--fm-text-dim:#7e8da9;--fm-ok:#6ed878;--fm-warn:#ffb84d;--fm-bad:#ff5b6a;--fm-own:#7d8bff;--fm-radius:2px;--fm-font-display:"Space Grotesk",system-ui,sans-serif;--fm-font-body:"Space Grotesk",system-ui,sans-serif;--fm-font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace;color-scheme:dark}
+.bd-frame[data-bd-theme="light"]{--fm-window:#dce0e8;--fm-bg:#eff1f5;--fm-surface:#e6e9ef;--fm-raised:#ccd0da;--fm-line:#acb0be;--fm-text:#4c4f69;--fm-text-muted:#5c5f77;--fm-text-dim:#6c6f85;--fm-ok:#40a02b;--fm-warn:#df8e1d;--fm-bad:#d20f39;--fm-own:#1e66f5;--fm-radius:6px;--fm-font-display:"Figtree",system-ui,sans-serif;--fm-font-body:"Figtree",system-ui,sans-serif;--fm-font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace;color-scheme:light}
+/* ===== (2) plugin CSS to port byte for byte: reads only --fm-*. Split in groups; a group is identical on every board that carries it. ===== */
+/* --- fm group: core (sha256/16 8f3c597980264c63) --- */
+.fm{--fm-fs:13px;--fm-fs-s:max(11px,calc(var(--fm-fs) - 2px));--fm-row:26px;--fm-pad:8px;
+  --fm-t-high:#4ad6f5;--fm-t-mid:#9aa5ff;--fm-t-low:#ffb84d;--fm-t-rig:#5fd0a8;--fm-t-sub:#d0a6ff;
+  --fm-r-em:#59a8ff;--fm-r-th:#ff6a5c;--fm-r-ki:#b9c4d0;--fm-r-ex:#ffcf3d;--fm-dark-ink:#06080c;
+  --fm-ok-ink:var(--fm-ok);--fm-warn-ink:var(--fm-warn);--fm-bad-ink:var(--fm-bad);--fm-own-ink:var(--fm-own);--fm-pri-ink:#030507;
+  --fm-scrim:rgba(3,5,8,.62);--fm-shadow:0 10px 28px rgba(0,0,0,.45);
+  container:fm/inline-size;position:relative;display:flex;flex-direction:column;height:100%;min-width:0;min-height:0;box-sizing:border-box;overflow:hidden;
+  background:var(--fm-bg);color:var(--fm-text);font:var(--fm-fs)/1.4 var(--fm-font-body);border:1px solid var(--fm-line);border-radius:var(--fm-radius)}
+.fm[data-scheme="light"]{--fm-t-high:#0a7d8c;--fm-t-mid:#4f5bd5;--fm-t-low:#9a6400;--fm-t-rig:#1f8a5e;--fm-t-sub:#7a45c9;
+  --fm-ok-ink:color-mix(in srgb,var(--fm-ok) 70%,#000);--fm-warn-ink:color-mix(in srgb,var(--fm-warn) 58%,#000);--fm-bad-ink:color-mix(in srgb,var(--fm-bad) 85%,#000);--fm-own-ink:color-mix(in srgb,var(--fm-own) 80%,#000);--fm-pri-ink:#fff;
+  --fm-scrim:rgba(76,79,105,.38);--fm-shadow:0 10px 28px rgba(76,79,105,.28)}
+.fm[data-density="compact"]{--fm-fs:12px;--fm-row:21px;--fm-pad:5px}
+.fm *,.fm *::before,.fm *::after{box-sizing:border-box}
+.fm button,.fm input,.fm textarea,.fm select{font:inherit;color:inherit}
+.fm button{cursor:pointer}
+.fm :focus-visible{outline:2px solid var(--fm-own);outline-offset:2px}
+.fm [dir="auto"]{unicode-bidi:isolate}
+.fm p{margin:0}
+.fm [data-tier="h"]{--fm-tc:var(--fm-t-high)}.fm [data-tier="m"]{--fm-tc:var(--fm-t-mid)}.fm [data-tier="l"]{--fm-tc:var(--fm-t-low)}.fm [data-tier="r"]{--fm-tc:var(--fm-t-rig)}.fm [data-tier="s"]{--fm-tc:var(--fm-t-sub)}.fm [data-tier="d"]{--fm-tc:var(--fm-text-muted)}
+.fm-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.fm-mono{font-family:var(--fm-font-mono);font-variant-numeric:tabular-nums}
+.fm-muted{color:var(--fm-text-muted)}
+.fm-small{font-size:var(--fm-fs-s)}
+.fm-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+/* top bar */
+.fm-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:6px 8px;background:var(--fm-surface);border-bottom:1px solid var(--fm-line)}
+.fm-title{margin:0 6px 0 2px;font:600 14px/1 var(--fm-font-display);white-space:nowrap}
+.fm-search{display:flex;align-items:center;gap:6px;flex:1 1 220px;min-width:140px;height:28px;padding:0 8px;background:var(--fm-bg);border:1px solid var(--fm-line);border-radius:var(--fm-radius);color:var(--fm-text-muted)}
+.fm-search:focus-within{border-color:var(--fm-own)}
+.fm-search input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--fm-text)}
+.fm .fm-search input:focus-visible{outline:none}
+.fm-search input::placeholder{color:var(--fm-text-muted)}
+.fm-kbd{font:var(--fm-fs-s)/1.3 var(--fm-font-mono);border:1px solid var(--fm-line);border-radius:3px;padding:0 4px;color:var(--fm-text-muted)}
+.fm-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);color:var(--fm-text);white-space:nowrap}
+.fm-btn:hover{border-color:var(--fm-text-muted)}
+.fm-btn.is-sm{height:24px;padding:0 8px;font-size:var(--fm-fs-s)}
+.fm-btn.is-pri{background:var(--fm-own);border-color:var(--fm-own);color:var(--fm-pri-ink);font-weight:600}
+.fm-btn.is-bad{border-color:var(--fm-bad);color:var(--fm-bad-ink)}
+.fm-btn.is-ghost{border-color:transparent;background:none;color:var(--fm-own-ink)}
+.fm-btn[disabled],.fm-btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.fm-btn[aria-pressed="true"],.fm-btn[aria-expanded="true"]{border-color:var(--fm-own);background:var(--fm-raised)}
+.fm-n{font:600 var(--fm-fs-s)/1.4 var(--fm-font-mono);padding:0 5px;border-radius:8px;background:var(--fm-raised);color:var(--fm-text)}
+.fm-btn.is-pri .fm-n{background:var(--fm-pri-ink);color:var(--fm-own)}
+.fm-ib{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:var(--fm-radius);background:none;color:var(--fm-text-muted)}
+.fm-ib:hover{background:var(--fm-raised);color:var(--fm-text)}
+.fm-ib[disabled]{opacity:.55;cursor:not-allowed}
+.fm-drawer-btn{display:none}
+.fm-vtabs{display:none}
+/* layout */
+.fm-main{position:relative;display:grid;grid-template-columns:minmax(250px,30%) minmax(0,1fr) minmax(220px,24%);flex:1 1 auto;min-height:0}
+.fm-main.has-dock{grid-template-columns:minmax(230px,24%) minmax(0,1fr) minmax(200px,21%) minmax(220px,23%)}
+.fm-pane{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--fm-bg)}
+.fm-pane+.fm-pane{border-left:1px solid var(--fm-line)}
+.fm-ph{display:flex;align-items:center;gap:6px;min-height:30px;padding:4px 8px;font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fm-text-muted);border-bottom:1px solid var(--fm-line)}
+.fm-ph>.fm-acts{margin-left:auto}
+.fm-scroll{flex:1 1 auto;min-height:0;overflow:auto}
+.fm-nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fm-shipn{color:var(--fm-text-muted)}
+.fm-cnt{margin-left:auto;font:var(--fm-fs-s)/1 var(--fm-font-mono);font-variant-numeric:tabular-nums;color:var(--fm-text-muted)}
+.fm-face{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--fm-line);background:linear-gradient(135deg,var(--fm-raised),var(--fm-surface));font:600 9px/1 var(--fm-font-display);color:var(--fm-text)}
+.fm-face.is-lg{width:28px;height:28px;font-size:11px}
+/* badges and chips: text always, colour never alone */
+.fm-bdg,.fm-chip{display:inline-flex;align-items:center;gap:3px;flex:none;height:18px;padding:0 6px;border:1px solid var(--fm-line);border-radius:9px;background:var(--fm-bg);color:var(--fm-text-muted);font:500 var(--fm-fs-s)/1 var(--fm-font-body);white-space:nowrap}
+.fm-chip{border-radius:var(--fm-radius)}
+.fm-bdg i,.fm-chip i{font-style:normal}
+[data-tone="warn"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-warn);color:var(--fm-warn-ink);background:color-mix(in srgb,var(--fm-warn) 12%,var(--fm-bg))}
+[data-tone="bad"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-bad);color:var(--fm-bad-ink);background:color-mix(in srgb,var(--fm-bad) 10%,var(--fm-bg))}
+[data-tone="ok"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-ok);color:var(--fm-ok-ink);background:color-mix(in srgb,var(--fm-ok) 10%,var(--fm-bg))}
+[data-tone="own"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-own);color:var(--fm-own-ink);background:color-mix(in srgb,var(--fm-own) 10%,var(--fm-bg))}
+/* messages, empty states, banners, tooltips, toasts */
+.fm-msg{display:flex;flex-direction:column;gap:6px;margin:8px;padding:9px 11px;border:1px solid var(--fm-line);border-left-width:3px;border-radius:var(--fm-radius);background:var(--fm-surface)}
+.fm-msg[data-tone="warn"]{border-left-color:var(--fm-warn)}.fm-msg[data-tone="bad"]{border-left-color:var(--fm-bad)}.fm-msg[data-tone="ok"]{border-left-color:var(--fm-ok)}.fm-msg[data-tone="own"]{border-left-color:var(--fm-own)}
+.fm-msg-t{font-weight:600}
+.fm-empty{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:380px;margin:auto;padding:24px;text-align:center;color:var(--fm-text-muted)}
+.fm-empty h3{margin:0;font:600 15px/1.25 var(--fm-font-display);color:var(--fm-text)}
+.fm-empty .fm-acts{justify-content:center}
+.fm-banner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 10px;border-bottom:1px solid var(--fm-line);background:color-mix(in srgb,var(--fm-own) 8%,var(--fm-surface));font-size:var(--fm-fs-s)}
+.fm-banner[data-tone="warn"]{background:color-mix(in srgb,var(--fm-warn) 13%,var(--fm-surface))}
+.fm-banner[data-tone="bad"]{background:color-mix(in srgb,var(--fm-bad) 10%,var(--fm-surface))}
+.fm-banner>p{flex:1 1 220px}
+.fm-tip{max-width:300px;padding:7px 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow);font-size:var(--fm-fs-s);color:var(--fm-text);white-space:normal}
+.fm-tip ul{margin:4px 0 0;padding-left:16px}
+.fm-tip .fm-acts{margin-top:6px}
+.fm-toast{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:7px 10px;border:1px solid var(--fm-line);border-left:3px solid var(--fm-ok);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow);font-size:var(--fm-fs-s)}
+.fm-toast[data-tone="warn"]{border-left-color:var(--fm-warn)}.fm-toast[data-tone="bad"]{border-left-color:var(--fm-bad)}.fm-toast[data-tone="own"]{border-left-color:var(--fm-own)}
+.fm-toast>p{flex:1 1 180px}
+/* the window's own toast (export and answers of actions) overlays the panes above the status lines: it never pushes them down */
+.fm>div>div:has(>.fm-toast){position:absolute;right:8px;bottom:72px;z-index:40;width:min(420px,calc(100% - 16px))}
+.fm-spin{display:inline-block;flex:none;width:12px;height:12px;border:2px solid var(--fm-line);border-top-color:var(--fm-own);border-radius:50%;animation:fm-rot .8s linear infinite}
+@keyframes fm-rot{to{transform:rotate(360deg)}}
+/* menus and popovers */
+.fm-menu{min-width:210px;padding:4px 0;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow)}
+.fm-menu-h{padding:5px 10px;font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--fm-text-muted)}
+.fm-menu-h>.fm-nm{display:block;text-transform:none;letter-spacing:0}
+.fm-mi{display:flex;align-items:center;gap:8px;width:100%;min-height:28px;padding:4px 10px;border:0;background:none;text-align:left;color:var(--fm-text)}
+.fm-mi:hover,.fm-mi.is-active{background:var(--fm-surface)}
+.fm-mi[aria-disabled="true"]{color:var(--fm-text-muted);opacity:.55;cursor:not-allowed}
+.fm-mi[aria-checked="true"]::after{content:"\2713";margin-left:auto;color:var(--fm-own-ink)}
+.fm-mi .fm-k{margin-left:auto;font:var(--fm-fs-s)/1 var(--fm-font-mono);color:var(--fm-text-muted)}
+.fm-mi-s{display:block;font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-menu hr{margin:4px 0;border:0;border-top:1px solid var(--fm-line)}
+.fm-menu-note{padding:2px 10px 6px 30px;font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-pop{display:flex;flex-direction:column;gap:8px;width:300px;max-width:100%;padding:10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow)}
+.fm-eft{margin:0;padding:8px 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);font:var(--fm-fs-s)/1.55 var(--fm-font-mono);white-space:pre;overflow:auto;color:var(--fm-text)}
+.fm-eft mark{background:color-mix(in srgb,var(--fm-warn) 25%,transparent);color:inherit}
+.fm-sw{position:relative;flex:none;width:30px;height:18px;padding:0;border:1px solid var(--fm-line);border-radius:9px;background:var(--fm-raised)}
+.fm-sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--fm-text-muted);transition:left .15s}
+.fm-sw[aria-checked="true"]{background:var(--fm-own);border-color:var(--fm-own)}
+.fm-sw[aria-checked="true"]::after{left:14px;background:var(--fm-pri-ink)}
+.fm-swl{display:flex;align-items:flex-start;gap:8px;font-size:var(--fm-fs-s)}
+/* status line */
+.fm-status{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:25px;padding:3px 10px;border-top:1px solid var(--fm-line);background:var(--fm-surface);font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-status>.fm-btn{margin-left:auto}
+.fm-dot{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;background:var(--fm-text-muted)}
+.fm-dot[data-tone="ok"]{background:var(--fm-ok)}.fm-dot[data-tone="warn"]{background:var(--fm-warn)}.fm-dot[data-tone="bad"]{background:var(--fm-bad)}
+/* narrow and very narrow */
+@container fmed (max-width:540px){.fm-ed-b{grid-template-columns:minmax(0,1fr)}.fm-ed-b>.fm-sl{border-left:0;border-top:1px solid var(--fm-line)}}
+@container fm (max-width:899px){
+  .fm-main,.fm-main.has-dock{display:flex;flex-direction:column;overflow:auto}
+  .fm-main>.fm-pane{flex:none;overflow:visible}
+  .fm-main>.fm-pane+.fm-pane{border-left:0;border-top:1px solid var(--fm-line)}
+  .fm-main>.fm-tree-pane{position:absolute;left:0;top:0;bottom:0;z-index:12;width:min(300px,86%);overflow:hidden;border-right:1px solid var(--fm-line);box-shadow:var(--fm-shadow)}
+  .fm-main>.fm-tree-pane[data-open="false"]{display:none}
+  .fm-main>.fm-dock{position:sticky;bottom:0;z-index:11;max-height:46%;overflow:hidden;border-top:1px solid var(--fm-line);box-shadow:var(--fm-shadow)}
+  .fm-drawer-btn{display:inline-flex}
+}
+@container fm (max-width:559px){
+  .fm-vtabs{display:flex;border-bottom:1px solid var(--fm-line);background:var(--fm-surface)}
+  .fm-vtabs>.fm-tab{flex:1;height:30px;border-radius:0}
+  .fm-main>.fm-tree-pane{position:static;width:auto;box-shadow:none;border-right:0}
+  .fm-main>.fm-tree-pane[data-open="false"]{display:flex}
+  .fm[data-panel="library"] .fm-main>.fm-pane:not(.fm-tree-pane),.fm[data-panel="editor"] .fm-main>.fm-pane:not(.fm-ed-pane),.fm[data-panel="stats"] .fm-main>.fm-pane:not(.fm-rail-pane){display:none}
+  .fm[data-panel] .fm-main>.fm-dock{display:flex}
+  .fm-drawer-btn{display:none}
+  .fm-bar>.fm-search{order:9;flex-basis:100%}
+}
+@media (prefers-reduced-motion:reduce){.fm *,.fm *::before,.fm *::after{animation:none!important;transition:none!important}}
+/* --- fm group: table (sha256/16 8ef50c34a1929df7) --- */
+/* tables */
+.fm-tbl{width:100%;border-collapse:collapse;font-size:var(--fm-fs-s)}
+.fm-tbl th,.fm-tbl td{padding:4px 8px;border-bottom:1px solid var(--fm-line);text-align:left;white-space:nowrap}
+.fm-tbl th{font-weight:600;color:var(--fm-text-muted)}
+.fm-tbl .n{text-align:right;font-family:var(--fm-font-mono);font-variant-numeric:tabular-nums}
+.fm-tbl tr.is-grp td{background:var(--fm-surface);font-weight:600}
+.fm-tbl tr.is-chg td{background:color-mix(in srgb,var(--fm-own) 8%,var(--fm-bg))}
+.fm-sort{padding:0;border:0;background:none;font-weight:600;color:var(--fm-text-muted)}
+.fm-sort[aria-sort="descending"]::after{content:" \25BE"}
+.fm-lvl{width:46px;padding:2px 4px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);text-align:center}
+/* --- fm group: form (sha256/16 9a56ccd01e7e1cfd) --- */
+/* dialogs and fields */
+.fm-scrim{position:absolute;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:var(--fm-scrim)}
+.fm-scrim.is-top{place-items:start center;padding-top:40px}
+.fm-dlg{display:flex;flex-direction:column;width:min(540px,100%);max-height:100%;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-surface);box-shadow:var(--fm-shadow)}
+.fm-dlg-h{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--fm-line)}
+.fm-dlg-h h2{margin:0;font:600 15px/1.2 var(--fm-font-display)}
+.fm-dlg-h>.fm-ib{margin-left:auto}
+.fm-dlg-b{display:flex;flex-direction:column;gap:10px;min-height:0;padding:12px;overflow:auto}
+.fm-dlg-f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:9px 12px;border-top:1px solid var(--fm-line)}
+.fm-dlg-f>.fm-btn:first-child:not(.is-pri){margin-right:auto}
+.fm-field{display:flex;flex-direction:column;gap:4px;font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-field input,.fm-field textarea,.fm-field select{width:100%;padding:5px 8px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);color:var(--fm-text);font-size:var(--fm-fs)}
+.fm-field input.fm-lvl{width:5ch;padding:2px 4px;text-align:center}
+.fm-field textarea{min-height:110px;font:var(--fm-fs-s)/1.5 var(--fm-font-mono);resize:vertical}
+.fm-lbl{display:flex;justify-content:space-between;gap:8px}
+.fm-count{font-family:var(--fm-font-mono);font-variant-numeric:tabular-nums}
+.fm-field.is-bad input,.fm-field.is-bad textarea{border-color:var(--fm-bad)}
+.fm-field.is-bad .fm-count{font-weight:600;color:var(--fm-bad-ink)}
+.fm-err{font-size:var(--fm-fs-s);color:var(--fm-bad-ink)}
+.fm-warn{font-size:var(--fm-fs-s);color:var(--fm-warn-ink)}
+.fm-hint{font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-opts{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;border:0}
+.fm-opts>legend{margin-bottom:4px;padding:0;font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-opt{display:flex;align-items:flex-start;gap:8px;padding:5px 8px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);color:var(--fm-text)}
+.fm-opt input{margin:2px 0 0;accent-color:var(--fm-own)}
+.fm-opt:has(input:checked){border-color:var(--fm-own)}
+.fm-seg{display:inline-flex;align-self:flex-start;flex-wrap:wrap;border:1px solid var(--fm-line);border-radius:var(--fm-radius);overflow:hidden}
+.fm-seg>label{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;background:var(--fm-bg);color:var(--fm-text)}
+.fm-seg>label+label{border-left:1px solid var(--fm-line)}
+.fm-seg>label:has(input:checked){background:var(--fm-raised);box-shadow:inset 0 -2px 0 var(--fm-own)}
+.fm-seg input{margin:0;accent-color:var(--fm-own)}
+.fm-prog{display:flex;flex-direction:column;gap:5px;font-size:var(--fm-fs-s)}
+.fm-prog .fm-meter{height:6px}
+.fm-lines{max-height:150px;margin:0;padding:6px 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);font:var(--fm-fs-s)/1.5 var(--fm-font-mono);list-style:none;overflow:auto}
+/* ===== (3) board only, not ported: .bd-* chrome, [data-bd-theme] blocks, inline --a / --v / --i values (the plugin sets them from data) ===== */
+*{box-sizing:border-box}
+body{margin:0;background:#0d1117;color:#e6edf3;font:14px/1.45 system-ui,sans-serif}
+.bd-head{padding:18px 24px;border-bottom:1px solid #30363d}.bd-head h1{margin:0 0 6px;font-size:20px}.bd-head p{margin:0 0 4px;max-width:1040px;color:#9da7b3}
+.bd-label{display:inline-block;margin:0 0 8px;padding:2px 8px;border:1px solid #d29922;border-radius:4px;color:#e3b341;font-size:12px}
+.bd-nav{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 24px;border-bottom:1px solid #30363d;background:#0d1117}
+.bd-nav a{padding:2px 9px;border:1px solid #30363d;border-radius:12px;color:#9da7b3;text-decoration:none;font-size:12px}
+.bd-nav a:hover,.bd-nav a:focus-visible{color:#fff;border-color:#8b949e;outline:none}
+.bd-theme{display:inline-flex;margin-left:auto;border:1px solid #30363d;border-radius:6px;overflow:hidden}
+.bd-theme button{padding:3px 10px;border:0;background:none;color:#9da7b3;font:12px system-ui,sans-serif;cursor:pointer}
+.bd-theme button[aria-pressed="true"]{background:#30363d;color:#fff}
+.bd-theme button:focus-visible{outline:2px solid #58a6ff;outline-offset:-2px}
+.bd-board{padding:20px 24px;border-bottom:1px solid #30363d;scroll-margin-top:44px}
+.bd-board h2{margin:0 0 4px;font-size:16px}.bd-board>p{margin:0 0 12px;max-width:1040px;color:#9da7b3}
+.bd-pair{display:flex;flex-wrap:wrap;align-items:flex-start;gap:18px}
+.bd-cell{flex:0 0 auto;max-width:100%}
+.bd-cell>small{display:block;margin-bottom:6px;color:#8b949e;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.bd-frame{position:relative;overflow:hidden;background:var(--fm-window)}
+.bd-frame.is-pad{padding:14px}
+.bd-note{max-width:1040px;margin-top:12px;color:#9da7b3;font-size:13px}.bd-note b,.bd-note code{color:#e6edf3}
+.bd-tag{display:inline-block;align-self:flex-start;margin:0 2px;padding:0 5px;border-radius:3px;background:#d29922;color:#0d1117;font:700 10px/16px ui-monospace,monospace;font-style:normal;letter-spacing:0;text-transform:none;white-space:nowrap;vertical-align:middle}
+.bd-ghost{display:grid;place-items:center;flex:1;margin:10px;border:1px dashed var(--fm-line);border-radius:var(--fm-radius);color:var(--fm-text-muted);font-size:12px;text-align:center}
+.bd-kbd{outline:2px solid var(--fm-own)!important;outline-offset:-2px}
+.bd-stack{display:flex;flex-direction:column;gap:10px}
+.bd-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+.bd-host{width:440px;max-width:100%;padding:14px 16px;border:1px solid var(--fm-line);background:var(--fm-surface);color:var(--fm-text);font:13px/1.45 system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.bd-host h4{margin:0 0 8px;font-size:14px}.bd-host p{margin:0 0 8px;color:var(--fm-text-muted)}.bd-host ul{margin:0 0 8px;padding-left:18px}
+.bd-host .bd-hb{display:flex;justify-content:flex-end;gap:8px}
+.bd-host button{height:28px;padding:0 12px;border:1px solid var(--fm-line);border-radius:4px;background:var(--fm-bg);color:var(--fm-text);font:inherit}
+.bd-host button.pri{border-color:var(--fm-bad);background:var(--fm-bad);color:#030507}
+.bd-frame[data-bd-theme="light"] .bd-host button.pri{color:#fff}
+.bd-host label{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px}
+.bd-hostmark{display:inline-block;margin:0 0 8px;padding:1px 6px;border:1px dashed var(--fm-text-muted);color:var(--fm-text-muted);font-size:11px}
+[data-bd-show="dark"] .bd-cell[data-bd-t="light"],[data-bd-show="light"] .bd-cell[data-bd-t="dark"]{display:none}
+</style></head><body>
+<header class="bd-head"><span class="bd-label">Design board, not product code · spec 2026-11-03-dp2-fit-manager-design.md @ 0b5c7b2d, decisions of 2026-11-04</span>
+<h1>Fit manager: import and export</h1><p>Import and export (spec 11, 18.7). Corporation and alliance fits come in by file or paste only and stay imported copies, not live. Every cell is drawn in dark and light.</p></header>
+<nav class="bd-nav" aria-label="Board sections"><a href="#dialog">IM-1, IM-2</a><a href="#errors">IM-3 to IM-7</a><a href="#preview">IM-8, IM-9</a><a href="#run">IM-10 to IM-13</a><a href="#export">EX-1 to EX-3, EX-7</a><a href="#backup">EX-4 to EX-6</a><a href="#remind">LB-21</a><a href="#narrow">Narrow</a><span class="bd-theme" role="group" aria-label="Themes shown"><button type="button" value="both" aria-pressed="true">Both</button><button type="button" value="dark" aria-pressed="false">Dark</button><button type="button" value="light" aria-pressed="false">Light</button></span></nav>
+<main><section class="bd-board" id="dialog"><h2>IM-1 import dialog, empty and filled; IM-2 clipboard chip</h2><p>Import opens from the top bar, the palette (Fit manager: Import fits) or Ctrl+V outside a text field. One box for one fit or a whole doctrine file; Open file… reads a file through the host dialog (text only, at most 1 MiB).</p><div class="bd-pair"><div class="bd-cell"><small>IM-1 empty</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Import fits"><header class="fm-dlg-h"><h2>Import fits</h2><i class="bd-tag">IM-1</i><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p class="fm-hint">Paste EFT text: one or more fits, each starting with [Ship, Fit name].</p><label class="fm-field"><span class="fm-lbl"><span>EFT text</span></span><textarea placeholder="Paste EFT text: one or more fits, each starting with [Ship, Fit name]." spellcheck="false"></textarea></label></div><footer class="fm-dlg-f"><button class="fm-btn">Open file…</button><button class="fm-btn">Cancel</button><button class="fm-btn is-pri" disabled>Read</button></footer></div></div></div></div><div class="bd-cell"><small>IM-1 filled</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Import fits"><header class="fm-dlg-h"><h2>Import fits</h2><i class="bd-tag">IM-1</i><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><label class="fm-field"><span class="fm-lbl"><span>EFT text</span></span><textarea placeholder="Paste EFT text: one or more fits, each starting with [Ship, Fit name]." spellcheck="false">// doctrine: Shield Gila
+// role: DPS
+// author: Kestrel Works FC team
+[Gila, Shield Gila v3]
+Damage Control II
+Drone Damage Amplifier II
+...
+
+[Vexor Navy Issue, Shield VNI]
+...</textarea></label></div><footer class="fm-dlg-f"><button class="fm-btn">Open file…</button><button class="fm-btn">Cancel</button><button class="fm-btn is-pri">Read</button></footer></div></div></div></div><div class="bd-cell"><small>IM-2 clipboard chip (watch on)</small><div class="bd-frame" data-bd-theme="dark" style="width:640px"><div class="fm" data-scheme="dark"><header class="fm-bar"><h1 class="fm-title">Fit manager</h1><button class="fm-btn fm-drawer-btn" aria-expanded="false">☰ Library</button><label class="fm-search"><span aria-hidden="true">⌕</span><span class="fm-sr-only">Search all sources</span><input type="search" placeholder="Search all sources"><span class="fm-kbd" aria-hidden="true">/</span></label><button class="fm-btn" aria-haspopup="dialog">Import</button><button class="fm-btn" disabled>Compare <span class="fm-n">0</span></button><button class="fm-btn" aria-haspopup="menu">Skills: All skills V ▾</button></header><div style="padding:8px"><div class="fm-toast" data-tone="own" role="status"><i class="bd-tag">IM-2</i><p>EFT fit on the clipboard: Gila, Shield Gila v3</p><button class="fm-btn is-sm is-pri">Import</button></div></div></div></div></div></div><div class="bd-note"><b>Port note.</b> The chip needs the optional <code>clipboard: ["read"]</code> grant and the user's switch; paste works without it. The textarea's placeholder is the IM-1 hint; the hint also stands above the empty box so it survives typing.</div></section><section class="bd-board" id="errors"><h2>IM-3 to IM-7</h2><p>Each error says what to do next; nothing is half-imported.</p><div class="bd-pair"><div class="bd-cell"><small>IM-3 clipboard over 16 KiB</small><div class="bd-frame" data-bd-theme="dark" style="width:420px"><div class="fm" data-scheme="dark"><div style="padding:8px"><div class="fm-toast" data-tone="warn" role="status"><i class="bd-tag">IM-3</i><p>The clipboard text is over 16 KiB, so it was not picked up. Paste it into Import with Ctrl+V, or open it as a file.</p></div></div></div></div></div><div class="bd-cell"><small>IM-4 paste box over 1 MiB</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Import fits"><header class="fm-dlg-h"><h2>Import fits</h2><i class="bd-tag">IM-4</i><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><label class="fm-field is-bad"><span class="fm-lbl"><span>EFT text</span><span class="fm-count">1.3 MiB / 1 MiB</span></span><textarea placeholder="Paste EFT text: one or more fits, each starting with [Ship, Fit name]." spellcheck="false">[Gila, Fleet dump]
+...</textarea><span class="fm-err" role="alert">This text is over 1 MiB. Split it into parts and import them one by one.</span></label></div><footer class="fm-dlg-f"><button class="fm-btn">Open file…</button><button class="fm-btn">Cancel</button><button class="fm-btn is-pri" disabled>Read</button></footer></div></div></div></div><div class="bd-cell"><small>IM-5 file too large</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Import fits"><header class="fm-dlg-h"><h2>Import fits</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><div class="fm-msg" data-tone="bad" role="alert"><i class="bd-tag">IM-5</i><p>This file is over 1 MiB. Split it and open the parts one by one.</p></div><label class="fm-field"><span class="fm-lbl"><span>EFT text</span></span><textarea placeholder="Paste EFT text: one or more fits, each starting with [Ship, Fit name]." spellcheck="false"></textarea></label></div><footer class="fm-dlg-f"><button class="fm-btn">Open file…</button><button class="fm-btn">Cancel</button><button class="fm-btn is-pri">Read</button></footer></div></div></div></div><div class="bd-cell"><small>IM-6 file not plain text</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Import fits"><header class="fm-dlg-h"><h2>Import fits</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><div class="fm-msg" data-tone="bad" role="alert"><i class="bd-tag">IM-6</i><p>This file could not be read as plain text (UTF-8). Save it as text and try again.</p></div><label class="fm-field"><span class="fm-lbl"><span>EFT text</span></span><textarea placeholder="Paste EFT text: one or more fits, each starting with [Ship, Fit name]." spellcheck="false"></textarea></label></div><footer class="fm-dlg-f"><button class="fm-btn">Open file…</button><button class="fm-btn">Cancel</button><button class="fm-btn is-pri">Read</button></footer></div></div></div></div><div class="bd-cell"><small>IM-7 no fits found</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Import fits"><header class="fm-dlg-h"><h2>Import fits</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><div class="fm-msg" data-tone="warn" role="alert"><i class="bd-tag">IM-7</i><p>No fits found. Each fit starts with a line like [Gila, My fit].</p></div><label class="fm-field"><span class="fm-lbl"><span>EFT text</span></span><textarea placeholder="Paste EFT text: one or more fits, each starting with [Ship, Fit name]." spellcheck="false">Gila with two launchers and a booster</textarea></label></div><footer class="fm-dlg-f"><button class="fm-btn">Open file…</button><button class="fm-btn">Cancel</button><button class="fm-btn is-pri">Read</button></footer></div></div></div></div></div></section><section class="bd-board" id="preview"><h2>IM-8 preview with doctrines and duplicates, IM-9 target with collection name</h2><p>The preview groups fits by <code>// doctrine:</code>, marks duplicates that will be linked (same content hash), and flags fits with unread lines. Corporation and Alliance need a collection name (1-60 characters); Local does not.</p><div class="bd-pair"><div class="bd-cell"><small>IM-8 and IM-9, Alliance</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:600px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Import fits"><header class="fm-dlg-h"><h2>Import fits</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p role="status"><i class="bd-tag">IM-8</i>40 fits in 6 doctrines. 2 lines could not be read. 3 are already in your library and will be linked, not copied.</p><div style="max-height:220px;overflow:auto"><table class="fm-tbl"><thead><tr><th>Ship</th><th>Fit</th><th>Role</th><th>Status</th></tr></thead><tbody><tr class="is-grp"><td colspan="3">Doctrine: Shield Gila</td><td class="n">4</td></tr><tr><td><span class="fm-shipn">Gila</span></td><td dir="auto">Shield Gila v3</td><td>DPS</td><td><span class="fm-bdg" data-tone="ok"><i aria-hidden="true">+</i>New</span></td></tr><tr><td><span class="fm-shipn">Gila</span></td><td dir="auto">Shield Gila skirmish</td><td>DPS</td><td><span class="fm-bdg"><i aria-hidden="true">⧉</i>Linked</span></td></tr><tr><td><span class="fm-shipn">Gila</span></td><td dir="auto">Shield Gila logi support</td><td>Support</td><td><span class="fm-bdg" data-tone="ok"><i aria-hidden="true">+</i>New</span></td></tr><tr><td><span class="fm-shipn">Gila</span></td><td dir="auto">Shield Gila cheap</td><td>DPS</td><td><span class="fm-bdg" data-tone="warn"><i aria-hidden="true">!</i>1 line not read</span></td></tr><tr class="is-grp"><td colspan="3">Doctrine: Armor Ishtar</td><td class="n">3</td></tr><tr><td><span class="fm-shipn">Ishtar</span></td><td dir="auto">Ishtar armor HAM</td><td>DPS</td><td><span class="fm-bdg"><i aria-hidden="true">⧉</i>Linked</span></td></tr><tr><td><span class="fm-shipn">Ishtar</span></td><td dir="auto">Ishtar sentry</td><td>DPS</td><td><span class="fm-bdg" data-tone="ok"><i aria-hidden="true">+</i>New</span></td></tr><tr><td><span class="fm-shipn">Ishtar</span></td><td dir="auto">Ishtar scout</td><td>Tackle</td><td><span class="fm-bdg" data-tone="warn"><i aria-hidden="true">!</i>1 line not read</span></td></tr><tr class="is-grp"><td colspan="3">Doctrine: Fleet support</td><td class="n">7</td></tr><tr><td><span class="fm-shipn">Scimitar</span></td><td dir="auto">Scimitar fleet</td><td>Logi</td><td><span class="fm-bdg"><i aria-hidden="true">⧉</i>Linked</span></td></tr><tr><td><span class="fm-shipn">Bifrost</span></td><td dir="auto">Bifrost links</td><td>Boost</td><td><span class="fm-bdg" data-tone="ok"><i aria-hidden="true">+</i>New</span></td></tr></tbody></table></div><div class="fm-field"><span><i class="bd-tag">IM-9</i>Add to</span><div class="fm-seg" role="radiogroup" aria-label="Add to"><label><input type="radio" name="s1">Corporation</label><label><input type="radio" name="s1" checked>Alliance</label><label><input type="radio" name="s1">Local</label></div></div><label class="fm-field"><span class="fm-lbl"><span>Collection name<span aria-hidden="true"> *</span></span><span class="fm-count">21/60</span></span><input value="Northwind Compact SRP" maxlength="60"></label></div><footer class="fm-dlg-f"><button class="fm-btn">Back</button><button class="fm-btn">Cancel</button><button class="fm-btn is-pri">Import</button></footer></div></div></div></div><div class="bd-cell"><small>IM-9, Corporation without a name: Import disabled</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:460px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Import fits"><header class="fm-dlg-h"><h2>Import fits</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p role="status"><i class="bd-tag">IM-8</i>12 fits in 2 doctrines. 0 lines could not be read.</p><div class="fm-field"><span><i class="bd-tag">IM-9</i>Add to</span><div class="fm-seg" role="radiogroup" aria-label="Add to"><label><input type="radio" name="s2" checked>Corporation</label><label><input type="radio" name="s2">Alliance</label><label><input type="radio" name="s2">Local</label></div></div><label class="fm-field is-bad"><span class="fm-lbl"><span>Collection name<span aria-hidden="true"> *</span></span><span class="fm-count">0/60</span></span><input value="" maxlength="60" aria-required="true"><span class="fm-hint" role="status">Name the collection to import.</span></label></div><footer class="fm-dlg-f"><button class="fm-btn">Back</button><button class="fm-btn">Cancel</button><button class="fm-btn is-pri" disabled>Import</button></footer></div></div></div></div><div class="bd-cell"><small>IM-9, default Local: no name needed, Import enabled</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:460px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Import fits"><header class="fm-dlg-h"><h2>Import fits</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p role="status"><i class="bd-tag">IM-8</i>12 fits in 2 doctrines. 0 lines could not be read.</p><div class="fm-field"><span><i class="bd-tag">IM-9</i>Add to</span><div class="fm-seg" role="radiogroup" aria-label="Add to"><label><input type="radio" name="s3">Corporation</label><label><input type="radio" name="s3">Alliance</label><label><input type="radio" name="s3" checked>Local</label></div></div><label class="fm-field"><span class="fm-lbl"><span>Collection name</span><span class="fm-count">0/60</span></span><input value="" maxlength="60"></label></div><footer class="fm-dlg-f"><button class="fm-btn">Back</button><button class="fm-btn">Cancel</button><button class="fm-btn is-pri">Import</button></footer></div></div></div></div></div><div class="bd-note"><b>Board call.</b> IM-8 has no text for "no duplicates"; the second sentence is left out when {k} is 0, which is how the board reads the "+". IM-9 gives no error text for an empty name, so the button is disabled and the counter turns red. UXF (UX-F-03): the dialog opens on Local, the one target that needs no name; a named target marks the field with a star and, while the name is empty, says why Import is disabled in a hint under the field (before any touch).</div></section><section class="bd-board" id="run"><h2>IM-10 progress, IM-11 re-import diff, IM-12 done, IM-13 cancelled</h2><p>Large files import in one store transaction per chunk, with progress and Cancel; a cancelled import adds nothing.</p><div class="bd-pair"><div class="bd-cell"><small>IM-10</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Import fits"><header class="fm-dlg-h"><h2>Import fits</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><div class="fm-prog" role="status"><i class="bd-tag">IM-10</i><span>Reading fits… 120 of 412</span><span class="fm-meter" aria-hidden="true"><i style="--v:29%"></i></span></div></div><footer class="fm-dlg-f"><button class="fm-btn">Cancel</button></footer></div></div></div></div><div class="bd-cell"><small>IM-11</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Re-import"><header class="fm-dlg-h"><h2>Re-import</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p><i class="bd-tag">IM-11</i>Re-import into Northwind Compact SRP: 4 added, 2 removed, 3 changed, 403 unchanged. Drafts made from removed or changed fits stay and show Base changed.</p><table class="fm-tbl"><tbody><tr><td>Added</td><td class="n">4</td></tr><tr><td>Removed</td><td class="n">2</td></tr><tr><td>Changed</td><td class="n">3</td></tr><tr><td>Unchanged</td><td class="n">403</td></tr></tbody></table></div><footer class="fm-dlg-f"><button class="fm-btn">Cancel</button><button class="fm-btn is-pri">Apply</button></footer></div></div></div></div><div class="bd-cell"><small>IM-12 and IM-13</small><div class="bd-frame" data-bd-theme="dark" style="width:420px"><div class="fm" data-scheme="dark"><div class="bd-stack" style="padding:8px"><div class="fm-toast" data-tone="ok" role="status"><i class="bd-tag">IM-12</i><p>Imported 40 fits into Northwind Compact SRP.</p><button class="fm-btn is-sm">Open</button></div><div class="fm-toast" data-tone="own" role="status"><i class="bd-tag">IM-13</i><p>Import cancelled. Nothing was added.</p></div></div></div></div></div></div></section><section class="bd-board" id="export"><h2>EX-1 copied, EX-2 saved, EX-3 over 1 MiB without stream save, EX-7 community fit copied</h2><p>Copy uses the page clipboard (no grant) and copies plain EFT: whether the game's import accepts // lines is not verified (spec 11.4), so a community fit's attribution goes through Copy attribution (EX-7). Save goes through the host save dialog and keeps the // source: and // author: lines. An export over 1 MiB needs the host's stream save (H8); without it, several files.</p><div class="bd-pair"><div class="bd-cell"><small>EX-1 and EX-2</small><div class="bd-frame" data-bd-theme="dark" style="width:380px"><div class="fm" data-scheme="dark"><div class="bd-stack" style="padding:8px"><div class="fm-toast" data-tone="ok" role="status"><i class="bd-tag">EX-1</i><p>Copied EFT for Shield Gila v3.</p></div><div class="fm-toast" data-tone="ok" role="status"><i class="bd-tag">EX-2</i><p>Saved 12 fits to a file.</p></div></div></div></div></div><div class="bd-cell"><small>EX-7 community fit copied</small><div class="bd-frame" data-bd-theme="dark" style="width:420px"><div class="fm" data-scheme="dark"><div class="bd-stack" style="padding:8px"><div class="fm-toast" data-tone="ok" role="status"><i class="bd-tag">EX-7</i><p>Copied EFT for Cheap T4 Abyss, without its attribution. Copy the attribution too when you share it.</p><button class="fm-btn is-sm">Copy attribution</button></div><div class="fm-toast" data-tone="ok" role="status"><i class="bd-tag">EX-7 then</i><p>Copied the attribution.</p></div></div></div></div></div><div class="bd-cell"><small>EX-3 (without H8)</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:440px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Export fits"><header class="fm-dlg-h"><h2>Export fits</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p><i class="bd-tag">EX-3</i>The export is over 1 MiB, so it is saved as 3 files. Save each one.</p><span class="fm-meter" aria-hidden="true"><i style="--v:0%"></i></span></div><footer class="fm-dlg-f"><button class="fm-btn">Cancel</button><button class="fm-btn is-pri">Save file 1 of 3</button></footer></div></div></div></div></div></section><section class="bd-board" id="backup"><h2>Backup and restore: one file (host store) and chunked (development stand-in)</h2><p>Host store (Q16, decided): one host dialog, one file. Development stand-in (IndexedDB, build flag, never shipped): chunked EFT files of at most 1 MiB plus an index file, one save dialog each, with a resume.</p><div class="bd-pair"><div class="bd-cell"><small>EX-4 host store</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:440px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Back up library"><header class="fm-dlg-h"><h2>Back up library</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p><i class="bd-tag">EX-4</i>Back up the whole library to one file. Skills are never stored; in-game fittings are read again from the game.</p></div><footer class="fm-dlg-f"><button class="fm-btn">Cancel</button><button class="fm-btn is-pri">Back up</button></footer></div></div></div></div><div class="bd-cell"><small>EX-4 done</small><div class="bd-frame" data-bd-theme="dark" style="width:300px"><div class="fm" data-scheme="dark"><div style="padding:8px"><div class="fm-toast" data-tone="ok" role="status"><i class="bd-tag">EX-4</i><p>Backup done.</p></div></div></div></div></div><div class="bd-cell"><small>EX-4 stand-in, chunked</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:440px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Back up library"><header class="fm-dlg-h"><h2>Back up library</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p class="fm-hint">Development stand-in only (IndexedDB, build flag, never shipped)</p><p><i class="bd-tag">EX-4 stand-in</i>Back up library: 4 files. Skills are never stored; in-game fittings are read again from the game.</p><div class="fm-prog"><span>0 of 4</span><span class="fm-meter" aria-hidden="true"><i style="--v:0%"></i></span></div></div><footer class="fm-dlg-f"><button class="fm-btn">Cancel</button><button class="fm-btn is-pri">Save file 1 of 4</button></footer></div></div></div></div><div class="bd-cell"><small>EX-5 stand-in stopped</small><div class="bd-frame" data-bd-theme="dark" style="width:380px"><div class="fm" data-scheme="dark"><div style="padding:8px"><div class="fm-toast" data-tone="warn" role="status"><i class="bd-tag">EX-5 stand-in</i><p>Backup not finished: 2 of 4 files saved.</p><button class="fm-btn is-sm">Continue</button></div></div></div></div></div><div class="bd-cell"><small>EX-6 restore</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:440px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="alertdialog" aria-modal="true" aria-label="Restore library"><header class="fm-dlg-h"><h2>Restore library</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p><i class="bd-tag">EX-6</i>Restore replaces the library with the backup. Fits of characters no longer in EVE-Cyno are left out.</p></div><footer class="fm-dlg-f"><button class="fm-btn">Cancel</button><button class="fm-btn is-pri">Restore</button></footer></div></div></div></div><div class="bd-cell"><small>EX-6 done</small><div class="bd-frame" data-bd-theme="dark" style="width:300px"><div class="fm" data-scheme="dark"><div style="padding:8px"><div class="fm-toast" data-tone="ok" role="status"><i class="bd-tag">EX-6</i><p>Restored 1,204 fits.</p></div></div></div></div></div></div></section><section class="bd-board" id="remind"><h2>LB-21 backup reminder (development stand-in only)</h2><p>Shown under the top bar after <code>backupReminderDays</code> (setting, default 14) on the stand-in only; the host store keeps the library through a Characters revoke.</p><div class="bd-pair"><div class="bd-cell"><small>LB-21, stand-in</small><div class="bd-frame" data-bd-theme="dark" style="width:720px"><div class="fm" data-scheme="dark"><div class="fm-banner" data-tone="warn" role="status"><i class="bd-tag">LB-21</i><p>Last backup: 16 days ago. Revoking Characters for this plugin deletes the library.</p><div class="fm-acts"><button class="fm-btn is-sm is-pri">Back up library</button><button class="fm-btn is-sm">Later</button></div></div><div class="fm-banner" data-tone="warn" role="status"><i class="bd-tag">LB-21 never</i><p>Your library has never been backed up. Revoking Characters for this plugin deletes it.</p><div class="fm-acts"><button class="fm-btn is-sm is-pri">Back up library</button><button class="fm-btn is-sm">Later</button></div></div></div></div></div></div></section><section class="bd-board" id="narrow"><h2>Very narrow: the dialog fills the width</h2><p>At 400 px the dialog takes the full panel width; the footer buttons wrap.</p><div class="bd-pair"><div class="bd-cell"><small>400 px</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:400px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Import fits"><header class="fm-dlg-h"><h2>Import fits</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p class="fm-hint">Paste EFT text: one or more fits, each starting with [Ship, Fit name].</p><label class="fm-field"><span class="fm-lbl"><span>EFT text</span></span><textarea placeholder="Paste EFT text: one or more fits, each starting with [Ship, Fit name]." spellcheck="false"></textarea></label></div><footer class="fm-dlg-f"><button class="fm-btn">Open file…</button><button class="fm-btn">Cancel</button><button class="fm-btn is-pri" disabled>Read</button></footer></div></div></div></div></div></section></main>
+<script>
+/* Board only: draws every cell twice (dark, then light), and the Both / Dark / Light switch. Not ported. */
+(function(){
+var A=['aria-labelledby','aria-describedby','aria-controls','for'];
+document.querySelectorAll('.bd-cell').forEach(function(c){
+ var l=c.cloneNode(true);c.setAttribute('data-bd-t','dark');l.setAttribute('data-bd-t','light');
+ l.querySelectorAll('[data-bd-theme]').forEach(function(f){f.setAttribute('data-bd-theme','light')});
+ l.querySelectorAll('.fm[data-scheme]').forEach(function(f){f.setAttribute('data-scheme','light')});
+ l.querySelectorAll('[id]').forEach(function(e){e.id+='-l'});
+ l.querySelectorAll('[name]').forEach(function(e){e.name+='-l'});
+ l.querySelectorAll(A.map(function(a){return '['+a+']'}).join(',')).forEach(function(e){A.forEach(function(a){var v=e.getAttribute(a);if(v)e.setAttribute(a,v.split(' ').map(function(x){return x+'-l'}).join(' '))})});
+ var s=c.querySelector('small'),t=l.querySelector('small');if(s){s.textContent+=' \u00b7 dark';t.textContent+=' \u00b7 light'}
+ c.after(l)});
+var n=document.querySelector('.bd-theme');
+n.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;document.body.setAttribute('data-bd-show',b.value);n.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))})});
+})();
+</script>
+</body></html>

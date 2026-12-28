@@ -1,0 +1,15 @@
+{
+  "id": "dev.evecyno.test.echoclient",
+  "name": "Fixture echo client",
+  "version": "1.0.0",
+  "engines": {
+    "eve-cyno-api": "^1.0"
+  },
+  "main": "index.html",
+  "permissions": {
+    "services": {
+      "test.echo": "^1",
+      "test.other": "^1"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "dev.evecyno.abyss",
+  "name": "Abyss Overlay",
+  "author": "EVE-Cyno",
+  "version": "0.1.7",
+  "engines": { "eve-cyno-api": "^1.29" },
+  "main": "main.html",
+  "activationEvents": ["onStartup"],
+  "icon": "vortex",
+  "description": "An always-on-top list of the NPCs in your Abyssal room, read from your game log: counts, kill order, damage and weak resists.",
+  "permissions": { "gameEvents": ["combat", "ewar", "notice"], "overlays": true, "hotkeys": true },
+  "contributes": { "overlays": [{ "id": "hud", "entry": "overlay.html" }] }
+}

@@ -1,0 +1,282 @@
+{
+  "id": "dev.evecyno.aichat",
+  "name": "AI Chat",
+  "version": "0.8.0",
+  "engines": {
+    "eve-cyno-api": "^1.28"
+  },
+  "main": "main.html",
+  "icon": "spark",
+  "description": "Ask EVE questions. Answers come from EVE data tools.",
+  "permissions": {
+    "ai": true,
+    "network": [
+      "https://data.eve-cyno.dev"
+    ],
+    "services": {
+      "evecyno.fit": "^1",
+      "evecyno.industry": "^1"
+    }
+  },
+  "activationEvents": [
+    "onService:evecyno.aichat"
+  ],
+  "contributes": {
+    "services": [
+      {
+        "id": "evecyno.aichat",
+        "version": "1.0.0",
+        "methods": {
+          "askInfo": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {}
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ready": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "enum": [
+                    "no_provider",
+                    "off"
+                  ]
+                },
+                "needsGesture": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "ready",
+                "needsGesture"
+              ]
+            }
+          },
+          "askStart": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                "fits": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "refs": {
+                      "type": "array",
+                      "maxItems": 2000,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "folder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  }
+                },
+                "pilot": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "allV",
+                            "allZero"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "character"
+                        },
+                        "ref": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "ref"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "text",
+                "fits",
+                "pilot"
+              ]
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "status": {
+                  "enum": [
+                    "started",
+                    "busy",
+                    "cap_reached",
+                    "no_provider",
+                    "needs_gesture",
+                    "invalid"
+                  ]
+                },
+                "askId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
+          },
+          "askReply": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "askId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 2000
+                }
+              },
+              "required": [
+                "askId",
+                "text"
+              ]
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "status": {
+                  "enum": [
+                    "ok",
+                    "unknown_ask"
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
+          },
+          "askCancel": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "askId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "askId"
+              ]
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "status": {
+                  "enum": [
+                    "ok",
+                    "unknown_ask"
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
+          },
+          "askStatus": {
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "askId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "askId"
+              ]
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "state": {
+                  "enum": [
+                    "running",
+                    "question",
+                    "done",
+                    "failed"
+                  ]
+                },
+                "step": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "question": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "answer": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "state"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+}

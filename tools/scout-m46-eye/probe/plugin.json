@@ -1,0 +1,12 @@
+{
+  "id": "org.example.m46probe",
+  "name": "Connections probe",
+  "author": "Example Org",
+  "version": "0.1.0",
+  "engines": { "eve-cyno-api": "^1.28" },
+  "main": "index.html",
+  "activationEvents": ["onStartup"],
+  "background": true,
+  "description": "A walk fixture: a plugin that is neither built in nor first-party and calls setConnections on the map.",
+  "permissions": { "services": { "evecyno.map": "^1" } }
+}

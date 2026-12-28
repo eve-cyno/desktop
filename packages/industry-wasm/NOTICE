@@ -1,0 +1,12 @@
+EVE-Cyno industry WASM module (@eve-cyno/industry-wasm)
+Copyright (c) 2026 Bythlak
+
+EVE Online and all related materials are the property of Fenris Creations. EVE-Cyno is not affiliated with Fenris Creations.
+
+Contact: Discord https://discord.gg/XZzkH38dt9 or in-game eve:Bythlak.
+
+The data pack embedded in industry.wasm is Fenris Creations static data (SDE), used under the EVE Developer License Agreement (DLA). It is not covered by the licences below, remains the property of Fenris Creations, and may be used only as the DLA permits. Any public deployment must show the disclaimer above and comply with the DLA, including its non-commercial terms.
+
+The module computes industry plans from the figures a plugin page gives it. It sends no game input, automates nothing and reads no screen.
+
+worker.js and client.js are under the PolyForm Strict License 1.0.0 (LICENSE). The industry engine in industry.wasm (eve-cyno-data) is under the MIT licence, its LICENSE and NOTICE follow below; wasm_exec.js and the Go runtime and standard library are under Go's BSD-3-Clause licence, below.

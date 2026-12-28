@@ -1,0 +1,13 @@
+{
+  "id": "dev.evecyno.lan",
+  "name": "Fixture local network",
+  "version": "1.0.0",
+  "engines": {
+    "eve-cyno-api": "^1.36"
+  },
+  "main": "index.html",
+  "permissions": {
+    "network": ["http://localhost:5000"],
+    "localNetwork": true
+  }
+}

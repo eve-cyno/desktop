@@ -1,0 +1,168 @@
+<!-- source: claude-design-artifact design-system version 1794793094-3543 project/eve-cyno/project/board-aichat-motion.html sha256 02b91535b78fcb505b9402b656ab2b35741446d238bc0ef7537fdd0a5f9e84c5 -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board, delta: dev.evecyno.aichat, motion for the chat view (proposal M9 of desktop-motion.html, artifact version 1794694839-62ec, accepted 2026-11-16). Drawn 2026-11-16. Task 0 of the desktop motion plan.
+ Not ported. AI Chat's tests pin plugin-aichat.html (1794530520-20c4); this board does not replace it. The block between "<style>\n" and the "board scaffolding" marker is ported, appended to the plugin CSS of plugin-aichat.html.
+Everything between "<style>\n" and "board scaffolding only (bd-*)" is the delta, in the plugin's own names: tokens on .ac-root, the three levels, two keyframes, three rules. The block <style id="bd-base"> repeats rules of plugin-aichat.html unchanged, board only, so the demo has something to move.
+Plugin pages get no host CSS: the tokens are the plugin's own copies of --dur-1, --travel-1, --motion, --loop and --ease-out of tokens.css; every host name is replaced (mo-rise-1 > ac-rise-1, mo-in > ac-in, --dur-1 > --ac-dur-1, and so on); nothing else changed from lines 147-150 of desktop-motion.html.
+Levels: the plugin reads the resolved level from data-motion="full|reduced|off" on .ac-root (the host's eveCyno.theme value; the plugin writes it, as it writes data-density). With no data-motion the system setting decides (the @media rule): Reduced.
+  Full: a finished tool step fades in and rises 4 px (120 ms); the Copy foot fades in (120 ms); the caret keeps its 1 s blink. Reduced: the same fade in place (no travel); the caret stands still (as today). Off: instant (durations 0 ms).
+Streamed text is never animated; the view keeps to the bottom by scrollTop, as today. Cost class: Compositor (opacity and transform only).
+Demo: one pane per level; each has its own Ask button; nothing plays by itself. The board's own script builds the markup the plugin emits, sets the sample text, and plays the steps. All text is example text, not model output.
+Classes used (ac-*): ac-root ac-step ac-foot ac-caret (rules); ac-msgs ac-msg ac-steps ac-step-h ac-step-tool ac-step-status ac-text ac-writing ac-btn ac-sm ac-ico ac-sprite (demo markup, as plugin-aichat.html)
+data-t hooks (tests select these): none new (the rules select classes only; the demo markup carries none)
+data-state values: ok (on .ac-step, as plugin-aichat.html)
+Other data attributes: data-motion (full reduced off) on .ac-root, new; data-role data-density as plugin-aichat.html
+Board only (not ported): classes bd-*, [data-bd-theme] blocks, the block <style id="bd-base">, the board script.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Chat motion</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style id="bd-base">
+/* Board only, not ported: the base rules this motion delta sits on, copied unchanged from plugin-aichat.html, so the demo draws as the plugin does. */
+.ac-root{--ac-r-sm:calc(var(--ac-radius)*1.5);--ac-r-md:calc(var(--ac-radius)*2);--ac-r-lg:calc(var(--ac-radius)*3);
+  --ac-gap:12px;--ac-pad:16px;--ac-ctl:32px;--ac-fs:13px;--ac-fs-s:max(11px,calc(var(--ac-fs) - 2px));--ac-fs-m:max(11px,calc(var(--ac-fs) - 1px));
+  box-sizing:border-box;display:flex;flex-direction:column;container-type:inline-size;background:var(--ac-bg);color:var(--ac-text);font:400 var(--ac-fs)/1.5 var(--ac-font-body);min-height:100%}
+.ac-root[data-density="compact"]{--ac-gap:7px;--ac-pad:10px;--ac-ctl:26px;--ac-fs:12px}
+.ac-root *,.ac-root *::before,.ac-root *::after{box-sizing:border-box}
+.ac-sprite{position:absolute;width:0;height:0}
+.ac-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.ac-ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ac-root button,.ac-root input,.ac-root select,.ac-root textarea{font:inherit;color:inherit}
+.ac-root :focus-visible{outline:2px solid var(--ac-own);outline-offset:2px}
+.ac-bar h1,.ac-conv-title,.ac-text,.ac-code,.ac-pre,.ac-step-tool,.ac-cite-name,.ac-cite-license,.ac-cite-url,.ac-sel{unicode-bidi:isolate}
+
+.ac-btn{display:inline-flex;align-items:center;gap:6px;height:var(--ac-ctl);padding:0 12px;background:var(--ac-raised);border:1px solid var(--ac-line);border-radius:var(--ac-r-md);font-weight:500;cursor:pointer;white-space:nowrap}
+.ac-btn:hover{border-color:var(--ac-own)}
+.ac-btn[disabled]{opacity:.5;cursor:not-allowed;border-color:var(--ac-line)}
+.ac-btn.ac-pri{background:var(--ac-own);border-color:var(--ac-own);color:var(--ac-pri-ink,var(--ac-bg))}
+.ac-btn.ac-danger{border-color:var(--ac-bad)}
+.ac-btn.ac-danger .ac-ico{color:var(--ac-bad)}
+.ac-btn.ac-sm{height:calc(var(--ac-ctl) - 6px);padding:0 9px;font-size:var(--ac-fs-m)}
+.ac-btn.ac-ic{padding:0;width:calc(var(--ac-ctl) - 6px);justify-content:center}
+.ac-btn[data-state="copied"] .ac-ico{color:var(--ac-ok)}
+.ac-btn[data-state="failed"] .ac-ico{color:var(--ac-warn)}
+.ac-msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:var(--ac-gap);padding:var(--ac-pad)}
+.ac-msg{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ac-msg[data-role="user"]{align-self:flex-end;max-width:min(82%,640px)}
+.ac-msg[data-role="assistant"]{align-self:stretch;max-width:760px}
+.ac-msg[data-role="user"] .ac-text{padding:8px 12px;background:var(--ac-raised);border:1px solid var(--ac-line);border-radius:var(--ac-r-lg)}
+.ac-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.ac-code{padding:0 4px;background:var(--ac-raised);border:1px solid var(--ac-line);border-radius:var(--ac-r-sm);font-family:var(--ac-font-mono);font-size:var(--ac-fs-m);font-variant-ligatures:none}
+.ac-pre{display:block;margin:6px 0;padding:8px 10px;max-height:320px;overflow:auto;background:var(--ac-surface);border:1px solid var(--ac-line);border-radius:var(--ac-r-md);font:400 var(--ac-fs-m)/1.5 var(--ac-font-mono);font-variant-ligatures:none;white-space:pre}
+.ac-caret{display:inline-block;width:7px;height:1em;margin-left:2px;vertical-align:-2px;background:var(--ac-own);animation:ac-blink 1s steps(2,start) infinite}
+@keyframes ac-blink{to{visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.ac-caret{animation:none}}
+.ac-writing{display:inline-flex;align-items:center;gap:6px;color:var(--ac-text-muted)}
+.ac-msg > .ac-btn{align-self:flex-start}
+.ac-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+
+.ac-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ac-step{display:flex;flex-direction:column;gap:5px;min-width:0;padding:6px 10px;background:var(--ac-surface);border:1px solid var(--ac-line);border-radius:var(--ac-r-md)}
+.ac-step-h{display:flex;align-items:center;gap:8px;min-width:0}
+.ac-step-h .ac-ico{color:var(--ac-ok)}
+.ac-step[data-state="failed"] .ac-step-h .ac-ico{color:var(--ac-warn)}
+.ac-step[data-state="notrun"] .ac-step-h .ac-ico{color:var(--ac-text-muted)}
+.ac-step[data-state="notrun"] .ac-step-tool{color:var(--ac-text-muted)}
+.ac-step-tool{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--ac-font-mono);font-size:var(--ac-fs-m);font-variant-ligatures:none}
+.ac-step-status{color:var(--ac-text-muted);font-size:var(--ac-fs-m);white-space:nowrap}
+</style>
+<style>
+/* ===== plugin CSS (ported byte for byte): reads only --ac-*. Delta of 2026-11-16: motion (steps and the Copy foot), tokens and levels under the ac- prefix. ===== */
+.ac-root{--ac-dur-1:120ms;--ac-travel-1:4px;--ac-motion:1;--ac-loop:running;--ac-ease-out:cubic-bezier(0.22, 1, 0.36, 1)}
+.ac-root[data-motion="reduced"]{--ac-motion:0;--ac-dur-1:120ms;--ac-loop:paused}
+.ac-root[data-motion="off"]{--ac-motion:0;--ac-dur-1:0ms;--ac-loop:paused}
+@media (prefers-reduced-motion:reduce){.ac-root:not([data-motion]){--ac-motion:0;--ac-loop:paused}}
+@keyframes ac-in{from{opacity:0}}
+@keyframes ac-rise-1{from{opacity:0;transform:translateY(calc(var(--ac-travel-1)*var(--ac-motion)))}}
+.ac-step{animation:ac-rise-1 var(--ac-dur-1) var(--ac-ease-out)}
+.ac-foot > *{animation:ac-in var(--ac-dur-1) linear}
+.ac-caret{animation-play-state:var(--ac-loop)}
+
+/* ===== board scaffolding only (bd-*): not ported ===== */
+*{box-sizing:border-box}
+html,body{height:auto}
+html{background:#0d1017}
+body{margin:0;padding:28px 24px 60px;background:#0d1017;color:#c9d3e3;font:14px/1.5 system-ui,sans-serif}
+.bd-head{max-width:1000px;margin:0 auto 24px}
+.bd-head .eb{font:600 11px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:#8ea0bd}
+.bd-head h1{margin:6px 0 6px;font:600 24px/1.2 system-ui,sans-serif;color:#f1f5fb}
+.bd-head p{margin:0;color:#a9b6cc;max-width:760px}
+.bd-board{max-width:1000px;margin:0 auto 36px}
+.bd-cap{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-bottom:8px}
+.bd-cap b{color:#f1f5fb;font-weight:600}
+.bd-cap span{color:#9fb0c9;font-size:13px}
+.bd-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
+.bd-play{height:26px;padding:0 10px;border:1px solid #2a3340;border-radius:6px;background:#141a24;color:#e8eef7;font:500 12px/1 system-ui,sans-serif;cursor:pointer}
+.bd-play:hover{border-color:#8fd3f0}
+.bd-play:focus-visible{outline:2px solid #8fd3f0;outline-offset:2px}
+.bd-lbl{color:#9fb0c9;font-size:12.5px}
+.bd-frame{max-width:100%;border:1px solid #2a3340;border-radius:8px;overflow:hidden}
+.bd-multi{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.bd-cell{min-width:0;max-width:100%}
+.bd-note{margin:0 0 10px;color:#a9b6cc;font-size:13px;max-width:900px}
+.bd-tbl{display:grid;grid-template-columns:130px minmax(0,1fr);border:1px solid #2a3340;border-radius:6px;overflow:hidden;font-size:13px;max-width:1000px}
+.bd-tbl > div{padding:6px 10px;border-top:1px solid #1d2531;min-width:0;overflow-wrap:anywhere}
+.bd-tbl > .bd-th{border-top:0;background:#141a24;color:#9fb0c9;font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+.bd-tbl .bd-m,.bd-mono{font-family:ui-monospace,monospace;font-size:12px;color:#8fd3f0}
+.bd-frame[data-bd-theme="dark"],.bd-plug[data-bd-theme="dark"]{--ac-window:#030507;--ac-bg:#06080c;--ac-surface:#0b0f17;--ac-raised:#121a28;--ac-line:#2a3a55;--ac-text:#e8eef7;--ac-text-muted:#8595b0;--ac-text-dim:#7e8da9;--ac-ok:#6ed878;--ac-warn:#ffb84d;--ac-bad:#ff5b6a;--ac-own:#7d8bff;--ac-radius:2px;--ac-font-display:"Space Grotesk", system-ui, sans-serif;--ac-font-body:"Space Grotesk", system-ui, sans-serif;--ac-font-mono:"JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;color-scheme:dark}
+.bd-frame[data-bd-theme="light"],.bd-plug[data-bd-theme="light"]{--ac-window:#dce0e8;--ac-bg:#eff1f5;--ac-surface:#e6e9ef;--ac-raised:#ccd0da;--ac-line:#acb0be;--ac-text:#4c4f69;--ac-text-muted:#5c5f77;--ac-text-dim:#6c6f85;--ac-ok:#40a02b;--ac-warn:#df8e1d;--ac-bad:#d20f39;--ac-own:#1e66f5;--ac-radius:6px;--ac-font-display:"Figtree", system-ui, sans-serif;--ac-font-body:"Figtree", system-ui, sans-serif;--ac-font-mono:"JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;--ac-pri-ink:#ffffff;color-scheme:light}
+</style></head>
+<body>
+<svg class="ac-sprite" aria-hidden="true" focusable="false"><defs>
+<symbol id="ac-i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol>
+<symbol id="ac-i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+</defs></svg>
+<header class="bd-head"><div class="eb">Plugin delta board &middot; dev.evecyno.aichat</div><h1>AI Chat: motion (M9)</h1><p>Steps fade in as they join "Data tools used"; the Copy button fades in when the answer ends. One pane per level. Sample text only.</p></header>
+<section class="bd-board" id="ac-levels"><div class="bd-cap"><b>M9 &middot; steps and streaming, three levels</b><span>press Ask in each pane; the answer streams with no animation of its own</span></div>
+<div class="bd-multi">
+<div class="bd-cell"><p class="bd-lbl"><b>Full</b> &middot; steps rise 4 px and fade; the caret blinks</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="ask">Ask</button><button type="button" class="bd-play" data-play="reset">Reset</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:560px;height:340px"><div class="ac-root" data-motion="full" data-density="normal" style="height:100%"><section class="ac-msgs">
+<article class="ac-msg" data-role="user"><p class="ac-text">Can you fit a Rifter for solo PvP in lowsec?</p></article>
+<article class="ac-msg" data-role="assistant"><ul class="ac-steps"></ul><div class="ac-text"></div><div class="ac-foot"></div></article>
+</section></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Reduced</b> &middot; steps fade in place; the caret stands still</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="ask">Ask</button><button type="button" class="bd-play" data-play="reset">Reset</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:560px;height:340px"><div class="ac-root" data-motion="reduced" data-density="normal" style="height:100%"><section class="ac-msgs">
+<article class="ac-msg" data-role="user"><p class="ac-text">Can you fit a Rifter for solo PvP in lowsec?</p></article>
+<article class="ac-msg" data-role="assistant"><ul class="ac-steps"></ul><div class="ac-text"></div><div class="ac-foot"></div></article>
+</section></div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Off</b> &middot; instant; the caret stands still</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="ask">Ask</button><button type="button" class="bd-play" data-play="reset">Reset</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:560px;height:340px"><div class="ac-root" data-motion="off" data-density="normal" style="height:100%"><section class="ac-msgs">
+<article class="ac-msg" data-role="user"><p class="ac-text">Can you fit a Rifter for solo PvP in lowsec?</p></article>
+<article class="ac-msg" data-role="assistant"><ul class="ac-steps"></ul><div class="ac-text"></div><div class="ac-foot"></div></article>
+</section></div></div></div>
+</div></section>
+<section class="bd-board" id="ac-rules"><div class="bd-cap"><b>Rules</b><span>what the port adds</span></div>
+<div class="bd-tbl"><div class="bd-th">Rule</div><div class="bd-th">Reads</div>
+<div class="bd-m">.ac-step</div><div>animation <span class="bd-mono">ac-rise-1</span> over <span class="bd-mono">--ac-dur-1</span>, <span class="bd-mono">--ac-ease-out</span>; travel = <span class="bd-mono">--ac-travel-1 &times; --ac-motion</span></div>
+<div class="bd-m">.ac-foot &gt; *</div><div>animation <span class="bd-mono">ac-in</span> over <span class="bd-mono">--ac-dur-1</span>, linear</div>
+<div class="bd-m">.ac-caret</div><div>keeps its 1 s blink; <span class="bd-mono">animation-play-state: var(--ac-loop)</span> stops it in Reduced and Off</div>
+<div class="bd-m">Waits</div><div>No motion level changes a wait or a trust delay. Nothing here waits for an animationend.</div>
+</div></section>
+<script>
+/* ===== board script (board only): plays the demos ===== */
+(function(){
+'use strict';
+var STEPS=['get_hull_facts','get_required_skills','validate_fitting'];
+var TEXT='A Rifter fits three small autocannons and a rocket launcher. With an afterburner and an armour repairer it needs no skill you lack. Sample text, not model output.';
+var T=new WeakMap();
+function later(c,fn,t){var a=T.get(c)||[];a.push(setTimeout(fn,t));T.set(c,a)}
+function stop(c){(T.get(c)||[]).forEach(clearTimeout);T.set(c,[])}
+function ico(n){return '<svg class="ac-ico" aria-hidden="true"><use href="#ac-i-'+n+'"/></svg>'}
+function reset(cell){stop(cell);var m=cell.querySelector('[data-role="assistant"]');m.querySelector('.ac-steps').replaceChildren();m.querySelector('.ac-text').replaceChildren();m.querySelector('.ac-foot').replaceChildren()}
+function ask(cell){
+  reset(cell);
+  var m=cell.querySelector('[data-role="assistant"]'),steps=m.querySelector('.ac-steps'),text=m.querySelector('.ac-text'),foot=m.querySelector('.ac-foot');
+  var caret=document.createElement('span'),words=TEXT.split(' ');caret.className='ac-caret';text.append(caret);
+  foot.innerHTML='<span class="ac-writing">'+ico('chat')+'Writing&hellip;</span>';
+  STEPS.forEach(function(n,i){later(cell,function(){var li=document.createElement('li');li.className='ac-step';li.setAttribute('data-state','ok');
+    li.innerHTML='<div class="ac-step-h">'+ico('ok')+'<span class="ac-step-tool"></span><span class="ac-step-status">Done</span></div>';
+    li.querySelector('.ac-step-tool').textContent=n;steps.append(li)},300+i*600)});
+  words.forEach(function(w,i){later(cell,function(){caret.before((i?' ':'')+w)},2000+i*45)});
+  later(cell,function(){caret.remove();foot.innerHTML='<button type="button" class="ac-btn ac-sm">Copy</button>'},2200+words.length*45);
+}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-play]');if(!b)return;var c=b.closest('.bd-cell');if(!c)return;
+  if(b.getAttribute('data-play')==='ask')ask(c);else reset(c)});
+})();
+</script>
+</body></html>

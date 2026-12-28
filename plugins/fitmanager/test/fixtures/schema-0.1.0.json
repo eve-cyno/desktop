@@ -1,0 +1,158 @@
+{
+ "_note": "Frozen from git tag desktop-v0.1.0, plugins/fitmanager/src/store/schema.ts (migrations only). Do not edit; L7 adds no DDL.",
+ "schemaVersion": 3,
+ "migrations": [
+  {
+   "version": 1,
+   "statements": [
+    "CREATE TABLE fits (rid INTEGER PRIMARY KEY, id TEXT NOT NULL, owner INTEGER, hash TEXT NOT NULL, ref_key TEXT NOT NULL, design_key TEXT NOT NULL,\n    root TEXT NOT NULL, owner_key TEXT NOT NULL, folder_id TEXT, collection_id TEXT, kind TEXT NOT NULL, name TEXT NOT NULL, sort_name TEXT NOT NULL, doctrine TEXT,\n    data TEXT NOT NULL) STRICT",
+    "CREATE UNIQUE INDEX fits_id ON fits (id)",
+    "CREATE UNIQUE INDEX fits_hash_ref ON fits (hash, ref_key)",
+    "CREATE INDEX fits_owner ON fits (owner)",
+    "CREATE INDEX fits_design ON fits (design_key)",
+    "CREATE INDEX fits_root ON fits (root)",
+    "CREATE INDEX fits_owner_key ON fits (owner_key)",
+    "CREATE INDEX fits_collection ON fits (collection_id)",
+    "CREATE INDEX fits_folder ON fits (folder_id)",
+    "CREATE TABLE bodies (id TEXT PRIMARY KEY, owner INTEGER, data TEXT NOT NULL) STRICT",
+    "CREATE INDEX bodies_owner ON bodies (owner)",
+    "CREATE VIRTUAL TABLE fits_fts USING fts5(id UNINDEXED, owner UNINDEXED, names UNINDEXED, text)",
+    "CREATE TABLE collections (id TEXT PRIMARY KEY, data TEXT NOT NULL) STRICT",
+    "CREATE TABLE folders (id TEXT PRIMARY KEY, data TEXT NOT NULL) STRICT",
+    "CREATE TABLE esi_overlay (key TEXT PRIMARY KEY, owner INTEGER, data TEXT NOT NULL) STRICT",
+    "CREATE INDEX esi_overlay_owner ON esi_overlay (owner)",
+    "CREATE TABLE origins (id TEXT PRIMARY KEY, owner INTEGER, data TEXT NOT NULL) STRICT",
+    "CREATE INDEX origins_owner ON origins (owner)",
+    "CREATE TABLE proposals (id TEXT PRIMARY KEY, owner INTEGER, data TEXT NOT NULL) STRICT",
+    "CREATE INDEX proposals_owner ON proposals (owner)",
+    "CREATE TABLE runs (id TEXT PRIMARY KEY, owner INTEGER, data TEXT NOT NULL) STRICT",
+    "CREATE INDEX runs_owner ON runs (owner)",
+    "CREATE TABLE meta (key TEXT PRIMARY KEY, owner INTEGER, value TEXT NOT NULL) STRICT",
+    "CREATE INDEX meta_owner ON meta (owner)"
+   ],
+   "owned": [
+    {
+     "table": "fits",
+     "column": "owner"
+    },
+    {
+     "table": "bodies",
+     "column": "owner"
+    },
+    {
+     "table": "fits_fts",
+     "column": "owner"
+    },
+    {
+     "table": "esi_overlay",
+     "column": "owner"
+    },
+    {
+     "table": "origins",
+     "column": "owner"
+    },
+    {
+     "table": "proposals",
+     "column": "owner"
+    },
+    {
+     "table": "runs",
+     "column": "owner"
+    },
+    {
+     "table": "meta",
+     "column": "owner"
+    }
+   ]
+  },
+  {
+   "version": 2,
+   "statements": [
+    "CREATE TABLE fits_pending (n INTEGER PRIMARY KEY, owner INTEGER, id TEXT NOT NULL, hash TEXT NOT NULL, ref_key TEXT NOT NULL, design_key TEXT NOT NULL,\n    root TEXT NOT NULL, owner_key TEXT NOT NULL, folder_id TEXT, collection_id TEXT, kind TEXT NOT NULL, name TEXT NOT NULL, sort_name TEXT NOT NULL, doctrine TEXT,\n    data TEXT NOT NULL, body TEXT NOT NULL, names TEXT NOT NULL, text TEXT NOT NULL) STRICT",
+    "CREATE INDEX fits_pending_owner ON fits_pending (owner)"
+   ],
+   "owned": [
+    {
+     "table": "fits",
+     "column": "owner"
+    },
+    {
+     "table": "bodies",
+     "column": "owner"
+    },
+    {
+     "table": "fits_fts",
+     "column": "owner"
+    },
+    {
+     "table": "esi_overlay",
+     "column": "owner"
+    },
+    {
+     "table": "origins",
+     "column": "owner"
+    },
+    {
+     "table": "proposals",
+     "column": "owner"
+    },
+    {
+     "table": "runs",
+     "column": "owner"
+    },
+    {
+     "table": "meta",
+     "column": "owner"
+    },
+    {
+     "table": "fits_pending",
+     "column": "owner"
+    }
+   ]
+  },
+  {
+   "version": 3,
+   "statements": [
+    "CREATE TABLE implant_sets (id TEXT PRIMARY KEY, data TEXT NOT NULL) STRICT"
+   ],
+   "owned": [
+    {
+     "table": "fits",
+     "column": "owner"
+    },
+    {
+     "table": "bodies",
+     "column": "owner"
+    },
+    {
+     "table": "fits_fts",
+     "column": "owner"
+    },
+    {
+     "table": "esi_overlay",
+     "column": "owner"
+    },
+    {
+     "table": "origins",
+     "column": "owner"
+    },
+    {
+     "table": "proposals",
+     "column": "owner"
+    },
+    {
+     "table": "runs",
+     "column": "owner"
+    },
+    {
+     "table": "meta",
+     "column": "owner"
+    },
+    {
+     "table": "fits_pending",
+     "column": "owner"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.map, the right-click route menu and the click shortcuts. Spec: docs/superpowers/specs/2026-11-03-dp2-map-route-menu-design.md.
+Self-contained (no external CSS). Tokens copied from board-follow-2026-10-31.css (.bd-frame themes) and the canvas tokens of static/main.css.
+Three CSS blocks: (1) existing plugin CSS copied from static/main.css, unchanged, so the board draws like the map; (2) NEW plugin CSS to port (reads only --map-*); (3) .bd-* and .pf-* board only.
+Icons are the map's own sprite symbols (static/main.html), no new icon. System and character names are placeholders, not real people.
+Ten boards, each in dark and light:
+ 1 Menu closed (the map as today, plus the focusable canvas)
+ 2 Menu open on a system (destination only; every jump)
+ 3 Character picker (submenu)
+ 4 Group picker (submenu; no groups)
+ 5 It scales: two extra placeholder groups and a collapsed plugin group; a short pane scrolls
+ 6 Disabled and error states in the menu
+ 7 Results in the stage toast (sent, partial, over 20, route only, undo, errors)
+ 8 Shortcut hints: the Route panel tip and Undo line, the Settings switch (host chrome)
+ 9 Narrow pane: the submenu opens in place with Back
+10 Keyboard: Shift+F10 from the search box, focus inside the menu
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map plugin: route menu and click shortcuts</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d1117;color:#e6edf3;font:14px/1.45 system-ui,sans-serif}
+.bd-head{padding:20px 24px;border-bottom:1px solid #30363d}.bd-head h1{margin:0 0 6px;font-size:20px}.bd-head p{margin:0;max-width:980px;color:#9da7b3}
+.bd-nav{display:flex;flex-wrap:wrap;gap:8px;padding:10px 24px;border-bottom:1px solid #30363d;position:sticky;top:0;background:#0d1117;z-index:20}
+.bd-nav a{color:#9da7b3;text-decoration:none;padding:4px 10px;border:1px solid #30363d;border-radius:14px;font-size:12px}.bd-nav a:hover{color:#fff}
+.bd-board{padding:24px;border-bottom:1px solid #30363d}.bd-board h2{margin:0 0 4px;font-size:16px}.bd-board>p{margin:0 0 14px;color:#9da7b3;max-width:980px}
+.bd-pair{display:flex;flex-wrap:wrap;gap:20px}
+.bd-cell{flex:0 0 auto}.bd-cell>small{display:block;margin-bottom:6px;color:#7d8590;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.bd-note{margin-top:14px;max-width:980px;color:#9da7b3;font-size:13px}.bd-note b{color:#e6edf3}.bd-note code{color:#e6edf3}
+.bd-sprite{position:absolute;width:0;height:0}
+/* themes (board only: the host sets these on the map root) */
+.bd-frame[data-bd-theme="dark"]{--map-window:#030507;--map-bg:#06080c;--map-surface:#0b0f17;--map-raised:#121a28;--map-line:#2a3a55;--map-text:#e8eef7;--map-text-muted:#8595b0;--map-text-dim:#7e8da9;--map-ok:#6ed878;--map-warn:#ffb84d;--map-bad:#ff5b6a;--map-own:#7d8bff;--map-radius:2px;--map-font-display:"Space Grotesk", system-ui, sans-serif;--map-font-body:"Space Grotesk", system-ui, sans-serif;--map-font-mono:"JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  --map-ground:var(--map-window);--map-gate:#34445f;--map-node-high:#4fd6e0;--map-node-low:#e0b83a;--map-node-null:#ef4b4b;--map-sec-10:#2fefef;--map-sec-09:#48f0c0;--map-sec-04:#d77700;--map-sec-01:#d73000;--map-ring:#ff8a1f;--map-route-user:#58b7ff;color-scheme:dark}
+.bd-frame[data-bd-theme="light"]{--map-window:#dce0e8;--map-bg:#eff1f5;--map-surface:#e6e9ef;--map-raised:#ccd0da;--map-line:#acb0be;--map-text:#4c4f69;--map-text-muted:#5c5f77;--map-text-dim:#6c6f85;--map-ok:#40a02b;--map-warn:#df8e1d;--map-bad:#d20f39;--map-own:#1e66f5;--map-radius:6px;--map-font-display:"Figtree", system-ui, sans-serif;--map-font-body:"Figtree", system-ui, sans-serif;--map-font-mono:"JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  --map-ground:var(--map-window);--map-gate:#aab3c6;--map-node-high:#0b8a96;--map-node-low:#a87d00;--map-node-null:#c4182c;--map-sec-10:#0a9fa8;--map-sec-09:#0a9a78;--map-sec-04:#a85a00;--map-sec-01:#a82400;--map-ring:#e5640c;--map-route-user:#1e66f5;color-scheme:light}
+.bd-frame{background:var(--map-window);border:1px solid var(--map-line);font:13px/1.35 var(--map-font-body);color:var(--map-text)}
+.bd-frame button{font:inherit;color:inherit;cursor:pointer}
+.bd-stage{position:relative;overflow:hidden;background:var(--map-ground)}
+.bd-stage>svg.bd-net{position:absolute;left:0;top:0}
+.bd-net line{stroke:var(--map-gate);stroke-width:1.2}.bd-net .rt{stroke:var(--map-route-user);stroke-width:2.6}
+.bd-net circle.h{fill:var(--map-node-high)}.bd-net circle.l{fill:var(--map-node-low)}.bd-net circle.n{fill:var(--map-node-null)}
+.bd-net circle.ring{fill:none;stroke:var(--map-ring);stroke-width:2}
+.bd-net text{fill:var(--map-text);font:11px var(--map-font-body)}
+.bd-focus{background:var(--map-surface) !important;outline:2px solid var(--map-own);outline-offset:-2px}
+.bd-kbdfocus{outline:2px solid var(--map-own);outline-offset:-2px}
+.bd-bar{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--map-surface);border-bottom:1px solid var(--map-line);z-index:8}
+.pf-set{width:440px;padding:14px 16px;background:#161b22;color:#e6edf3;font:13px/1.45 system-ui,sans-serif;border:1px solid #30363d}
+.pf-set h4{margin:0 0 10px;font-size:13px;color:#9da7b3;font-weight:600}.pf-set .row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid #30363d}
+.pf-set .row b{font-weight:600}.pf-set .row p{grid-column:1/-1;margin:0;color:#9da7b3;font-size:12px}
+.pf-sw{width:32px;height:18px;border-radius:9px;background:#2f81f7;position:relative}.pf-sw::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:7px;background:#fff}
+.pf-set[data-bd-theme="light"]{background:#f6f8fa;color:#1f2328;border-color:#d0d7de}.pf-set[data-bd-theme="light"] .row{border-color:#d0d7de}.pf-set[data-bd-theme="light"] h4,.pf-set[data-bd-theme="light"] .row p{color:#57606a}.pf-set[data-bd-theme="light"] .pf-sw{background:#0969da}
+
+/* ===== (1) existing plugin CSS, copied from static/main.css unchanged ===== */
+.map-ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.map-search{position:relative;display:flex;align-items:center;gap:6px;flex:1 1 180px;max-width:300px;min-width:140px;padding:0 8px;height:30px;background:var(--map-bg);border:1px solid var(--map-line);border-radius:var(--map-radius);color:var(--map-text-muted)}
+.map-search:focus-within{border-color:var(--map-own)}
+.map-search input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--map-text)}
+.map-btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid var(--map-line);border-radius:var(--map-radius);background:var(--map-bg);color:var(--map-text-muted)}
+.map-btn:hover{color:var(--map-text);border-color:var(--map-text-dim)}
+.map-btn.sm{height:26px;padding:0 8px;font-size:12px}
+.map-side{flex:0 1 272px;display:flex;flex-direction:column;gap:12px;padding:12px;min-width:200px;background:var(--map-surface);border-left:1px solid var(--map-line);overflow:auto}
+.map-h{display:flex;align-items:center;gap:8px;font:600 13px/1.2 var(--map-font-display);color:var(--map-text)}
+.map-ib{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:var(--map-radius);background:none;color:var(--map-text-muted)}
+.map-ib:hover{background:var(--map-raised);color:var(--map-text)}
+.map-sec{display:inline-block;min-width:28px;padding:1px 6px;border-radius:3px;background:var(--map-bg);border:1px solid var(--map-line);font:600 11px/16px var(--map-font-mono);text-align:center;color:var(--c,var(--map-text));font-variant-numeric:tabular-nums}
+.map-sec[data-s="10"]{--c:var(--map-sec-10)}.map-sec[data-s="09"]{--c:var(--map-sec-09)}.map-sec[data-s="04"]{--c:var(--map-sec-04)}.map-sec[data-s="01"]{--c:var(--map-sec-01)}
+.map-card{position:absolute;z-index:4;width:min(268px,calc(100% - 16px));padding:10px;background:var(--map-raised);border:1px solid var(--map-line);border-radius:var(--map-radius);box-shadow:0 10px 28px rgba(0,0,0,.4);pointer-events:none}
+.map-card-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.map-card-name{font:600 14px/1.2 var(--map-font-display)}
+.map-card-reg{margin-left:auto;font-size:12px;color:var(--map-text-dim)}
+.map-card-none{margin:8px 0 0;color:var(--map-text-dim)}
+.map-sum{display:flex;align-items:baseline;gap:8px;color:var(--map-text-muted)}
+.map-sum b{font:600 18px/1 var(--map-font-display);color:var(--map-text);font-variant-numeric:tabular-nums}
+.map-rows{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;border:1px solid var(--map-line);border-radius:var(--map-radius);background:var(--map-bg)}
+.map-row{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:5px 8px}
+.map-row+.map-row{border-top:1px solid var(--map-line)}
+.map-row i{font:normal 11px var(--map-font-mono);color:var(--map-text-dim);font-variant-numeric:tabular-nums}
+.map-tgl{display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:none;color:var(--map-text);font:inherit;cursor:pointer}
+.map-sw{position:relative;flex:none;width:30px;height:16px;border-radius:8px;background:var(--map-line)}
+.map-sw::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:6px;background:var(--map-text-muted)}
+.map-tgl[aria-checked="true"] .map-sw{background:var(--map-own)}
+.map-tgl[aria-checked="true"] .map-sw::after{left:auto;right:2px;background:var(--map-text)}
+.map-pt{--pt:22px;position:relative;display:inline-block;flex:none;width:var(--pt);height:var(--pt);padding:0;border:0;background:none;border-radius:var(--map-radius);outline:1px solid var(--map-text-muted);outline-offset:0;cursor:pointer;vertical-align:middle}
+.map-pt .im{position:absolute;inset:0;display:block;overflow:hidden;border-radius:inherit}
+.map-pt .ini{display:flex;align-items:center;justify-content:center;width:100%;height:100%;background:var(--map-raised);color:var(--map-text);font:700 10px/1 var(--map-font-body)}
+.map-pt[data-follow="1"]{--pt-ring:2px;outline:1px solid var(--map-text);box-shadow:0 0 0 2px var(--pt-bg,var(--map-window)),0 0 0 4px var(--map-own);z-index:4}
+.map-pt[data-state="off"]{outline:1px dashed var(--map-text-muted)}
+.map-pt[data-state="off"] .im{filter:grayscale(1);opacity:.6}
+.map-menu{border:1px solid var(--map-line);border-radius:var(--map-radius);background:var(--map-raised);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.map-menu button{display:grid;grid-template-columns:1fr auto;gap:8px;width:100%;padding:6px 10px;border:0;background:none;color:var(--map-text);font:inherit;font-size:12px;text-align:left}
+.map-menu button+button{border-top:1px solid var(--map-line)}
+.map-menu button:hover,.map-menu button:focus-visible{background:var(--map-surface)}
+.map-menu small{color:var(--map-text-dim);font-size:11px}
+.map-send{display:flex;flex-direction:column;gap:10px}
+.map-split{display:flex}
+.map-split button{height:32px;border:1px solid var(--map-own);background:var(--map-own);color:var(--map-bg);font:inherit;font-weight:600}
+.map-split button:first-child{flex:1;border-radius:var(--map-radius) 0 0 var(--map-radius)}
+.map-split button+button{width:32px;border-left-color:var(--map-bg);border-radius:0 var(--map-radius) var(--map-radius) 0}
+.map-res{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px;font-size:12px}
+.map-res li[data-kind="ok"]{color:var(--map-ok)}.map-res li[data-kind="partial"]{color:var(--map-warn)}.map-res li[data-kind="failed"]{color:var(--map-bad)}
+.map-hint2{margin:0;font-size:12px;color:var(--map-text-muted)}.map-hint2[data-warn="1"]{color:var(--map-warn)}
+
+/* ===== (2) NEW plugin CSS to port (route menu, toast); reads only --map-* ===== */
+.map-stage{user-select:none}
+.map-stage canvas:focus-visible{outline:2px solid var(--map-own);outline-offset:-2px}
+.map-cm{position:absolute;z-index:7;display:flex;flex-direction:column;min-width:240px;max-width:min(340px,calc(100% - 16px));max-height:calc(100% - 16px);overflow:hidden}
+.map-cm-h{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px 10px;border-bottom:1px solid var(--map-line)}
+.map-cm-name{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px/1.2 var(--map-font-display);color:var(--map-text)}
+.map-cm-reg{margin-left:auto;font-size:11px;color:var(--map-text-dim)}
+.map-cm-sub{flex-basis:100%;font-size:11px;color:var(--map-text-muted)}
+.map-cm-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 0}
+.map-cm [role="group"]{display:flex;flex-direction:column}
+.map-cm button{align-items:center;min-height:28px;padding:5px 10px}
+.map-cm button+button{border-top:0}
+.map-cm button:focus-visible{outline-offset:-2px}
+.map-cm button[aria-expanded="true"]{background:var(--map-surface)}
+.map-cm button[aria-disabled="true"]{color:var(--map-text-dim);cursor:default}
+.map-cm button[aria-disabled="true"]:hover{background:none}
+.map-cm button>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map-cm-why{grid-column:1/-1;font-size:11px;line-height:1.3;color:var(--map-text-dim);white-space:normal}
+.map-cm-why[data-warn="1"]{color:var(--map-warn)}
+.map-key{font:11px var(--map-font-mono);color:var(--map-text-dim);white-space:nowrap}
+.map-cm-more{width:14px;height:14px;color:var(--map-text-dim)}
+.map-cm-sep{flex:none;height:1px;margin:4px 0;background:var(--map-line)}
+.map-cm button.map-cm-ch{grid-template-columns:22px 1fr auto}
+.map-cm button.map-cm-ch .map-cm-why{grid-column:2/-1}
+.map-cm button.map-cm-ch>span:first-child{overflow:visible}
+.map-cm .map-pt{cursor:inherit}
+.map-cm button.map-cm-back{grid-template-columns:16px 1fr;color:var(--map-text-muted);border-bottom:1px solid var(--map-line)}
+.map-toast{position:absolute;z-index:6;left:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;width:max-content;max-width:min(340px,calc(100% - 20px));padding:8px 10px;background:var(--map-raised);border:1px solid var(--map-line);border-left:3px solid var(--map-ok);border-radius:var(--map-radius);box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:12px}
+.map-toast[data-kind="partial"]{border-left-color:var(--map-warn)}.map-toast[data-kind="failed"]{border-left-color:var(--map-bad)}.map-toast[data-kind="info"]{border-left-color:var(--map-own)}
+.map-toast-row{display:flex;align-items:flex-start;gap:8px}
+.map-toast-row>.map-ico{margin-top:1px;color:var(--map-ok)}
+.map-toast[data-kind="partial"] .map-toast-row>.map-ico{color:var(--map-warn)}.map-toast[data-kind="failed"] .map-toast-row>.map-ico{color:var(--map-bad)}.map-toast[data-kind="info"] .map-toast-row>.map-ico{color:var(--map-own)}
+.map-toast-row p{flex:1;margin:0;color:var(--map-text)}
+.map-toast-row p small{display:block;margin-top:2px;color:var(--map-text-muted);font-size:11px}
+.map-toast .map-ib{width:22px;height:22px;margin:-3px -5px 0 0}
+.map-toast .map-res{padding-left:24px}
+.map-toast-acts{display:flex;flex-wrap:wrap;gap:6px;padding-left:24px}
+</style></head><body>
+<svg class="bd-sprite" aria-hidden="true" focusable="false"><defs>
+<symbol id="map-i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+<symbol id="map-i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.200v.1"/></symbol>
+<symbol id="map-i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></symbol>
+<symbol id="map-i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></symbol>
+<symbol id="map-i-back" viewBox="0 0 24 24"><path d="M10 6l-6 6 6 6M4 12h16"/></symbol>
+<symbol id="map-i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="map-i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+<symbol id="map-i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.800v.1"/></symbol>
+</defs></svg>
+<header class="bd-head"><h1>Map plugin: route menu and click shortcuts</h1>
+<p>Ten boards, each in dark and light. Right-click a system on the map: a menu with the route group (Route to X, and route and send to a character, a group, all online). Shift+click, Ctrl+click and Ctrl+Shift+click run the same entries without the menu. The menu is drawn from a table, so later groups (System, Marks, other plugins) add rows, not layout; board 5 proves it with placeholders. Results of a send from the map show in a toast with Undo. Decisions, the full action table and the open questions are in the spec. Names are placeholders.</p></header>
+<nav class="bd-nav"><a href="#b1">1 Closed</a><a href="#b2">2 Open</a><a href="#b3">3 Character</a><a href="#b4">4 Group</a><a href="#b5">5 Scales</a><a href="#b6">6 Disabled</a><a href="#b7">7 Toast</a><a href="#b8">8 Hints</a><a href="#b9">9 Narrow</a><a href="#b10">10 Keyboard</a></nav>
+<main id="boards"></main>
+<script>
+// Board only. Each cell returns the inner HTML of a frame; every cell is drawn dark and light.
+var ICO=function(n,c){return '<svg class="map-ico'+(c?' '+c:'')+'" aria-hidden="true"><use href="#map-i-'+n+'"/></svg>'};
+var NODES=[[90,70,'l','Hophib'],[150,36,'h'],[34,140,'l'],[170,120,'h','Sirppala'],[240,170,'h','Urlen'],[300,228,'h','Perimeter'],[340,272,'h','Jita'],[420,90,'n'],[480,160,'n'],[530,60,'n'],[384,182,'h'],[252,58,'l'],[560,250,'h'],[120,226,'h'],[56,286,'l'],[470,286,'h']];
+var EDGES=[[0,1],[0,2],[0,3],[3,4],[4,5],[5,6],[1,11],[11,7],[7,9],[7,8],[8,10],[10,5],[8,12],[12,15],[15,6],[2,13],[13,14],[13,4],[3,11]];
+var RT=[[6,5],[5,4],[4,3],[3,0]];
+function NET(o){o=o||{};var s='<svg class="bd-net" width="600" height="320" aria-hidden="true">';
+ EDGES.forEach(function(e){var a=NODES[e[0]],b=NODES[e[1]];s+='<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'"/>'});
+ if(o.route)RT.forEach(function(e){var a=NODES[e[0]],b=NODES[e[1]];s+='<line class="rt" x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'"/>'});
+ NODES.forEach(function(n,i){s+='<circle class="'+n[2]+'" cx="'+n[0]+'" cy="'+n[1]+'" r="4"/>';if(n[3])s+='<text x="'+(n[0]+8)+'" y="'+(n[1]-6)+'">'+n[3]+'</text>'});
+ if(o.ring!==false)s+='<circle class="ring" cx="90" cy="70" r="8"/>';
+ return s+'</svg>'}
+function STAGE(w,h,inner,o){o=o||{};return '<div class="bd-stage'+(o.focus?' bd-kbdfocus':'')+'" style="width:'+w+'px;height:'+h+'px">'+NET(o)+(inner||'')+'</div>'}
+// menu pieces
+function HEAD(sub,sys,sec,s,reg){return '<div class="map-cm-h" aria-hidden="true"><span class="map-cm-name">'+(sys||'Hophib')+'</span><span class="map-sec" data-s="'+(s||'04')+'">'+(sec||'0.4')+'</span><span class="map-cm-reg">'+(reg||'Heimatar')+'</span><span class="map-cm-sub">'+sub+'</span></div>'}
+function IT(label,o){o=o||{};var a=' role="menuitem"';if(o.sub)a+=' aria-haspopup="menu" aria-expanded="'+(o.open?'true':'false')+'"';if((o.why&&!o.ok)||o.dis)a+=' aria-disabled="true"';if(o.focus)a+=' class="bd-focus"';
+ var right=o.key?'<kbd class="map-key">'+o.key+'</kbd>':o.detail?'<small>'+o.detail+'</small>':o.sub?ICO('next','map-cm-more'):'<span></span>';
+ return '<button'+a+'><span>'+label+'</span>'+right+(o.why?'<span class="map-cm-why"'+(o.warn?' data-warn="1"':'')+'>'+o.why+'</span>':'')+'</button>'}
+function CH(name,ini,o){o=o||{};return '<button role="menuitem"'+(o.dis?' aria-disabled="true"':'')+' class="map-cm-ch'+(o.focus?' bd-focus':'')+'"><span class="map-pt" aria-hidden="true" data-follow="'+(o.follow?1:0)+'"'+(o.off?' data-state="off"':'')+'><span class="im"><span class="ini">'+ini+'</span></span></span><span>'+name+'</span>'+(o.key?'<kbd class="map-key">'+o.key+'</kbd>':'<span></span>')+(o.why?'<span class="map-cm-why"'+(o.warn?' data-warn="1"':'')+'>'+o.why+'</span>':'')+'</button>'}
+function GRP(label,items){return '<div role="group" aria-label="'+label+'">'+items.join('')+'</div>'}
+var SEP='<div class="map-cm-sep" role="separator"></div>';
+function MENU(head,groups,style,label){return '<div class="map-menu map-cm" role="menu" aria-label="'+(label||'Actions for Hophib, 0.4, Heimatar')+'" style="'+style+'">'+(head||'')+'<div class="map-cm-body">'+groups.join(SEP)+'</div></div>'}
+function ROUTE(o){o=o||{};
+ // Consecutive disabled rows with the same reason show it once, under the last of them (each row keeps it in its accessible description).
+ var why=[o.toWhy,o.sendWhy,o.groupWhy||o.sendWhy,o.allWhy||o.sendWhy];
+ var show=why.map(function(w,i){return w&&!(i<3&&why[i+1]===w)?w:null});
+ var opt=function(i,x){x.why=show[i];if(why[i]&&!show[i])x.dis=1;x.focus=o.f===i;return x};
+ return GRP('Route',[
+ IT('Route to Hophib',opt(0,{key:'Shift+click'})),
+ IT('Route and send to a character',opt(1,{sub:1,open:o.open==='char'})),
+ IT('Route and send to a group',opt(2,{sub:1,open:o.open==='group'})),
+ IT(o.allLabel||'Route and send to all online (3)',opt(3,{key:'Ctrl+Shift+click'}))])}
+var SUB_DEST='From Jita · 4 jumps · destination only';
+var AT='left:98px;top:76px';
+function CHARS(f){return '<div class="map-menu map-cm" role="menu" aria-label="Route and send to a character" style="left:436px;top:160px">'+'<div class="map-cm-body">'+GRP('Characters',[
+ CH('Hophib Ranger','HR',{follow:1,key:'Ctrl+click',focus:f===0}),CH('Vela Nyx','VN',{focus:f===1}),CH('Tamsin Rho','TR',{why:'needs re-authorisation',warn:1}),CH('Orsa Kell','OK',{off:1,dis:1,why:'offline. Log in to send'})])+'</div></div>'}
+function GROUPS(){return '<div class="map-menu map-cm" role="menu" aria-label="Route and send to a group" style="left:436px;top:188px">'+'<div class="map-cm-body">'+GRP('Groups',[
+ IT('Miners',{detail:'3 characters',focus:1}),IT('Scouts',{detail:'2 characters'}),IT('Haulers',{detail:'20 of 23 at a time'})])+'</div></div>'}
+function TOAST(kind,icon,text,small,acts,lines){return '<div class="map-toast" data-kind="'+kind+'" role="'+(kind==='failed'?'alert':'status')+'"'+(kind==='failed'?'':' aria-live="polite"')+'><div class="map-toast-row">'+ICO(icon)+'<p>'+text+(small?'<small>'+small+'</small>':'')+'</p><button class="map-ib" aria-label="Close">'+ICO('x')+'</button></div>'+(lines?'<ul class="map-res">'+lines.map(function(l){return '<li data-kind="'+l[0]+'">'+l[1]+'</li>'}).join('')+'</ul>':'')+(acts&&acts.length?'<div class="map-toast-acts">'+acts.map(function(a){return '<button class="map-btn sm"'+(a==='Details'?' aria-expanded="'+(lines?'true':'false')+'"':'')+'>'+a+'</button>'}).join('')+'</div>':'')+'</div>'}
+var CARD='<div class="map-card" style="left:104px;top:84px"><div class="map-card-h"><span class="map-card-name">Hophib</span><span class="map-sec" data-s="04">0.4</span><span class="map-card-reg">Heimatar</span></div><p class="map-card-none">No markers</p></div>';
+var B={
+ b1:{t:'1 Menu closed',d:'Nothing new is drawn until the right-click. The hover card and the pin are as today. New: the canvas takes keyboard focus (tabindex 0) and shows the focus ring; with a pinned system, Shift+F10 or the ContextMenu key opens the menu there (board 10).',
+  cells:[['Hover over Hophib (as today)',function(){return STAGE(380,300,CARD)}],
+         ['Canvas focused by Tab, Hophib pinned',function(){return STAGE(380,300,CARD,{focus:1})}]],
+  note:'<b>Port note.</b> <code>.map-stage canvas:focus-visible</code> draws the ring inside the stage edge. A modifier click never pins or navigates, so the card does not change on Ctrl+click.'},
+ b2:{t:'2 Menu open on a system',d:'Right-click on Hophib. The header names the system (security, region) and says what a send will do: from where, how many jumps, destination only or every jump (the Route panel’s saved switch). The route group holds four entries; the right column shows the click shortcut of each. Separators come only between groups (board 5).',
+  cells:[['Default: destination only',function(){return STAGE(460,300,MENU(HEAD(SUB_DEST),[ROUTE()],AT))}],
+         ['Every jump switched on in Route',function(){return STAGE(460,300,MENU(HEAD('From Jita · 4 jumps · every jump (4 waypoints)'),[ROUTE()],AT))}]],
+  note:'<b>Port note.</b> Reuses <code>.map-menu</code> (the Use route of menu) with the variant <code>.map-cm</code>: no line between rows, separators between groups, a header. "All online" counts characters with an EVE window open; without the window grant the label is "Route and send to all (n)". The menu opens at the pointer and flips to stay inside the stage.'},
+ b3:{t:'3 Character picker',d:'The submenu opens beside its row (Right arrow or hover). The portrait is the Characters box’s 22 px one: the followed character first with its ring and the Ctrl+click tag, then online by name, then offline greyed. An offline character (the window list is granted and no EVE window carries its id) is disabled with the reason “offline. Log in to send”: the game ignores a route sent to a logged-out character, so the map never sends to one (ruling of 2026-11-11; same classes, no new element). A character whose last send failed for its scope says so and stays clickable.',
+  cells:[['Character submenu, keyboard on Vela Nyx',function(){return STAGE(680,360,MENU(HEAD(SUB_DEST),[ROUTE({open:'char'})],AT)+CHARS(1))}]],
+  note:'<b>Port note.</b> More than 10 rows scroll inside the submenu; a letter jumps to the next name. A click on a row draws the route and sends to that character at once (one press, one credit). The panel’s saved targets are not changed by a menu send.'},
+ b4:{t:'4 Group picker',d:'Host character groups (Settings, Characters), narrowed to the characters the map may see. The count says how many get the route; a group over the host’s 20 says so. The multi-client plugin’s cycle groups are not readable by the map (spec section 2).',
+  cells:[['Group submenu',function(){return STAGE(680,360,MENU(HEAD(SUB_DEST),[ROUTE({open:'group'})],AT)+GROUPS())}],
+         ['No groups yet',function(){return STAGE(460,300,MENU(HEAD(SUB_DEST),[ROUTE({groupWhy:'No groups yet. Make one in Settings, Characters.',f:2})],AT))}]],
+  note:'<b>Port note.</b> The group row with more than 20 members is still enabled: it sends to the first 20 and the toast offers the rest (board 7).'},
+ b5:{t:'5 It scales: extra groups from the table',d:'PLACEHOLDERS, not v1. The same menu with two more map groups (System, Marks) and a collapsed group of another plugin (Intel). Each is a row in the groups table; each entry a row in the entries table. A disabled entry says why (Copy name needs a permission the map does not have). Right: the same menu in a short pane: the header stays, the body scrolls.',
+  cells:[['Four groups (placeholder rows)',function(){return STAGE(460,470,MENU(HEAD(SUB_DEST),[ROUTE(),GRP('System',[IT('Copy name',{why:'Needs the clipboard permission'}),IT('Set as distance centre'),IT('Open its region')]),GRP('Marks',[IT('Mark this system')]),GRP('Intel',[IT('Intel',{sub:1}).replace('<span>Intel</span>','<span>Intel <small>3 reports</small></span>')])],'left:60px;top:8px'),{ring:false})}],
+         ['Short pane: the body scrolls',function(){return STAGE(460,210,MENU(HEAD(SUB_DEST),[ROUTE(),GRP('System',[IT('Copy name',{why:'Needs the clipboard permission'}),IT('Set as distance centre'),IT('Open its region')]),GRP('Marks',[IT('Mark this system')])],'left:98px;top:8px'))}]],
+  note:'<b>Port note.</b> Rules (spec 4.2): group order then entry order; separators only between visible groups; a group with more than 4 visible entries, or any group of another plugin, becomes one row with a submenu; at most 12 top-level rows; submenus one level deep. Other plugins’ entries need a host change and are not planned (spec section 11).'},
+ b6:{t:'6 Disabled and error states',d:'A row that cannot run stays in place, dimmed, with its reason; rows next to each other with the same reason show it once, under the last. A destination-only send does not need the map’s route, so the send rows stay enabled when only "Route to" cannot run.',
+  cells:[['No characters',function(){return STAGE(460,300,MENU(HEAD(SUB_DEST),[ROUTE({sendWhy:'Add a character in Characters',allLabel:'Route and send to all online (0)'})],'left:98px;top:16px'))}],
+         ['Map cannot set waypoints',function(){return STAGE(460,300,MENU(HEAD(SUB_DEST),[ROUTE({sendWhy:'This map cannot set waypoints. Update the plugin permissions in Plugins.'})],'left:98px;top:16px'))}],
+         ['No start (nothing typed, nobody followed)',function(){return STAGE(460,300,MENU(HEAD('No start: EVE routes each character from where it is'),[ROUTE({toWhy:'Set a start: type From in Route, or follow a character'})],'left:98px;top:16px'))}],
+         ['Hophib is the start',function(){return STAGE(460,300,MENU(HEAD('Hophib is the start · destination only'),[ROUTE({toWhy:'Hophib is the start'})],'left:98px;top:16px'))}],
+         ['Avoid list blocks the route',function(){return STAGE(460,300,MENU(HEAD('From Jita · no route with these systems avoided · destination only'),[ROUTE({toWhy:'No route with these systems avoided'})],'left:98px;top:16px'))}],
+         ['Sending',function(){return STAGE(460,300,MENU(HEAD(SUB_DEST),[ROUTE({sendWhy:'Sending…'})],'left:98px;top:16px'),{route:1})}],
+         ['Nobody online',function(){return STAGE(460,300,MENU(HEAD(SUB_DEST),[ROUTE({allLabel:'Route and send to all online (0)',allWhy:'No character has an EVE window open'})],'left:98px;top:16px'))}]],
+  note:'<b>Port note.</b> Before a send the map cannot know which character lacks the waypoint scope (route-esi spec call 12); that shows in the result lines and then on the character row (board 3).'},
+ b7:{t:'7 Results in the stage toast',d:'A send from the menu or a shortcut answers in a toast at the bottom left of the stage. Success hides after 12 s (paused while hovered or focused); partial results and errors stay until closed. Undo re-sends each character’s previous map route; one click sends one route, so different earlier routes get one button each.',
+  cells:[['Sent to many',function(){return STAGE(380,300,TOAST('ok','check','Hophib sent to 3 characters.','',['Undo','Details']),{route:1})}],
+         ['Partial, details open',function(){return STAGE(380,300,TOAST('partial','alert','Hophib sent to 2 of 3 characters.','',['Send again (1)','Undo'],[['ok','Hophib Ranger sent'],['ok','Vela Nyx sent'],['failed','Tamsin Rho needs re-authorisation']]),{route:1})}],
+         ['Every jump fell back; over 20',function(){return STAGE(380,300,TOAST('partial','alert','Sent to 20 of 23. The host takes 20 at a time.','Sent as the destination: no route for every jump.',['Send to the other 3','Undo']),{route:1})}],
+         ['Route only (Shift+click)',function(){return STAGE(380,300,TOAST('info','route','Route to Hophib: 4 jumps from Jita.','',['Show list']),{route:1})}],
+         ['After Undo, when the earlier routes differ',function(){return STAGE(380,300,TOAST('info','info','Undo: send each character its earlier map route.','No earlier map route for Vela Nyx.',['Back to Amarr (2)','Back to Jita (1)']),{route:1})}],
+         ['Errors: held too long; no character followed',function(){return STAGE(380,300,TOAST('failed','alert','The click was held too long. Click again.','',[])+'<div style="position:absolute;left:0;right:0;bottom:64px">'+TOAST('failed','alert','Ctrl+click sends to the character you follow. Follow one in Characters.','',[])+'</div>')}]],
+  note:'<b>Port note.</b> The lines are the Route panel’s (<code>logic/sendresult.ts</code>) in <code>.map-res</code>. Success is <code>role="status"</code>, failure <code>role="alert"</code>. "Show list" opens the Route panel; the panel is never opened by itself (it shrinks the stage). The second error toast is drawn higher only to show both; one toast at a time.'},
+ b8:{t:'8 Shortcut hints and the switch',d:'How a user learns the shortcuts: the menu shows them on every row (boards 2 and 3); the Route panel gets one tip line under Send to EVE; Settings, Plugins, Map has a switch to turn the click shortcuts off (the host draws the form from the manifest). The panel’s own sends also get the Undo line.',
+  cells:[['Route panel: tip line and Undo line',function(){return '<div class="map-side" style="width:300px"><div class="map-sum"><b>4</b> jumps</div><ol class="map-rows"><li class="map-row"><i>0</i><span>Jita</span><span class="map-sec" data-s="09">0.9</span></li><li class="map-row"><i>4</i><span>Hophib</span><span class="map-sec" data-s="04">0.4</span></li></ol><div class="map-send"><p class="map-hint2">Sends Hophib to the autopilot. The game picks its own path.</p><button class="map-tgl" role="switch" aria-checked="false"><span class="map-sw"></span><span>Every jump as a waypoint</span></button><div class="map-split"><button>Send to EVE · Miners (3)</button><button aria-label="Choose characters">▾</button></div><ul class="map-res"><li data-kind="ok">Hophib Ranger sent</li><li data-kind="ok">Vela Nyx sent</li><li data-kind="ok">Tamsin Rho sent</li></ul><button class="map-btn sm" style="align-self:flex-start">Undo</button><p class="map-hint2">Right-click a system on the map to route and send without this panel.</p></div></div>'},'side'],
+         ['Settings, Plugins, Map (host chrome)',function(th){return '<div class="pf-set" data-bd-theme="'+th+'"><h4>Map</h4><div class="row"><b>Jump bridge network</b><span></span><p>(existing field)</p></div><div class="row"><b>Click shortcuts on the map</b><span class="pf-sw" role="switch" aria-checked="true"></span><p>Shift+click draws a route to a system. Ctrl+click sends it to the character you follow, Ctrl+Shift+click to all online characters. Off: a click only selects; the right-click menu stays.</p></div></div>'},'host']],
+  note:'<b>Port note.</b> The tip is a <code>p.map-hint2</code> (existing class), static text. The Settings row is a boolean in <code>contributes.settings</code>: the host draws it; no permission change, no re-consent. Its default (on) is open question 4.'},
+ b9:{t:'9 Narrow pane',d:'When neither side has room for a submenu (a stage narrower than about two menus), the submenu opens in place with a Back row. Left arrow, Escape or Back return to the menu.',
+  cells:[['Character submenu in place',function(){return STAGE(300,300,'<div class="map-menu map-cm" role="menu" aria-label="Route and send to a character" style="left:30px;top:8px;width:240px">'+HEAD(SUB_DEST)+'<div class="map-cm-body"><button role="menuitem" class="map-cm-back">'+ICO('back')+'<span>Route and send to a character</span></button>'+GRP('Characters',[CH('Hophib Ranger','HR',{follow:1,key:'Ctrl+click',focus:1}),CH('Vela Nyx','VN'),CH('Tamsin Rho','TR',{why:'needs re-authorisation',warn:1}),CH('Orsa Kell','OK',{off:1,why:'offline'})])+'</div></div>')}]],
+  note:'<b>Port note.</b> The Back row is a <code>menuitem</code> with the existing back icon; focus goes to the parent row on return.'},
+ b10:{t:'10 Keyboard',d:'Find a system in the search box, press Enter (it is centred and pinned), then Shift+F10 or the ContextMenu key: the menu opens at the system with the first row focused. Arrows move across all groups, Right opens a submenu, Escape closes and gives the focus back to the search box.',
+  cells:[['Shift+F10 from the search box',function(){return STAGE(460,320,'<div class="bd-bar"><div class="map-search" style="border-color:var(--map-own)">'+ICO('search')+'<input value="Hophib" aria-label="Find a system"></div></div>'+MENU(HEAD(SUB_DEST),[ROUTE({f:0})],'left:98px;top:76px'))}],
+         ['Focus on a disabled row reads its reason',function(){return STAGE(460,320,MENU(HEAD('No start: EVE routes each character from where it is'),[ROUTE({toWhy:'Set a start: type From in Route, or follow a character',f:0})],'left:98px;top:76px'))}]],
+  note:'<b>Port note.</b> <code>role="menu"</code> with <code>aria-label</code> "Actions for Hophib, 0.4, Heimatar" and <code>aria-describedby</code> on the sub-line; rows <code>menuitem</code>, groups <code>role="group"</code> with a label, separators <code>role="separator"</code>, disabled rows <code>aria-disabled="true"</code> with the reason and "Shortcut: …" in <code>aria-describedby</code>. Tab moves like the arrows (the host tile menu). The board shows focus with a board-only class; the port uses <code>:focus-visible</code>.'}
+};
+var out='';
+Object.keys(B).forEach(function(k){var b=B[k];out+='<section class="bd-board" id="'+k+'"><h2>'+b.t+'</h2><p>'+b.d+'</p><div class="bd-pair">';
+ b.cells.forEach(function(c){['dark','light'].forEach(function(th){
+  var inner=c[1](th);
+  out+='<div class="bd-cell"><small>'+c[0]+' · '+th+'</small>'+(c[2]==='host'?inner:'<div class="bd-frame" data-bd-theme="'+th+'">'+inner+'</div>')+'</div>'})});
+ out+='</div><div class="bd-note">'+b.note+'</div></section>'});
+document.getElementById('boards').innerHTML=out;
+</script></body></html>

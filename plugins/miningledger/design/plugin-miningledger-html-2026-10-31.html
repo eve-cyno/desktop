@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.miningledger, the session view (main.html of the plugin pane). Round DP2. DRAFT, all numbers are sample data.
+Everything under "plugin CSS" is meant to be ported byte for byte; it reads only --ml-* theme variables (plugins get no host CSS).
+Theme variables (1:1 with ThemeInfo, set on :root from eveCyno.theme): --ml-window=colors.window --ml-bg=colors.background --ml-surface=colors.surface --ml-raised=colors.raised --ml-line=colors.line
+  --ml-text=colors.text --ml-text-muted=colors.textMuted --ml-text-dim=colors.textDim --ml-ok=colors.ok --ml-warn=colors.warn --ml-bad=colors.bad --ml-own=colors.own
+  --ml-radius=radius --ml-font-display=fonts.display --ml-font-body=fonts.body --ml-font-mono=fonts.mono. The plugin sets data-scheme="dark|light" on .ml.
+Size: .ml fills its parent and is a size container. At 480px wide and below the character rows drop the m3, ISK and session ISK/h columns (they stay in the expanded block).
+Two counters: the big one is ISK/h over mining time (the clock stops when no character is mining); the small one is ISK/h over the session clock (wall time since the first yield, never stops).
+  Each character row shows both. Session total ISK/h is total ISK divided by the shared clock, never the sum of per-character clocks.
+Row toggle: the chevron is the one button (aria-expanded, aria-label "Show ore of <name>"); a click anywhere else on the row also toggles (script, mouse only), so the "Name it" button is a sibling and never nested in a button. Name it opens an inline field with Save and Cancel; leaving the field cancels it.
+Unpriced ores: figures that miss some ores read "at least X" (hero, ISK totals, rows); Volume reads "at least" only when an ore has no known volume.
+Characters: events carry no names. A vault character shows its name; any other client shows "Client N" with a Name it action (stored in the plugin's storage).
+Residue is its own line in the ore block: units lost from the rock, never counted as mined; since 2026-12-14 it also shows their m3, ISK and share (valued only to show the loss). A critical line adds its extra units to the same ore row; the Crit column counts the hits.
+Price line: the label names the source and its age; the source is the spec's decision, the board shows a placeholder (ESI average price). Without prices the ISK cells show a dash and the hero says so.
+Bar: price basis toggle (Average | Jita sell, aria-pressed), Refresh prices, New session (starts a new baseline; there is no manual pause, the mining clock stops by itself), Export CSV. All three buttons are disabled while waiting and while rebuilding.
+States (boards below): live (one row expanded); a character stopped (hold full) and prices old; no prices; waiting for the first yield; rebuilding from the log (replay); narrow; light theme; Jita sell basis; notes under the price line.
+data-t hooks: ml hero-active hero-session totals price-line price-note price-basis row row-toggle ore-block ore-row residue-row state-waiting state-replay state-noprice btn-refresh-prices btn-new-session btn-export name-it
+Board only (not ported): classes bd-*, [data-bd-theme] blocks, the board script (renderLedger builds the markup the plugin emits from a state object), --bd-w and --bd-h.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mining Ledger plugin</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===== plugin CSS (ported byte for byte): reads only --ml-* ===== */
+.ml{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:auto;box-sizing:border-box;container-type:inline-size;
+  background:var(--ml-bg);color:var(--ml-text);font:13px/1.4 var(--ml-font-body);border:1px solid var(--ml-line);border-radius:var(--ml-radius)}
+.ml *,.ml *::before,.ml *::after{box-sizing:border-box}
+.ml button{font:inherit;color:inherit;cursor:pointer}
+.ml :focus-visible{outline:2px solid var(--ml-own);outline-offset:1px}
+.ml-sprite{position:absolute;width:0;height:0}
+.ml-ico{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ml-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;background:var(--ml-surface);border-bottom:1px solid var(--ml-line)}
+.ml-title{font:600 14px/1.2 var(--ml-font-display)}
+.ml-state{display:inline-flex;align-items:center;gap:6px;font:500 11px/1 var(--ml-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ml-text-muted)}
+.ml-state::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ml-dot,var(--ml-text-dim))}
+.ml-state[data-s="mining"]{--ml-dot:var(--ml-ok)}
+.ml-state[data-s="stopped"]{--ml-dot:var(--ml-warn)}
+.ml-tools{display:flex;gap:6px;margin-left:auto}
+.ml-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--ml-line);border-radius:var(--ml-radius);background:var(--ml-bg);color:var(--ml-text-muted)}
+.ml-btn:hover{color:var(--ml-text);border-color:var(--ml-text-dim)}
+.ml-btn:disabled{opacity:.45;cursor:default}
+.ml-seg{display:inline-flex;height:28px;border:1px solid var(--ml-line);border-radius:var(--ml-radius);overflow:hidden}
+.ml-seg button{padding:0 10px;border:0;background:var(--ml-bg);color:var(--ml-text-muted)}
+.ml-seg button+button{border-left:1px solid var(--ml-line)}
+.ml-seg button:hover{color:var(--ml-text)}
+.ml-seg button[aria-pressed="true"]{background:var(--ml-raised);color:var(--ml-text);box-shadow:inset 0 -2px 0 var(--ml-own)}
+.ml-body{display:flex;flex-direction:column;gap:12px;padding:12px}
+.ml-hero{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px}
+.ml-tile{display:flex;flex-direction:column;gap:4px;padding:12px;background:var(--ml-surface);border:1px solid var(--ml-line);border-radius:var(--ml-radius)}
+.ml-tile[data-main="1"]{border-color:var(--ml-own)}
+.ml-lab{font:500 11px/1.2 var(--ml-font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ml-text-dim)}
+.ml-big{font:500 40px/1.1 var(--ml-font-display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ml-big small{font:500 15px/1 var(--ml-font-body);letter-spacing:0;color:var(--ml-text-muted)}
+.ml-mid{font:500 24px/1.2 var(--ml-font-display);font-variant-numeric:tabular-nums;color:var(--ml-text)}
+.ml-mid small{font:500 13px/1 var(--ml-font-body);color:var(--ml-text-muted)}
+.ml-clock{font:400 12px/1.3 var(--ml-font-mono);color:var(--ml-text-muted);font-variant-numeric:tabular-nums}
+.ml-clock b{font-weight:500;color:var(--ml-text)}
+.ml-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ml-total{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border:1px solid var(--ml-line);border-radius:var(--ml-radius)}
+.ml-total b{font:500 17px/1.2 var(--ml-font-display);font-variant-numeric:tabular-nums}
+.ml-price{margin:0;font:12px/1.4 var(--ml-font-mono);color:var(--ml-text-muted)}
+.ml-price[data-old="1"]{color:var(--ml-warn)}
+.ml-rows{display:flex;flex-direction:column;border:1px solid var(--ml-line);border-radius:var(--ml-radius);background:var(--ml-surface)}
+.ml-cols{display:grid;grid-template-columns:minmax(0,1.7fr) repeat(5,minmax(0,1fr)) 28px;align-items:center;gap:8px;padding:0 8px 0 12px}
+.ml-head{padding-top:8px;padding-bottom:8px;border-bottom:1px solid var(--ml-line);font:500 11px/1.2 var(--ml-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ml-text-dim)}
+.ml-row{border-bottom:1px solid var(--ml-line)}
+.ml-row:last-child{border-bottom:0}
+.ml-row-main{min-height:48px;width:100%;cursor:pointer}
+.ml-row-main:hover{background:var(--ml-raised)}
+.ml-who{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ml-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ml-name-it{align-self:flex-start;padding:0;border:0;background:none;color:var(--ml-own);font-size:12px;text-decoration:underline}
+.ml-num{text-align:right;font:400 13px/1.3 var(--ml-font-mono);font-variant-numeric:tabular-nums}
+.ml-num[data-k="isk"]{color:var(--ml-text);font-weight:500}
+.ml-num[data-k="rate"]{font-weight:500}
+.ml-num[data-k="eff"]{color:var(--ml-text-muted)}
+.ml button.ml-chev{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--ml-radius);background:none;color:var(--ml-text-muted);transition:transform .15s}
+.ml button.ml-chev:hover{background:var(--ml-raised);color:var(--ml-text)}
+.ml-row[data-open="1"] .ml-chev{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.ml-chev{transition:none}}
+.ml-ore{padding:4px 12px 12px;background:var(--ml-bg);border-top:1px solid var(--ml-line)}
+.ml-ore .ml-cols{grid-template-columns:minmax(0,1.7fr) repeat(5,minmax(0,1fr)) 28px;min-height:30px;padding-left:0}
+.ml-ore-head{font:500 11px/1.2 var(--ml-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ml-text-dim)}
+.ml-ore-row{border-top:1px dashed var(--ml-line)}
+.ml-share{position:relative;height:4px;margin-top:3px;background:var(--ml-line);border-radius:2px;overflow:hidden}
+.ml-share i{position:absolute;inset:0 auto 0 0;background:var(--ml-own)}
+.ml-ore-row[data-residue="1"] .ml-name,.ml-ore-row[data-residue="1"] .ml-num{color:var(--ml-text-dim);font-weight:400}
+.ml-note{margin:6px 0 0;font-size:12px;color:var(--ml-text-dim)}
+.ml-msg{display:flex;flex-direction:column;align-items:center;gap:6px;padding:32px 24px;text-align:center;color:var(--ml-text-muted)}
+.ml-msg b{font:600 15px/1.3 var(--ml-font-display);color:var(--ml-text)}
+.ml-prog{width:220px;height:4px;background:var(--ml-line);border-radius:2px;overflow:hidden}
+.ml-prog i{display:block;height:100%;background:var(--ml-own)}
+@container (max-width:480px){
+  .ml-hero{grid-template-columns:1fr}
+  .ml-big{font-size:32px}
+  .ml-totals{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ml-cols{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) 28px}
+  .ml-cols [data-k="m3"],.ml-cols [data-k="units"],.ml-cols [data-k="eff"],.ml-cols [data-k="crit"]{display:none}
+}
+</style>
+<style>
+/* ===== board only ===== */
+:root{--c-void:#06080c;--c-fg:#e8eef7;--c-fg-muted:#8595b0;--c-line:#2a3a55;--f-display:"Space Grotesk",system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace}
+body{margin:0;background:var(--c-void);color:var(--c-fg);font:15px/1.5 var(--f-display)}
+.bd-wrap{max-width:1200px;margin:0 auto;padding:28px;display:flex;flex-direction:column;gap:32px}
+.bd-wrap h1{margin:0;font:500 28px/1.2 var(--f-display);letter-spacing:-.02em}
+.bd-intro{margin:6px 0 0;color:var(--c-fg-muted);max-width:70ch}
+.bd-board{display:flex;flex-direction:column;gap:8px}
+.bd-board h2{margin:0;font:500 11px/1.2 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--c-fg-muted)}
+.bd-board p{margin:0;color:var(--c-fg-muted);font-size:13px}
+.bd-pane{width:var(--bd-w,100%);max-width:100%}
+[data-bd-theme="dark"]{--ml-window:#080b11;--ml-bg:#0b0f17;--ml-surface:#121a28;--ml-raised:#1b2638;--ml-line:#2a3a55;--ml-text:#e8eef7;--ml-text-muted:#8595b0;--ml-text-dim:#7e8da9;--ml-ok:#6ed878;--ml-warn:#ffb84d;--ml-bad:#ff5b6a;--ml-own:#7d8bff;--ml-radius:2px;--ml-font-display:"Space Grotesk",system-ui,sans-serif;--ml-font-body:"Space Grotesk",system-ui,sans-serif;--ml-font-mono:"JetBrains Mono",ui-monospace,monospace}
+[data-bd-theme="light"]{--ml-window:#eff1f5;--ml-bg:#ffffff;--ml-surface:#f4f5f9;--ml-raised:#e6e9ef;--ml-line:#ccd0da;--ml-text:#1f2330;--ml-text-muted:#4c5266;--ml-text-dim:#5c6378;--ml-ok:#1a7f2e;--ml-warn:#8f5b00;--ml-bad:#c4182c;--ml-own:#3a4bd6;--ml-radius:2px;--ml-font-display:"Space Grotesk",system-ui,sans-serif;--ml-font-body:"Space Grotesk",system-ui,sans-serif;--ml-font-mono:"JetBrains Mono",ui-monospace,monospace}
+</style></head>
+<body><div class="bd-wrap">
+<header><h1>Mining Ledger</h1><p class="bd-intro">Session view of plugin dev.evecyno.miningledger. Sample data only. Two counters: the large ISK/h counts mining time, the small one counts the whole session clock.</p></header>
+<div id="boards" class="bd-wrap" style="padding:0"></div>
+</div>
+<script>
+/* ===== board script (board only): builds the markup the plugin emits ===== */
+var ICO='<svg class="ml-sprite" aria-hidden="true"><symbol id="ml-i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol><symbol id="ml-i-dl" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol><symbol id="ml-i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></symbol><symbol id="ml-i-clear" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></symbol></svg>';
+function ic(n){return '<svg class="ml-ico" aria-hidden="true"><use href="#ml-i-'+n+'"/></svg>'}
+function fmt(n){return n==null?'—':n.toLocaleString('en-US')}
+function isk(n){return n==null?'—':(n/1e6).toFixed(2)+' M'}
+var ORES=[['Veldspar',98000,9800,1568000,412],['Scordite',61500,9225,1291500,268],['Plagioclase',52300,18305,2013550,190],['Kernite',31200,37440,3494400,133],['Omber',14800,8880,1472600,71]];
+var CH=[
+ {name:'Tessa Vael',s:'mining',units:257800,m3:83650,isk:9840600,rate:8.41e6,eff:5.78e6,crit:1074,open:1},
+ {name:'Ruan Okoro',s:'mining',units:201400,m3:71200,isk:7210000,rate:6.59e6,eff:4.24e6,crit:812},
+ {name:null,idx:3,s:'stopped',note:'Hold full 3:12 ago',units:118900,m3:41300,isk:4850000,rate:6.04e6,eff:2.85e6,crit:455}
+];
+function row(c,noprice){
+ var nm=c.name?'<span class="ml-name">'+c.name+'</span>':'<span class="ml-name">Client '+c.idx+'</span><button class="ml-name-it" data-t="name-it">Name it</button>';
+ var P=function(v){return noprice?'—':v};
+ var h='<li class="ml-row" data-t="row" data-open="'+(c.open?1:0)+'"><div class="ml-row-main ml-cols">'
+  +'<span class="ml-who">'+nm+'<span class="ml-state" data-s="'+c.s+'">'+(c.s==='mining'?'Mining':c.note)+'</span></span>'
+  +'<span class="ml-num" data-k="units">'+fmt(c.units)+'</span><span class="ml-num" data-k="m3">'+fmt(c.m3)+'</span>'
+  +'<span class="ml-num" data-k="isk">'+P(isk(c.isk))+'</span><span class="ml-num" data-k="rate">'+P((c.rate/1e6).toFixed(2)+' M')+'</span><span class="ml-num" data-k="eff">'+P((c.eff/1e6).toFixed(2)+' M')+'</span>'
+  +'<button class="ml-chev" data-t="row-toggle" aria-expanded="'+(c.open?'true':'false')+'" aria-label="Show ore of '+(c.name||('Client '+c.idx))+'">'+ic('chev')+'</button></div>';
+ if(c.open){
+  h+='<div class="ml-ore" data-t="ore-block"><div class="ml-cols ml-ore-head"><span>Ore</span><span class="ml-num" data-k="units">Units</span><span class="ml-num" data-k="m3">m³</span><span class="ml-num" data-k="isk">ISK</span><span class="ml-num" data-k="crit">Crit hits</span><span class="ml-num" data-k="eff">Share</span><span></span></div>';
+  ORES.forEach(function(o){var sh=Math.round(o[3]/9840600*100);
+   h+='<div class="ml-cols ml-ore-row" data-t="ore-row"><span class="ml-who"><span class="ml-name">'+o[0]+'</span><span class="ml-share"><i style="width:'+sh+'%"></i></span></span><span class="ml-num" data-k="units">'+fmt(o[1])+'</span><span class="ml-num" data-k="m3">'+fmt(o[2])+'</span><span class="ml-num" data-k="isk">'+P(isk(o[3]))+'</span><span class="ml-num" data-k="crit">'+o[4]+'</span><span class="ml-num" data-k="eff">'+sh+'%</span><span></span></div>'});
+  h+='<div class="ml-cols ml-ore-row" data-t="residue-row" data-residue="1"><span class="ml-who"><span class="ml-name">Residue (lost from the rock)</span></span><span class="ml-num" data-k="units">3,120</span><span class="ml-num" data-k="m3">3,120,000</span><span class="ml-num" data-k="isk">1.50 M</span><span class="ml-num" data-k="crit"></span><span class="ml-num" data-k="eff">61%</span><span></span></div>'
+   +'<p class="ml-note">Critical hits add their extra units to the ore row. Residue is lost, not in your hold: it is valued here only to show the loss, and never added to the units, volume or ISK above. Its share is residue over mined plus residue, in units.</p></div>';
+ }
+ return h+'</li>';
+}
+function renderLedger(o){
+ var np=!!o.noprice, h=ICO+'<div class="ml" data-t="ml" data-scheme="'+(o.theme||'dark')+'" style="height:'+(o.h||'auto')+'">';
+ h+='<div class="ml-bar"><span class="ml-title">Mining Ledger</span>'+(o.bar||'')+'<div class="ml-tools"><div class="ml-seg" role="group" aria-label="Price basis" data-t="price-basis"><button aria-pressed="'+(o.basis==='sell'?'false':'true')+'" data-basis="average">Average</button><button aria-pressed="'+(o.basis==='sell'?'true':'false')+'" data-basis="jitaSell">Jita sell</button></div><button class="ml-btn" data-t="btn-refresh-prices"'+(o.empty||o.replay?' disabled':'')+'>'+ic('refresh')+'Refresh prices</button><button class="ml-btn" data-t="btn-new-session"'+(o.empty||o.replay?' disabled':'')+'>'+ic('plus')+'New session</button><button class="ml-btn" data-t="btn-export"'+(o.empty||o.replay?' disabled':'')+'>'+ic('dl')+'Export CSV</button></div></div><div class="ml-body">';
+ if(o.replay){return h+'<div class="ml-msg" data-t="state-replay" role="status"><b>Rebuilding the session from the game log</b><span>The plugin started after the game. Totals appear when it has read the whole log.</span><div class="ml-prog"><i style="width:'+o.replay+'%"></i></div><span class="ml-clock">'+o.replay+'% of the log</span></div></div></div>'}
+ if(o.empty){return h+'<div class="ml-msg" data-t="state-waiting" role="status"><b>Waiting for the first ore</b><span>Start your mining lasers. The ledger counts from the first yield and needs English game logs.</span></div></div></div>'}
+ h+='<div class="ml-hero"><div class="ml-tile" data-main="1" data-t="hero-active"><span class="ml-lab">ISK per hour, mining time</span><span class="ml-big">'+(np?'—':'18.12 <small>M ISK/h</small>')+'</span><span class="ml-clock">mining time <b>1:12:30</b>'+(o.paused?' · clock stopped':'')+'</span></div>'
+  +'<div class="ml-tile" data-t="hero-session"><span class="ml-lab">ISK per hour, session</span><span class="ml-mid">'+(np?'—':'12.87 <small>M ISK/h</small>')+'</span><span class="ml-clock">session clock <b>1:42:07</b></span></div></div>';
+ h+='<div class="ml-totals" data-t="totals"><div class="ml-total"><span class="ml-lab">ISK</span><b>'+(np?'—':'21.90 M')+'</b></div><div class="ml-total"><span class="ml-lab">Ore</span><b>578,100 u</b></div><div class="ml-total"><span class="ml-lab">Volume</span><b>196,150 m³</b></div><div class="ml-total"><span class="ml-lab">Residue</span><b>5,860 u · 5,860,000 m³ · 2.50 M ISK · 1.0%</b></div></div>';
+ h+=np?'<p class="ml-price" data-t="state-noprice" role="status">Prices unavailable. Showing ore and volume only. Retrying every 5 minutes.</p>':'<p class="ml-price" data-t="price-line" data-old="'+(o.old?1:0)+'">'+(o.basis==='sell'?'Prices: Jita best sell, fetched '+(o.old?'2 h 10 min':'25 min')+' ago.':'Prices: ESI average, fetched '+(o.old?'2 h 10 min':'25 min')+' ago. Not a sell price.')+'</p>';
+ (o.notes||[]).forEach(function(n){h+='<p class="ml-price" data-t="price-note" data-old="1" role="status">'+n+'</p>'});
+ h+='<ul class="ml-rows" style="margin:0;padding:0;list-style:none"><li class="ml-cols ml-head"><span>Character</span><span class="ml-num" data-k="units">Units</span><span class="ml-num" data-k="m3">m³</span><span class="ml-num" data-k="isk">ISK</span><span class="ml-num" data-k="rate">ISK/h mining</span><span class="ml-num" data-k="eff">ISK/h session</span><span></span></li>';
+ CH.forEach(function(c){h+=row(c,np)});
+ return h+'</ul></div></div>';
+}
+var B=[
+ ['Live session','Three characters, the first one open. Big counter: mining time. Small counter: whole session.',{bar:'<span class="ml-state" data-s="mining">Mining</span>'}],
+ ['A character stopped, prices old','Third client hit a full hold. Mining time keeps running because two characters still mine. The price line turns amber when prices are over two hours old.',{old:1,bar:'<span class="ml-state" data-s="mining">Mining</span>'}],
+ ['No prices','Price source not reachable. Ore and volume stay; every ISK cell shows a dash.',{noprice:1,bar:'<span class="ml-state" data-s="mining">Mining</span>'}],
+ ['Waiting for the first yield','Plugin open, nothing mined yet. Export stays off.',{empty:1}],
+ ['Rebuilding from the log','Plugin started after the game; the host replays the session file.',{replay:62}],
+ ['Narrow pane','Pane at 360 px: rows keep name, ISK and ISK/h (mining). The rest sits in the open block.',{w:'360px',bar:'<span class="ml-state" data-s="mining">Mining</span>'}],
+ ['Light theme','',{theme:'light',t:'light',bar:'<span class="ml-state" data-s="mining">Mining</span>'}],
+ ['Jita sell basis','The toggle switches every ISK figure. Both price sets are fetched once at session start.',{basis:'sell',bar:'<span class="ml-state" data-s="mining">Mining</span>'}],
+ ['Notes under the price line','Three notes that can show together: an ore with no price, an ore with no live best sell (average used), and a replay that did not cover the whole session. A failed price fetch is the No prices board.',{notes:['2 ore types are not priced (Spodumain, Mercoxit): units and m³ only.','Jita sell unavailable for Kernite right now: average shown for it.','Earlier part of this session was not replayed (log over 32 MiB). Totals cover the replayed part and later.'],basis:'sell',bar:'<span class="ml-state" data-s="mining">Mining</span>'}]
+];
+var out='';B.forEach(function(b,i){var o=b[2];out+='<section class="bd-board"><h2>'+(i+1)+' · '+b[0]+'</h2>'+(b[1]?'<p>'+b[1]+'</p>':'')+'<div class="bd-pane" data-bd-theme="'+(o.t||'dark')+'" style="--bd-w:'+(o.w||'100%')+'">'+renderLedger(o)+'</div></section>'});
+document.getElementById('boards').innerHTML=out;
+</script></body></html>

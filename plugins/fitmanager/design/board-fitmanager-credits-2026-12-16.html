@@ -1,0 +1,332 @@
+<!-- source: claude-design-artifact design-system version 1797457925-aa61 project/eve-cyno/project/board-fitmanager-credits.html sha256 1e3ad229accea752bd97450ea0573b8dbb2b558aba4c00d049f68c5d30a603bc -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.fitmanager ("Fit manager"), creator support note for EVE Workbench and source display names (CREDITS, docs/analysis/43-creator-credits.md, section 6).
+Design board, not product code. Drawn 2026-12-16, as a NEW file in the design-system Artifact; base: plugins/fitmanager/design/board-search-2026-11-03.html, board-editor-2026-11-03.html, board-library-2026-11-03.html.
+Tokens, CSS blocks: as the other Fit manager boards; groups core, tree, editor and search copied byte for byte. No new group, no new class, no CSS change.
+States: CR-1 to CR-5. Authors, fit names and ids are samples.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fit manager board: creator support note</title>
+<style>
+/* ===== (1) theme mapping: board only. The plugin writes these on :root from eveCyno.theme (ThemeInfo), 1:1 like Map:
+   --fm-window=colors.window --fm-bg=colors.background --fm-surface=colors.surface --fm-raised=colors.raised --fm-line=colors.line
+   --fm-text=colors.text --fm-text-muted=colors.textMuted --fm-text-dim=colors.textDim --fm-ok=colors.ok --fm-warn=colors.warn --fm-bad=colors.bad
+   --fm-own=colors.own --fm-radius=radius (with unit) --fm-font-display/-body/-mono=fonts.*; data-scheme="dark|light" (ThemeInfo.scheme) and
+   data-density="normal|compact" (ThemeInfo.density) go on .fm. Dark = Cyno (tokens.css of the design-system Artifact); light = the light
+   block of the map boards (theme package values). ===== */
+.bd-frame[data-bd-theme="dark"]{--fm-window:#030507;--fm-bg:#06080c;--fm-surface:#0b0f17;--fm-raised:#121a28;--fm-line:#2a3a55;--fm-text:#e8eef7;--fm-text-muted:#8595b0;--fm-text-dim:#7e8da9;--fm-ok:#6ed878;--fm-warn:#ffb84d;--fm-bad:#ff5b6a;--fm-own:#7d8bff;--fm-radius:2px;--fm-font-display:"Space Grotesk",system-ui,sans-serif;--fm-font-body:"Space Grotesk",system-ui,sans-serif;--fm-font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace;color-scheme:dark}
+.bd-frame[data-bd-theme="light"]{--fm-window:#dce0e8;--fm-bg:#eff1f5;--fm-surface:#e6e9ef;--fm-raised:#ccd0da;--fm-line:#acb0be;--fm-text:#4c4f69;--fm-text-muted:#5c5f77;--fm-text-dim:#6c6f85;--fm-ok:#40a02b;--fm-warn:#df8e1d;--fm-bad:#d20f39;--fm-own:#1e66f5;--fm-radius:6px;--fm-font-display:"Figtree",system-ui,sans-serif;--fm-font-body:"Figtree",system-ui,sans-serif;--fm-font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace;color-scheme:light}
+/* ===== (2) plugin CSS to port byte for byte: reads only --fm-*. Split in groups; a group is identical on every board that carries it. ===== */
+/* --- fm group: core (sha256/16 8f3c597980264c63) --- */
+.fm{--fm-fs:13px;--fm-fs-s:max(11px,calc(var(--fm-fs) - 2px));--fm-row:26px;--fm-pad:8px;
+  --fm-t-high:#4ad6f5;--fm-t-mid:#9aa5ff;--fm-t-low:#ffb84d;--fm-t-rig:#5fd0a8;--fm-t-sub:#d0a6ff;
+  --fm-r-em:#59a8ff;--fm-r-th:#ff6a5c;--fm-r-ki:#b9c4d0;--fm-r-ex:#ffcf3d;--fm-dark-ink:#06080c;
+  --fm-ok-ink:var(--fm-ok);--fm-warn-ink:var(--fm-warn);--fm-bad-ink:var(--fm-bad);--fm-own-ink:var(--fm-own);--fm-pri-ink:#030507;
+  --fm-scrim:rgba(3,5,8,.62);--fm-shadow:0 10px 28px rgba(0,0,0,.45);
+  container:fm/inline-size;position:relative;display:flex;flex-direction:column;height:100%;min-width:0;min-height:0;box-sizing:border-box;overflow:hidden;
+  background:var(--fm-bg);color:var(--fm-text);font:var(--fm-fs)/1.4 var(--fm-font-body);border:1px solid var(--fm-line);border-radius:var(--fm-radius)}
+.fm[data-scheme="light"]{--fm-t-high:#0a7d8c;--fm-t-mid:#4f5bd5;--fm-t-low:#9a6400;--fm-t-rig:#1f8a5e;--fm-t-sub:#7a45c9;
+  --fm-ok-ink:color-mix(in srgb,var(--fm-ok) 70%,#000);--fm-warn-ink:color-mix(in srgb,var(--fm-warn) 58%,#000);--fm-bad-ink:color-mix(in srgb,var(--fm-bad) 85%,#000);--fm-own-ink:color-mix(in srgb,var(--fm-own) 80%,#000);--fm-pri-ink:#fff;
+  --fm-scrim:rgba(76,79,105,.38);--fm-shadow:0 10px 28px rgba(76,79,105,.28)}
+.fm[data-density="compact"]{--fm-fs:12px;--fm-row:21px;--fm-pad:5px}
+.fm *,.fm *::before,.fm *::after{box-sizing:border-box}
+.fm button,.fm input,.fm textarea,.fm select{font:inherit;color:inherit}
+.fm button{cursor:pointer}
+.fm :focus-visible{outline:2px solid var(--fm-own);outline-offset:2px}
+.fm [dir="auto"]{unicode-bidi:isolate}
+.fm p{margin:0}
+.fm [data-tier="h"]{--fm-tc:var(--fm-t-high)}.fm [data-tier="m"]{--fm-tc:var(--fm-t-mid)}.fm [data-tier="l"]{--fm-tc:var(--fm-t-low)}.fm [data-tier="r"]{--fm-tc:var(--fm-t-rig)}.fm [data-tier="s"]{--fm-tc:var(--fm-t-sub)}.fm [data-tier="d"]{--fm-tc:var(--fm-text-muted)}
+.fm-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.fm-mono{font-family:var(--fm-font-mono);font-variant-numeric:tabular-nums}
+.fm-muted{color:var(--fm-text-muted)}
+.fm-small{font-size:var(--fm-fs-s)}
+.fm-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+/* top bar */
+.fm-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:6px 8px;background:var(--fm-surface);border-bottom:1px solid var(--fm-line)}
+.fm-title{margin:0 6px 0 2px;font:600 14px/1 var(--fm-font-display);white-space:nowrap}
+.fm-search{display:flex;align-items:center;gap:6px;flex:1 1 220px;min-width:140px;height:28px;padding:0 8px;background:var(--fm-bg);border:1px solid var(--fm-line);border-radius:var(--fm-radius);color:var(--fm-text-muted)}
+.fm-search:focus-within{border-color:var(--fm-own)}
+.fm-search input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--fm-text)}
+.fm .fm-search input:focus-visible{outline:none}
+.fm-search input::placeholder{color:var(--fm-text-muted)}
+.fm-kbd{font:var(--fm-fs-s)/1.3 var(--fm-font-mono);border:1px solid var(--fm-line);border-radius:3px;padding:0 4px;color:var(--fm-text-muted)}
+.fm-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);color:var(--fm-text);white-space:nowrap}
+.fm-btn:hover{border-color:var(--fm-text-muted)}
+.fm-btn.is-sm{height:24px;padding:0 8px;font-size:var(--fm-fs-s)}
+.fm-btn.is-pri{background:var(--fm-own);border-color:var(--fm-own);color:var(--fm-pri-ink);font-weight:600}
+.fm-btn.is-bad{border-color:var(--fm-bad);color:var(--fm-bad-ink)}
+.fm-btn.is-ghost{border-color:transparent;background:none;color:var(--fm-own-ink)}
+.fm-btn[disabled],.fm-btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.fm-btn[aria-pressed="true"],.fm-btn[aria-expanded="true"]{border-color:var(--fm-own);background:var(--fm-raised)}
+.fm-n{font:600 var(--fm-fs-s)/1.4 var(--fm-font-mono);padding:0 5px;border-radius:8px;background:var(--fm-raised);color:var(--fm-text)}
+.fm-btn.is-pri .fm-n{background:var(--fm-pri-ink);color:var(--fm-own)}
+.fm-ib{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:var(--fm-radius);background:none;color:var(--fm-text-muted)}
+.fm-ib:hover{background:var(--fm-raised);color:var(--fm-text)}
+.fm-ib[disabled]{opacity:.55;cursor:not-allowed}
+.fm-drawer-btn{display:none}
+.fm-vtabs{display:none}
+/* layout */
+.fm-main{position:relative;display:grid;grid-template-columns:minmax(250px,30%) minmax(0,1fr) minmax(220px,24%);flex:1 1 auto;min-height:0}
+.fm-main.has-dock{grid-template-columns:minmax(230px,24%) minmax(0,1fr) minmax(200px,21%) minmax(220px,23%)}
+.fm-pane{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--fm-bg)}
+.fm-pane+.fm-pane{border-left:1px solid var(--fm-line)}
+.fm-ph{display:flex;align-items:center;gap:6px;min-height:30px;padding:4px 8px;font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fm-text-muted);border-bottom:1px solid var(--fm-line)}
+.fm-ph>.fm-acts{margin-left:auto}
+.fm-scroll{flex:1 1 auto;min-height:0;overflow:auto}
+.fm-nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fm-shipn{color:var(--fm-text-muted)}
+.fm-cnt{margin-left:auto;font:var(--fm-fs-s)/1 var(--fm-font-mono);font-variant-numeric:tabular-nums;color:var(--fm-text-muted)}
+.fm-face{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--fm-line);background:linear-gradient(135deg,var(--fm-raised),var(--fm-surface));font:600 9px/1 var(--fm-font-display);color:var(--fm-text)}
+.fm-face.is-lg{width:28px;height:28px;font-size:11px}
+/* badges and chips: text always, colour never alone */
+.fm-bdg,.fm-chip{display:inline-flex;align-items:center;gap:3px;flex:none;height:18px;padding:0 6px;border:1px solid var(--fm-line);border-radius:9px;background:var(--fm-bg);color:var(--fm-text-muted);font:500 var(--fm-fs-s)/1 var(--fm-font-body);white-space:nowrap}
+.fm-chip{border-radius:var(--fm-radius)}
+.fm-bdg i,.fm-chip i{font-style:normal}
+[data-tone="warn"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-warn);color:var(--fm-warn-ink);background:color-mix(in srgb,var(--fm-warn) 12%,var(--fm-bg))}
+[data-tone="bad"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-bad);color:var(--fm-bad-ink);background:color-mix(in srgb,var(--fm-bad) 10%,var(--fm-bg))}
+[data-tone="ok"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-ok);color:var(--fm-ok-ink);background:color-mix(in srgb,var(--fm-ok) 10%,var(--fm-bg))}
+[data-tone="own"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-own);color:var(--fm-own-ink);background:color-mix(in srgb,var(--fm-own) 10%,var(--fm-bg))}
+/* messages, empty states, banners, tooltips, toasts */
+.fm-msg{display:flex;flex-direction:column;gap:6px;margin:8px;padding:9px 11px;border:1px solid var(--fm-line);border-left-width:3px;border-radius:var(--fm-radius);background:var(--fm-surface)}
+.fm-msg[data-tone="warn"]{border-left-color:var(--fm-warn)}.fm-msg[data-tone="bad"]{border-left-color:var(--fm-bad)}.fm-msg[data-tone="ok"]{border-left-color:var(--fm-ok)}.fm-msg[data-tone="own"]{border-left-color:var(--fm-own)}
+.fm-msg-t{font-weight:600}
+.fm-empty{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:380px;margin:auto;padding:24px;text-align:center;color:var(--fm-text-muted)}
+.fm-empty h3{margin:0;font:600 15px/1.25 var(--fm-font-display);color:var(--fm-text)}
+.fm-empty .fm-acts{justify-content:center}
+.fm-banner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 10px;border-bottom:1px solid var(--fm-line);background:color-mix(in srgb,var(--fm-own) 8%,var(--fm-surface));font-size:var(--fm-fs-s)}
+.fm-banner[data-tone="warn"]{background:color-mix(in srgb,var(--fm-warn) 13%,var(--fm-surface))}
+.fm-banner[data-tone="bad"]{background:color-mix(in srgb,var(--fm-bad) 10%,var(--fm-surface))}
+.fm-banner>p{flex:1 1 220px}
+.fm-tip{max-width:300px;padding:7px 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow);font-size:var(--fm-fs-s);color:var(--fm-text);white-space:normal}
+.fm-tip ul{margin:4px 0 0;padding-left:16px}
+.fm-tip .fm-acts{margin-top:6px}
+.fm-toast{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:7px 10px;border:1px solid var(--fm-line);border-left:3px solid var(--fm-ok);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow);font-size:var(--fm-fs-s)}
+.fm-toast[data-tone="warn"]{border-left-color:var(--fm-warn)}.fm-toast[data-tone="bad"]{border-left-color:var(--fm-bad)}.fm-toast[data-tone="own"]{border-left-color:var(--fm-own)}
+.fm-toast>p{flex:1 1 180px}
+/* the window's own toast (export and answers of actions) overlays the panes above the status lines: it never pushes them down */
+.fm>div>div:has(>.fm-toast){position:absolute;right:8px;bottom:72px;z-index:40;width:min(420px,calc(100% - 16px))}
+.fm-spin{display:inline-block;flex:none;width:12px;height:12px;border:2px solid var(--fm-line);border-top-color:var(--fm-own);border-radius:50%;animation:fm-rot .8s linear infinite}
+@keyframes fm-rot{to{transform:rotate(360deg)}}
+/* menus and popovers */
+.fm-menu{min-width:210px;padding:4px 0;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow)}
+.fm-menu-h{padding:5px 10px;font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--fm-text-muted)}
+.fm-menu-h>.fm-nm{display:block;text-transform:none;letter-spacing:0}
+.fm-mi{display:flex;align-items:center;gap:8px;width:100%;min-height:28px;padding:4px 10px;border:0;background:none;text-align:left;color:var(--fm-text)}
+.fm-mi:hover,.fm-mi.is-active{background:var(--fm-surface)}
+.fm-mi[aria-disabled="true"]{color:var(--fm-text-muted);opacity:.55;cursor:not-allowed}
+.fm-mi[aria-checked="true"]::after{content:"\2713";margin-left:auto;color:var(--fm-own-ink)}
+.fm-mi .fm-k{margin-left:auto;font:var(--fm-fs-s)/1 var(--fm-font-mono);color:var(--fm-text-muted)}
+.fm-mi-s{display:block;font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-menu hr{margin:4px 0;border:0;border-top:1px solid var(--fm-line)}
+.fm-menu-note{padding:2px 10px 6px 30px;font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-pop{display:flex;flex-direction:column;gap:8px;width:300px;max-width:100%;padding:10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow)}
+.fm-eft{margin:0;padding:8px 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);font:var(--fm-fs-s)/1.55 var(--fm-font-mono);white-space:pre;overflow:auto;color:var(--fm-text)}
+.fm-eft mark{background:color-mix(in srgb,var(--fm-warn) 25%,transparent);color:inherit}
+.fm-sw{position:relative;flex:none;width:30px;height:18px;padding:0;border:1px solid var(--fm-line);border-radius:9px;background:var(--fm-raised)}
+.fm-sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--fm-text-muted);transition:left .15s}
+.fm-sw[aria-checked="true"]{background:var(--fm-own);border-color:var(--fm-own)}
+.fm-sw[aria-checked="true"]::after{left:14px;background:var(--fm-pri-ink)}
+.fm-swl{display:flex;align-items:flex-start;gap:8px;font-size:var(--fm-fs-s)}
+/* status line */
+.fm-status{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:25px;padding:3px 10px;border-top:1px solid var(--fm-line);background:var(--fm-surface);font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-status>.fm-btn{margin-left:auto}
+.fm-dot{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;background:var(--fm-text-muted)}
+.fm-dot[data-tone="ok"]{background:var(--fm-ok)}.fm-dot[data-tone="warn"]{background:var(--fm-warn)}.fm-dot[data-tone="bad"]{background:var(--fm-bad)}
+/* narrow and very narrow */
+@container fmed (max-width:540px){.fm-ed-b{grid-template-columns:minmax(0,1fr)}.fm-ed-b>.fm-sl{border-left:0;border-top:1px solid var(--fm-line)}}
+@container fm (max-width:899px){
+  .fm-main,.fm-main.has-dock{display:flex;flex-direction:column;overflow:auto}
+  .fm-main>.fm-pane{flex:none;overflow:visible}
+  .fm-main>.fm-pane+.fm-pane{border-left:0;border-top:1px solid var(--fm-line)}
+  .fm-main>.fm-tree-pane{position:absolute;left:0;top:0;bottom:0;z-index:12;width:min(300px,86%);overflow:hidden;border-right:1px solid var(--fm-line);box-shadow:var(--fm-shadow)}
+  .fm-main>.fm-tree-pane[data-open="false"]{display:none}
+  .fm-main>.fm-dock{position:sticky;bottom:0;z-index:11;max-height:46%;overflow:hidden;border-top:1px solid var(--fm-line);box-shadow:var(--fm-shadow)}
+  .fm-drawer-btn{display:inline-flex}
+}
+@container fm (max-width:559px){
+  .fm-vtabs{display:flex;border-bottom:1px solid var(--fm-line);background:var(--fm-surface)}
+  .fm-vtabs>.fm-tab{flex:1;height:30px;border-radius:0}
+  .fm-main>.fm-tree-pane{position:static;width:auto;box-shadow:none;border-right:0}
+  .fm-main>.fm-tree-pane[data-open="false"]{display:flex}
+  .fm[data-panel="library"] .fm-main>.fm-pane:not(.fm-tree-pane),.fm[data-panel="editor"] .fm-main>.fm-pane:not(.fm-ed-pane),.fm[data-panel="stats"] .fm-main>.fm-pane:not(.fm-rail-pane){display:none}
+  .fm[data-panel] .fm-main>.fm-dock{display:flex}
+  .fm-drawer-btn{display:none}
+  .fm-bar>.fm-search{order:9;flex-basis:100%}
+}
+@media (prefers-reduced-motion:reduce){.fm *,.fm *::before,.fm *::after{animation:none!important;transition:none!important}}
+/* --- fm group: tree (sha256/16 17783e8524ccd7d0) --- */
+/* tree */
+.fm-filter{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;border-bottom:1px solid var(--fm-line)}
+.fm-fchip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border:1px solid var(--fm-line);border-radius:11px;background:var(--fm-bg);color:var(--fm-text-muted);font-size:var(--fm-fs-s)}
+.fm-fchip[aria-pressed="true"]{border-color:var(--fm-own);color:var(--fm-text);background:var(--fm-raised)}
+.fm-tree{padding:2px 0 8px}
+.fm-node{display:flex;align-items:center;gap:6px;min-height:var(--fm-row);padding:2px 8px;white-space:nowrap;cursor:default}
+.fm-node[aria-level="2"]{padding-left:20px}.fm-node[aria-level="3"]{padding-left:34px}.fm-node[aria-level="4"]{padding-left:48px}.fm-node[aria-level="5"]{padding-left:62px}
+.fm-node:hover{background:var(--fm-surface)}
+.fm-node[aria-selected="true"]{background:var(--fm-raised);box-shadow:inset 2px 0 0 var(--fm-own)}
+.fm-node:focus-visible{outline-offset:-2px}
+.fm-node[data-kind="root"]{margin-top:4px;font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fm-text-muted)}
+.fm-node[data-kind="doctrine"] .fm-nm,.fm-node[data-kind="group"] .fm-nm{color:var(--fm-text-muted)}
+.fm-node.has-note{flex-wrap:wrap;white-space:normal}
+.fm-node.has-note>.fm-nm{flex:1 1 9em;white-space:nowrap}
+.fm-tw{flex:none;width:12px;font:10px/1 var(--fm-font-mono);text-align:center;color:var(--fm-text-dim)}
+.fm-node[aria-expanded="true"]>.fm-tw::before{content:"\25BE"}.fm-node[aria-expanded="false"]>.fm-tw::before{content:"\25B8"}
+.fm-node>.fm-nm{flex:0 1 auto;min-width:min(9em,45%)}
+.fm-bdgs{display:flex;gap:4px;flex:none;margin-left:auto}
+.fm-cnt+.fm-bdgs{margin-left:0}
+.fm-note{flex-basis:100%;padding:2px 0 4px 18px;font-size:var(--fm-fs-s);color:var(--fm-text-muted);white-space:normal}
+.fm-note .fm-acts{margin-top:4px}
+.fm-node[data-kind="root"]>.fm-note{font:var(--fm-fs-s)/1.4 var(--fm-font-body);letter-spacing:0;text-transform:none;padding-left:0}
+.fm-cb{flex:none;display:grid;place-items:center;width:14px;height:14px;border:1px solid var(--fm-text-muted);border-radius:3px;font-size:10px;line-height:1;color:transparent}
+.fm-node[aria-checked="true"] .fm-cb{background:var(--fm-own);border-color:var(--fm-own);color:var(--fm-pri-ink)}
+.fm-skel{height:12px;margin:8px 10px;border-radius:3px;background:linear-gradient(90deg,var(--fm-raised),var(--fm-surface),var(--fm-raised));background-size:200% 100%;animation:fm-shim 1.4s linear infinite}
+.fm-skel:nth-child(3n+1){width:78%}.fm-skel:nth-child(3n+2){width:62%;margin-left:24px}.fm-skel:nth-child(3n){width:54%;margin-left:38px}
+@keyframes fm-shim{to{background-position:-200% 0}}
+.fm-vlist{position:relative;overflow-y:auto}
+.fm-vlist>.fm-vsp{width:1px}
+.fm-vlist>.fm-node{position:absolute;left:0;right:0;top:calc(var(--i) * var(--fm-row))}
+/* --- fm group: editor (sha256/16 0842af6832e564fd) --- */
+/* editor */
+.fm-ed{container:fmed/inline-size;display:flex;flex-direction:column;min-width:0;min-height:0;flex:1 1 auto}
+.fm-ed-h{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:7px 10px;border-bottom:1px solid var(--fm-line)}
+.fm-ed-ship{font:600 15px/1.2 var(--fm-font-display)}
+.fm-ed-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fm-text-muted)}
+.fm-ed-tools{display:flex;flex-wrap:wrap;gap:4px 6px;min-width:0;max-width:100%;margin-left:auto}
+.fm-ed-tools>.fm-btn{display:block;flex:none;max-width:100%}
+.fm-ed-sub{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:4px 10px;border-bottom:1px solid var(--fm-line);font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-saved::before{content:"\2713";margin-right:.4em;color:var(--fm-ok-ink)}
+.fm-tabs{display:inline-flex;border:1px solid var(--fm-line);border-radius:var(--fm-radius);overflow:hidden}
+.fm-tab{height:24px;padding:0 10px;border:0;background:var(--fm-bg);color:var(--fm-text-muted);font-size:var(--fm-fs-s)}
+.fm-tab+.fm-tab{border-left:1px solid var(--fm-line)}
+.fm-tab[aria-selected="true"]{background:var(--fm-raised);color:var(--fm-text);box-shadow:inset 0 -2px 0 var(--fm-own)}
+.fm-ed-b{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,44%);flex:1 1 auto;min-height:0}
+.fm-ed-b.is-list{grid-template-columns:minmax(0,1fr)}
+.fm-stage{position:relative;display:grid;place-items:center;min-height:0;padding:12px 12px 44px;overflow:hidden}
+.fm-ring{--fm-ring:300px;--fm-sr:calc(var(--fm-ring) * .405);--fm-rr:calc(var(--fm-ring) * .265);--fm-ss:calc(var(--fm-ring) * .1);--fm-rs:calc(var(--fm-ring) * .08);position:relative;flex:none;width:var(--fm-ring);height:var(--fm-ring)}
+.fm-ring-cap{position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(var(--fm-t-rig) 0 1.4deg,transparent 1.4deg 6deg);-webkit-mask:radial-gradient(circle,transparent 0 48.4%,#000 48.6% 50%,transparent 50.2%);mask:radial-gradient(circle,transparent 0 48.4%,#000 48.6% 50%,transparent 50.2%);opacity:.75}
+.fm-ring-disc{position:absolute;inset:6%;border-radius:50%;border:1px solid var(--fm-line);background:radial-gradient(circle,color-mix(in srgb,var(--fm-own) 8%,transparent),transparent 70%)}
+.fm-hullsvg{position:absolute;left:50%;top:50%;width:34%;transform:translate(-50%,-50%);color:var(--fm-text-muted);opacity:.55}
+.fm-slot{position:absolute;left:50%;top:50%;--r:var(--fm-sr);width:var(--fm-ss);height:var(--fm-ss);transform:translate(-50%,-50%) rotate(var(--a)) translateY(calc(-1 * var(--r))) rotate(calc(-1 * var(--a)));display:grid;place-items:center;border:1px solid var(--fm-tc,var(--fm-line));border-radius:var(--fm-radius);background:var(--fm-surface);color:var(--fm-text);font-size:calc(var(--fm-ring) * .046);transition:box-shadow .15s}
+.fm-slot[data-tier="r"]{--r:var(--fm-rr);width:var(--fm-rs);height:var(--fm-rs)}
+.fm-slot::after{content:attr(data-tier);position:absolute;left:2px;top:1px;font:600 8px/1 var(--fm-font-mono);text-transform:uppercase;color:var(--fm-text-muted)}
+.fm-slot.is-empty{border-style:dashed;background:transparent;color:var(--fm-text-muted)}
+.fm-slot.is-off{opacity:.5}
+.fm-slot.is-oh{border-color:var(--fm-warn);box-shadow:0 0 10px color-mix(in srgb,var(--fm-warn) 60%,transparent)}
+.fm-slot.is-bad{border-color:var(--fm-bad);box-shadow:0 0 0 2px color-mix(in srgb,var(--fm-bad) 35%,transparent)}
+.fm-slot.is-bad::before{content:"!";position:absolute;right:-6px;top:-6px;width:13px;height:13px;border-radius:50%;background:var(--fm-bad);color:var(--fm-pri-ink);font:700 9px/13px var(--fm-font-mono);text-align:center}
+.fm-chg{position:absolute;right:-4px;bottom:-4px;width:calc(var(--fm-ring) * .04);height:calc(var(--fm-ring) * .04);border:1px solid var(--fm-r-th);border-radius:1px;background:var(--fm-bg)}
+.fm-tier-l{position:absolute;left:50%;top:50%;font:600 calc(var(--fm-ring) * .03)/1 var(--fm-font-mono);letter-spacing:.14em;color:var(--fm-tc);transform:translate(-50%,-50%) rotate(var(--a)) translateY(calc(-1 * (var(--fm-sr) + var(--fm-ring) * .085))) rotate(calc(-1 * var(--a)))}
+.fm-ohbar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:3px 6px;border:1px solid var(--fm-line);border-radius:999px;background:var(--fm-surface)}
+.fm-ohbar>span{padding:0 4px;font:600 var(--fm-fs-s)/1 var(--fm-font-mono);color:var(--fm-warn-ink)}
+.fm-ohchip{height:20px;padding:0 8px;border:1px solid var(--fm-line);border-radius:10px;background:var(--fm-bg);color:var(--fm-text-muted);font:var(--fm-fs-s)/1 var(--fm-font-mono)}
+.fm-ohchip[aria-pressed="true"]{background:var(--fm-warn);border-color:var(--fm-warn);color:var(--fm-dark-ink);font-weight:600}
+.fm-ohchip[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.fm-sl{min-height:0;overflow:auto;border-left:1px solid var(--fm-line)}
+.fm-ed-b.is-list .fm-sl{border-left:0}
+.fm-slg{display:flex;justify-content:space-between;gap:8px;padding:5px 10px 4px;border-bottom:1px solid var(--fm-line);background:var(--fm-surface);box-shadow:inset 3px 0 0 var(--fm-tc,var(--fm-line));font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fm-text-muted)}
+.fm-slg>span:nth-child(2){text-transform:none;letter-spacing:0}
+.fm-slr{display:flex;align-items:center;gap:8px;min-height:32px;padding:3px 10px;border-bottom:1px solid color-mix(in srgb,var(--fm-line) 50%,transparent)}
+.fm-slr:hover{background:var(--fm-surface)}
+.fm-slr[aria-selected="true"]{background:var(--fm-raised)}
+.fm-slr:focus-visible{outline-offset:-2px}
+.fm-slr.is-bad{box-shadow:inset 3px 0 0 var(--fm-bad)}
+.fm-sli{flex:none;display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--fm-line);border-left:3px solid var(--fm-tc,var(--fm-line));border-radius:var(--fm-radius);background:var(--fm-bg);font:600 10px/1 var(--fm-font-mono);color:var(--fm-text-muted)}
+.fm-slr.is-empty .fm-sli{border-style:dashed}
+.fm-slb{flex:1;min-width:0}
+.fm-sln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-slr.is-empty .fm-sln{font-style:italic;color:var(--fm-text-muted)}
+.fm-slc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-slc:has(>.fm-bdg){overflow:visible;white-space:normal}
+.fm-sls{flex:none;font:var(--fm-fs-s)/1 var(--fm-font-mono);color:var(--fm-text-muted)}
+.fm-sls[data-state="overheat"]{color:var(--fm-warn-ink)}
+.fm-q{flex:none;font:var(--fm-fs-s)/1 var(--fm-font-mono);color:var(--fm-text-muted)}
+.fm-mb{display:flex;flex-direction:column;max-height:300px;border-top:1px solid var(--fm-line);background:var(--fm-surface)}
+.fm-mb-h{display:flex;align-items:center;gap:6px;padding:6px 8px}
+.fm-mb-h>.fm-ib{margin-left:auto}
+.fm-mb>.fm-filter{padding-top:0}
+.fm-mb-l{min-height:0;overflow:auto}
+.fm-mbr{display:grid;grid-template-columns:24px minmax(0,1fr) repeat(5,5em);align-items:center;gap:8px;padding:3px 8px}
+.fm-mbr:hover,.fm-mbr[aria-selected="true"]{background:var(--fm-raised)}
+.fm-mbr>.fm-meta{text-align:right}
+.fm-mbr.is-cols{padding-top:4px;padding-bottom:4px;border-bottom:1px solid var(--fm-line);font:600 var(--fm-fs-s)/1 var(--fm-font-mono);color:var(--fm-text-muted)}
+.fm-mbr.is-cols:hover{background:none}
+.fm-meta{font:var(--fm-fs-s)/1 var(--fm-font-mono);font-variant-numeric:tabular-nums;color:var(--fm-text-muted)}
+.fm-attr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 10px;border-top:1px solid var(--fm-line);background:var(--fm-surface);font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-url{font-family:var(--fm-font-mono);color:var(--fm-text);overflow-wrap:anywhere;user-select:all}
+/* --- fm group: search (sha256/16 ad14974eb2b90e0c) --- */
+/* search results */
+.fm-sr{display:flex;flex-direction:column;min-height:0;overflow:auto}
+.fm-sr-g{display:flex;align-items:center;gap:6px;padding:5px 10px 3px;border-bottom:1px solid var(--fm-line);background:var(--fm-surface);font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fm-text-muted)}
+.fm-srr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:30px;padding:4px 10px;border-bottom:1px solid color-mix(in srgb,var(--fm-line) 50%,transparent)}
+.fm-srr:hover,.fm-srr[aria-selected="true"]{background:var(--fm-raised)}
+.fm-srr:focus-visible{outline-offset:-2px}
+.fm-sr>*{flex:none}
+.fm-sr-g>.fm-chip,.fm-sr-g>.fm-bdg{text-transform:none;letter-spacing:0}
+.fm-srr>.fm-nm{flex:1 1 11em;min-width:min(11em,100%);white-space:nowrap}
+.fm-srr .fm-sub{display:block;overflow:hidden;text-overflow:ellipsis;font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-srr.is-more{font-weight:600;color:var(--fm-own-ink)}
+.fm-srr.is-copy{padding-left:30px}
+/* ===== (3) board only, not ported: .bd-* chrome, [data-bd-theme] blocks, inline --a / --v / --i values (the plugin sets them from data) ===== */
+*{box-sizing:border-box}
+body{margin:0;background:#0d1117;color:#e6edf3;font:14px/1.45 system-ui,sans-serif}
+.bd-head{padding:18px 24px;border-bottom:1px solid #30363d}.bd-head h1{margin:0 0 6px;font-size:20px}.bd-head p{margin:0 0 4px;max-width:1040px;color:#9da7b3}
+.bd-label{display:inline-block;margin:0 0 8px;padding:2px 8px;border:1px solid #d29922;border-radius:4px;color:#e3b341;font-size:12px}
+.bd-nav{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 24px;border-bottom:1px solid #30363d;background:#0d1117}
+.bd-nav a{padding:2px 9px;border:1px solid #30363d;border-radius:12px;color:#9da7b3;text-decoration:none;font-size:12px}
+.bd-nav a:hover,.bd-nav a:focus-visible{color:#fff;border-color:#8b949e;outline:none}
+.bd-theme{display:inline-flex;margin-left:auto;border:1px solid #30363d;border-radius:6px;overflow:hidden}
+.bd-theme button{padding:3px 10px;border:0;background:none;color:#9da7b3;font:12px system-ui,sans-serif;cursor:pointer}
+.bd-theme button[aria-pressed="true"]{background:#30363d;color:#fff}
+.bd-theme button:focus-visible{outline:2px solid #58a6ff;outline-offset:-2px}
+.bd-board{padding:20px 24px;border-bottom:1px solid #30363d;scroll-margin-top:44px}
+.bd-board h2{margin:0 0 4px;font-size:16px}.bd-board>p{margin:0 0 12px;max-width:1040px;color:#9da7b3}
+.bd-pair{display:flex;flex-wrap:wrap;align-items:flex-start;gap:18px}
+.bd-cell{flex:0 0 auto;max-width:100%}
+.bd-cell>small{display:block;margin-bottom:6px;color:#8b949e;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.bd-frame{position:relative;overflow:hidden;background:var(--fm-window)}
+.bd-frame.is-pad{padding:14px}
+.bd-note{max-width:1040px;margin-top:12px;color:#9da7b3;font-size:13px}.bd-note b,.bd-note code{color:#e6edf3}
+.bd-tag{display:inline-block;align-self:flex-start;margin:0 2px;padding:0 5px;border-radius:3px;background:#d29922;color:#0d1117;font:700 10px/16px ui-monospace,monospace;font-style:normal;letter-spacing:0;text-transform:none;white-space:nowrap;vertical-align:middle}
+.bd-ghost{display:grid;place-items:center;flex:1;margin:10px;border:1px dashed var(--fm-line);border-radius:var(--fm-radius);color:var(--fm-text-muted);font-size:12px;text-align:center}
+.bd-kbd{outline:2px solid var(--fm-own)!important;outline-offset:-2px}
+.bd-stack{display:flex;flex-direction:column;gap:10px}
+.bd-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+.bd-host{width:440px;max-width:100%;padding:14px 16px;border:1px solid var(--fm-line);background:var(--fm-surface);color:var(--fm-text);font:13px/1.45 system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.bd-host h4{margin:0 0 8px;font-size:14px}.bd-host p{margin:0 0 8px;color:var(--fm-text-muted)}.bd-host ul{margin:0 0 8px;padding-left:18px}
+.bd-host .bd-hb{display:flex;justify-content:flex-end;gap:8px}
+.bd-host button{height:28px;padding:0 12px;border:1px solid var(--fm-line);border-radius:4px;background:var(--fm-bg);color:var(--fm-text);font:inherit}
+.bd-host button.pri{border-color:var(--fm-bad);background:var(--fm-bad);color:#030507}
+.bd-frame[data-bd-theme="light"] .bd-host button.pri{color:#fff}
+.bd-host label{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px}
+.bd-hostmark{display:inline-block;margin:0 0 8px;padding:1px 6px;border:1px dashed var(--fm-text-muted);color:var(--fm-text-muted);font-size:11px}
+[data-bd-show="dark"] .bd-cell[data-bd-t="light"],[data-bd-show="light"] .bd-cell[data-bd-t="dark"]{display:none}
+</style></head><body>
+<header class="bd-head"><span class="bd-label">Design board, not product code · drawn 2026-12-16</span>
+<h1>Fit manager: creator support note for EVE Workbench, and source names</h1><p>A source that shares its fit library for free gets one more line next to its attribution, with its support page as copyable text: in the search preview (SR-11), the editor footer (ED-19) and the library row details (LB-12). Sources show by name, not by stored key. Every cell is drawn in dark and light.</p></header>
+<nav class="bd-nav" aria-label="Board sections"><a href="#preview">CR-1</a><a href="#editor">CR-2</a><a href="#details">CR-3</a><a href="#names">CR-4</a><a href="#abysstracker">CR-5</a><span class="bd-theme" role="group" aria-label="Themes shown"><button type="button" value="both" aria-pressed="true">Both</button><button type="button" value="dark" aria-pressed="false">Dark</button><button type="button" value="light" aria-pressed="false">Light</button></span></nav>
+<main>
+<section class="bd-board" id="preview"><h2>CR-1 support line in the search preview (SR-11)</h2><p>The support line sits under the attribution footer, for a fit from a source that shares its library for free (today only EVE Workbench). The address is copyable text; its own button copies the plain support address.</p><div class="bd-pair"><div class="bd-cell"><small>SR-11 with CR-1</small><div class="bd-frame" data-bd-theme="dark" style="width:560px;height:510px"><div class="fm" data-scheme="dark"><section class="fm-pane fm-ed-pane" aria-label="Preview"><div class="fm-ed"><header class="fm-ed-h"><i class="bd-tag">SR-11</i><span class="fm-ed-ship">Community fit · read only</span><div class="fm-ed-tools"><button class="fm-btn is-sm is-pri">Save to Local</button><button class="fm-btn is-sm">Open as draft</button><button class="fm-btn is-sm">Copy EFT</button></div></header><div class="fm-ed-sub"><span class="fm-shipn">Gila</span><span dir="auto">Cheap T4 Abyss</span><span class="fm-bdg"><i aria-hidden="true">⦾</i>EVE Workbench</span></div><div class="fm-ed-b is-list"><div class="fm-sl" role="listbox" aria-label="Slots"><div class="fm-slg" data-tier="h" role="presentation"><span>High slots</span><span>2 / 2</span></div><div class="fm-slr" data-tier="h" role="option"><span class="fm-sli" aria-hidden="true">H</span><div class="fm-slb"><div class="fm-sln">Rapid Light Missile Launcher II</div><div class="fm-slc">↳ Caldari Navy Inferno Light Missile</div></div><span class="fm-sls" data-state="online"><span aria-hidden="true">●</span><span class="fm-sr-only">online</span></span></div><div class="fm-slr" data-tier="h" role="option"><span class="fm-sli" aria-hidden="true">H</span><div class="fm-slb"><div class="fm-sln">Rapid Light Missile Launcher II</div><div class="fm-slc">↳ Caldari Navy Inferno Light Missile</div></div><span class="fm-sls" data-state="online"><span aria-hidden="true">●</span><span class="fm-sr-only">online</span></span></div><div class="fm-slg" data-tier="m" role="presentation"><span>Mid slots</span><span>2 / 2</span></div><div class="fm-slr" data-tier="m" role="option"><span class="fm-sli" aria-hidden="true">M</span><div class="fm-slb"><div class="fm-sln">50MN Y-T8 Compact Microwarpdrive</div></div><span class="fm-sls" data-state="online"><span aria-hidden="true">●</span><span class="fm-sr-only">online</span></span></div><div class="fm-slr" data-tier="m" role="option"><span class="fm-sli" aria-hidden="true">M</span><div class="fm-slb"><div class="fm-sln">Large Shield Booster II</div></div><span class="fm-sls" data-state="online"><span aria-hidden="true">●</span><span class="fm-sr-only">online</span></span></div><div class="fm-slg" data-tier="l" role="presentation"><span>Low slots</span><span>1 / 1</span></div><div class="fm-slr" data-tier="l" role="option"><span class="fm-sli" aria-hidden="true">L</span><div class="fm-slb"><div class="fm-sln">Drone Damage Amplifier II</div></div><span class="fm-sls" data-state="online"><span aria-hidden="true">●</span><span class="fm-sr-only">online</span></span></div><div class="fm-slg" data-tier="r" role="presentation"><span>Rig slots</span><span>1 / 1</span></div><div class="fm-slr" data-tier="r" role="option"><span class="fm-sli" aria-hidden="true">R</span><div class="fm-slb"><div class="fm-sln">Medium Capacitor Control Circuit II</div></div><span class="fm-sls" data-state="online"><span aria-hidden="true">●</span><span class="fm-sr-only">online</span></span></div></div></div><footer class="fm-attr"><span>Source: EVE Workbench · by Pilot Nim · CC BY-SA 4.0</span><span class="fm-url">https&#58;//eveworkbench.com/fitting/cheap-t4-abyss/51770</span><button class="fm-btn is-sm">Copy link</button></footer><footer class="fm-attr"><i class="bd-tag">CR-1</i><span>EVE Workbench shares its fit library for free. Support it:</span><span class="fm-url">https&#58;//eveworkbench.com/support-us</span><span>EVE-Cyno is not affiliated with EVE Workbench.</span><button class="fm-btn is-sm">Copy support link</button></footer></div></section></div></div></div></div><div class="bd-note"><b>Texts.</b> <i class="bd-tag">NEW</i> "EVE Workbench shares its fit library for free. Support it:" <i class="bd-tag">NEW</i> "EVE-Cyno is not affiliated with EVE Workbench." <i class="bd-tag">NEW</i> button "Copy support link". The fit's own "Copy link" copies the fit address, so the second button names what it copies. The address <code>https&#58;//eveworkbench.com/support-us</code> is the creator's own support page (doc 43, section 3).</div><div class="bd-note"><b>Port note.</b> The line shows only when the stored source key is <code>workbench</code> (and <code>abysstracker</code> if CR-5 is taken up); the match is on the key, never on text from the fit. The button copies the plain support address, not the attribution block. The strings live in <code>strings.ts</code>, one set per source. Badges and exports get the source name, never this line. The host opens only zKillboard kill pages, so the address is copyable text, not a link, and the plugin gains no network origin. On this board the colon of each address is an HTML entity, so the file holds no literal external URL.</div></section>
+<section class="bd-board" id="editor"><h2>CR-2 support line in the editor (ED-19)</h2><p>The same line under the ED-19 footer. It goes wherever ED-19 goes for that source: a community copy opened read-only, a Local copy and a draft made from it.</p><div class="bd-pair"><div class="bd-cell"><small>Community copy: ED-13, ED-19 and CR-2</small><div class="bd-frame" data-bd-theme="dark" style="width:560px;height:470px"><div class="fm" data-scheme="dark"><section class="fm-pane fm-ed-pane" aria-label="Editor"><div class="fm-ed"><header class="fm-ed-h"><span class="fm-ed-ship">Ishtar</span><span class="fm-ed-name" dir="auto">Sentry Ishtar</span><span class="fm-bdg"><i aria-hidden="true">⦾</i>EVE Workbench</span><div class="fm-tabs" role="tablist" aria-label="View"><button role="tab" class="fm-tab" aria-selected="false">Ring</button><button role="tab" class="fm-tab" aria-selected="true">List</button></div><div class="fm-ed-tools"><button class="fm-btn is-sm">Copy EFT</button><button class="fm-btn is-sm">Save to Local</button></div></header><div class="fm-banner" data-tone="own" role="status"><i class="bd-tag">ED-13</i><p>Editing makes a local draft. The original stays as it is.</p></div><div class="fm-ed-b is-list"><div class="fm-sl" role="listbox" aria-label="Slots"><div class="fm-slg" data-tier="h" role="presentation"><span>High slots</span><span>2 / 2</span></div><div class="fm-slr" data-tier="h" role="option"><span class="fm-sli" aria-hidden="true">H</span><div class="fm-slb"><div class="fm-sln">Drone Link Augmentor II</div></div><span class="fm-sls" data-state="online"><span aria-hidden="true">●</span><span class="fm-sr-only">online</span></span></div><div class="fm-slr" data-tier="h" role="option"><span class="fm-sli" aria-hidden="true">H</span><div class="fm-slb"><div class="fm-sln">Drone Link Augmentor II</div></div><span class="fm-sls" data-state="online"><span aria-hidden="true">●</span><span class="fm-sr-only">online</span></span></div><div class="fm-slg" data-tier="m" role="presentation"><span>Mid slots</span><span>2 / 2</span></div><div class="fm-slr" data-tier="m" role="option"><span class="fm-sli" aria-hidden="true">M</span><div class="fm-slb"><div class="fm-sln">10MN Afterburner II</div></div><span class="fm-sls" data-state="online"><span aria-hidden="true">●</span><span class="fm-sr-only">online</span></span></div><div class="fm-slr" data-tier="m" role="option"><span class="fm-sli" aria-hidden="true">M</span><div class="fm-slb"><div class="fm-sln">Omnidirectional Tracking Link II</div></div><span class="fm-sls" data-state="online"><span aria-hidden="true">●</span><span class="fm-sr-only">online</span></span></div><div class="fm-slg" data-tier="l" role="presentation"><span>Low slots</span><span>1 / 1</span></div><div class="fm-slr" data-tier="l" role="option"><span class="fm-sli" aria-hidden="true">L</span><div class="fm-slb"><div class="fm-sln">Drone Damage Amplifier II</div></div><span class="fm-sls" data-state="online"><span aria-hidden="true">●</span><span class="fm-sr-only">online</span></span></div><div class="fm-slg" data-tier="r" role="presentation"><span>Rig slots</span><span>1 / 1</span></div><div class="fm-slr" data-tier="r" role="option"><span class="fm-sli" aria-hidden="true">R</span><div class="fm-slb"><div class="fm-sln">Medium Drone Speed Augmentor I</div></div><span class="fm-sls" data-state="online"><span aria-hidden="true">●</span><span class="fm-sr-only">online</span></span></div></div></div><footer class="fm-attr"><i class="bd-tag">ED-19</i><span>Source: EVE Workbench · by Pilot Nim · CC BY-SA 4.0</span><span class="fm-url">https&#58;//eveworkbench.com/fitting/sentry-ishtar/48213</span><button class="fm-btn is-sm">Copy link</button></footer><footer class="fm-attr"><i class="bd-tag">CR-2</i><span>EVE Workbench shares its fit library for free. Support it:</span><span class="fm-url">https&#58;//eveworkbench.com/support-us</span><span>EVE-Cyno is not affiliated with EVE Workbench.</span><button class="fm-btn is-sm">Copy support link</button></footer></div></section></div></div></div></div></section>
+<section class="bd-board" id="details"><h2>CR-3 support line in the library row details (LB-12)</h2><p>The LB-12 detail of a fit from that source gets the same sentence and its own button, after Copy link. The row note stays as it is. The detail is a real tooltip: the text is the row's description for screen readers, and the buttons are reachable from the row with the context-menu key.</p><div class="bd-pair"><div class="bd-cell"><small>Row details: LB-12 with CR-3</small><div class="bd-frame" data-bd-theme="dark" style="width:400px"><div class="fm" data-scheme="dark"><section class="fm-pane fm-tree-pane" aria-label="Library"><div class="bd-stack"><div><div role="tree" aria-label="Library" aria-multiselectable="true" class="fm-tree"><div role="treeitem" class="fm-node has-note" aria-level="3"><span class="fm-tw" aria-hidden="true"></span><span class="fm-nm" dir="auto"><span class="fm-shipn">Ishtar</span> · Sentry Ishtar</span><div class="fm-note">From EVE Workbench · by Pilot Nim</div></div></div><div style="padding:0 8px 8px 30px"><div class="fm-tip" role="tooltip"><i class="bd-tag">LB-12</i><span class="fm-url">https&#58;//eveworkbench.com/fitting/sentry-ishtar/48213</span> · CC BY-SA 4.0<div class="fm-acts"><button class="fm-btn is-sm">Copy link</button></div><div class="fm-acts"><span><i class="bd-tag">CR-3</i>EVE Workbench shares its fit library for free. Support it: <span class="fm-url">https&#58;//eveworkbench.com/support-us</span> · EVE-Cyno is not affiliated with EVE Workbench.</span><button class="fm-btn is-sm">Copy support link</button></div></div></div></div></div></section></div></div></div></div><div class="bd-note"><b>Port note.</b> The support row is a second <code>fm-acts</code> after the one with Copy link (and Re-check, when LB-14 applies), so the fit's own actions keep their place.</div></section>
+<section class="bd-board" id="names"><h2>CR-4 source names in the library</h2><p>A source shows by its name, never by its stored key: <code>workbench</code> shows as EVE Workbench, <code>abysstracker</code> as Abyss Tracker. The Community folder, the LB-12 note, the LB-14 detail, the SR-11 and ED-19 source lines and the badges use the same name.</p><div class="bd-pair"><div class="bd-cell"><small>Community folder, LB-14 detail</small><div class="bd-frame" data-bd-theme="dark" style="width:400px"><div class="fm" data-scheme="dark"><section class="fm-pane fm-tree-pane" aria-label="Library"><div class="bd-stack"><div><div role="tree" aria-label="Library" aria-multiselectable="true" class="fm-tree"><div role="treeitem" class="fm-node" data-kind="root" aria-level="1" aria-expanded="true"><span class="fm-tw" aria-hidden="true"></span><span class="fm-nm" dir="auto">Community</span><span class="fm-cnt">12</span></div><div role="treeitem" class="fm-node" data-kind="source" aria-level="2" aria-expanded="true"><span class="fm-tw" aria-hidden="true"></span><span class="fm-nm" dir="auto">EVE Workbench</span><span class="fm-cnt">9</span><i class="bd-tag">CR-4</i></div><div role="treeitem" class="fm-node has-note" aria-level="3" aria-checked="false"><span class="fm-tw" aria-hidden="true"></span><span class="fm-cb" aria-hidden="true">✓</span><span class="fm-nm" dir="auto"><span class="fm-shipn">Ishtar</span> · Sentry Ishtar</span><div class="fm-note">From EVE Workbench · by Pilot Nim<i class="bd-tag">LB-12</i></div></div><div role="treeitem" class="fm-node" aria-level="3" aria-checked="false"><span class="fm-tw" aria-hidden="true"></span><span class="fm-cb" aria-hidden="true">✓</span><span class="fm-nm" dir="auto"><span class="fm-shipn">Gila</span> · Cheap T4</span><i class="bd-tag">LB-14</i><span class="fm-bdgs"><span class="fm-bdg"><i aria-hidden="true">∅</i>No longer listed</span></span></div><div role="treeitem" class="fm-node" data-kind="source" aria-level="2" aria-expanded="false"><span class="fm-tw" aria-hidden="true"></span><span class="fm-nm" dir="auto">Abyss Tracker</span><span class="fm-cnt">3</span><i class="bd-tag">CR-4</i></div></div></div><div style="padding:0 8px 8px 30px"><div class="fm-tip" role="tooltip"><i class="bd-tag">LB-14</i>EVE Workbench no longer lists this fit. Your copy stays.</div></div></div></section></div></div></div></div><div class="bd-note"><b>Port note.</b> The boards always showed names; the code shows the stored key. One display function maps <code>workbench</code> to EVE Workbench and <code>abysstracker</code> to Abyss Tracker; an unknown key shows as it comes. The stored key, the <code>source:</code> search filter and the owner key <code>src:workbench</code> stay as they are, so nothing is migrated. The LB-14 detail always names the source (one path passes an empty name today, doc 43, section 6).</div></section>
+<section class="bd-board" id="abysstracker"><h2>CR-5 Abyss Tracker fits (Q3, open)</h2><p>Only if Q3 is yes: a fit from Abyss Tracker gets the line too. The EVE Workbench team runs Abyss Tracker, and Abyss Tracker's own support link goes to the EVE Workbench support page, so the line names that page. Without a yes, this state is not built.</p><div class="bd-pair"><div class="bd-cell"><small>Community copy from Abyss Tracker: ED-19 and CR-5</small><div class="bd-frame" data-bd-theme="dark" style="width:560px;height:250px"><div class="fm" data-scheme="dark"><section class="fm-pane fm-ed-pane" aria-label="Editor"><div class="fm-ed"><header class="fm-ed-h"><span class="fm-ed-ship">Gila</span><span class="fm-ed-name" dir="auto">T5 Dark Gila</span><span class="fm-bdg"><i aria-hidden="true">⦾</i>Abyss Tracker</span><div class="fm-ed-tools"><button class="fm-btn is-sm">Copy EFT</button><button class="fm-btn is-sm">Save to Local</button></div></header><div class="bd-ghost">Slots as in CR-2</div><footer class="fm-attr"><i class="bd-tag">ED-19</i><span>Source: Abyss Tracker · by Pilot Aro · No licence published</span><span class="fm-url">https&#58;//abysstracker.com/fit/1234</span><button class="fm-btn is-sm">Copy link</button></footer><footer class="fm-attr"><i class="bd-tag">CR-5</i><span>Abyss Tracker is run by the EVE Workbench team. Support it:</span><span class="fm-url">https&#58;//eveworkbench.com/support-us</span><span>EVE-Cyno is not affiliated with them.</span><button class="fm-btn is-sm">Copy support link</button></footer></div></section></div></div></div></div><div class="bd-note"><b>Texts.</b> <i class="bd-tag">NEW</i> "Abyss Tracker is run by the EVE Workbench team. Support it:" <i class="bd-tag">NEW</i> "EVE-Cyno is not affiliated with them." The button and the address are the same as in CR-1.</div></section>
+</main>
+<script>
+/* Board only: draws every cell twice (dark, then light), and the Both / Dark / Light switch. Not ported. */
+(function(){
+var A=['aria-labelledby','aria-describedby','aria-controls','for'];
+document.querySelectorAll('.bd-cell').forEach(function(c){
+ var l=c.cloneNode(true);c.setAttribute('data-bd-t','dark');l.setAttribute('data-bd-t','light');
+ l.querySelectorAll('[data-bd-theme]').forEach(function(f){f.setAttribute('data-bd-theme','light')});
+ l.querySelectorAll('.fm[data-scheme]').forEach(function(f){f.setAttribute('data-scheme','light')});
+ l.querySelectorAll('[id]').forEach(function(e){e.id+='-l'});
+ l.querySelectorAll('[name]').forEach(function(e){e.name+='-l'});
+ l.querySelectorAll(A.map(function(a){return '['+a+']'}).join(',')).forEach(function(e){A.forEach(function(a){var v=e.getAttribute(a);if(v)e.setAttribute(a,v.split(' ').map(function(x){return x+'-l'}).join(' '))})});
+ var s=c.querySelector('small'),t=l.querySelector('small');if(s){s.textContent+=' \u00b7 dark';t.textContent+=' \u00b7 light'}
+ c.after(l)});
+var n=document.querySelector('.bd-theme');
+n.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;document.body.setAttribute('data-bd-show',b.value);n.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))})});
+})();
+</script>
+</body></html>

@@ -1,0 +1,233 @@
+<!-- C7 board derived 2026-11-14 from plugin-aichat.html version 1794530520-20c4 (head, CSS and the K1 block byte for byte). Change: under claude-cli a tool call of the EVE MCP server is a real step (data-t step, state ok, tool name, status Done) from a host stream event {id, type:tool, name} (plugin API 1.26.0). No new class, no CSS. Provider and model as the app labels the claude-cli entry (host/src/ai/settings.ts CLAUDE_CLI_NAME, first alias sonnet as default model). -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.aichat, chat view (main.html, #ac-root). Round DP2, Task 18.
+Plugin pages get no host CSS. Everything below "plugin CSS" is ported byte for byte into main.css; it reads only --ac-* variables.
+Theme variables (set by main.html from eveCyno.theme.get() / onChanged on the root element, 1:1 with ThemeInfo):
+  --ac-window=colors.window --ac-bg=colors.background --ac-surface=colors.surface --ac-raised=colors.raised --ac-line=colors.line
+  --ac-text=colors.text --ac-text-muted=colors.textMuted --ac-text-dim=colors.textDim --ac-ok --ac-warn --ac-bad (colors.ok/warn/bad)
+  --ac-own=colors.own (the only accent; there is no host accent) --ac-radius=radius (px) --ac-font-display/-body/-mono=fonts.*
+  Density: data-density="normal|compact" on the root = ThemeInfo.density. Scheme: the root sets color-scheme from ThemeInfo.scheme.
+  Runtime variable (not theme): --ac-pri-ink: text colour on --ac-own (primary button); the page picks whichever of #ffffff and colors.background has the higher contrast with colors.own (falls back to --ac-bg).
+Board only (not ported): classes bd-* (also bd-w*/bd-h* on frames and .ac-root, which only set a frame size), [data-bd-theme] blocks, the board CSS, attribute data-bd-theme, and the inline grid-template-columns of the bd-tbl tables. The plugin markup has no inline style.
+Sprite: one <svg> with <symbol id="ac-i-*"> ids (ac-i-back, ac-i-bad, ac-i-chat, ac-i-check, ac-i-copy, ac-i-export, ac-i-info, ac-i-list, ac-i-ok, ac-i-plus, ac-i-send, ac-i-skip, ac-i-stop, ac-i-trash, ac-i-warn, ac-i-x) is part of main.html. The sprite is hidden by .ac-sprite.
+Classes used (ac-*): ac-app ac-badge ac-bar ac-btn ac-btn-t ac-caret ac-cite ac-cite-h ac-cite-license ac-cite-name ac-cite-url ac-cites ac-code ac-composer ac-composer-row ac-confirm ac-conv ac-conv-open ac-conv-time ac-conv-title ac-convs ac-count ac-danger ac-empty ac-err ac-err-body ac-err-msg ac-err-next ac-export ac-foot ac-hint ac-histerr ac-ic ac-ic-n ac-ico ac-input ac-main ac-msg ac-msgs ac-narrow ac-notice ac-pick ac-pre ac-pri ac-root ac-sel ac-side ac-side-empty ac-side-h ac-side-note ac-sm ac-sprite ac-sr ac-step ac-step-h ac-step-reason ac-step-status ac-step-tool ac-steps ac-text ac-warnchip ac-writing
+data-t hooks (tests select these): chat-empty cite cite-license cite-name cite-url composer conv conv-clear conv-clear-cancel conv-clear-confirm conv-clear-ok conv-count conv-delete conv-delete-cancel conv-delete-confirm conv-delete-ok conv-empty conv-export conv-limit-note conv-list conv-new conv-open conv-pane conv-time conv-title conv-toggle err err-message err-next err-retry export export-answers export-close export-note export-steps hist-error hist-error-message hist-error-next hist-open hist-retry input input-hint list-back live-status msg msg-copy msg-copy-steps msg-noanswer msg-stopped msg-text msg-writing msgs no-data-warning no-models no-provider notice pick-model pick-provider picker providers-refresh send step step-reason step-status step-tool steps steps-more stop
+data-state values: confirm copied current disabled done error failed info interrupted no_tools notrun ok quota ready stopped streaming warn
+data-code values: cap_reached model_unsupported no_provider not_started provider_rejected provider_unreachable
+data-notice values: claude_cli_refused fit_unavailable max_tokens no_tools quota step_limit trimmed
+Other data attributes: data-role data-view data-density data-op data-code data-notice (data-role = user|assistant on .ac-msg; data-view = chat|list on .ac-app, used below 640 px only; data-op = save|read|change on hist-error; data-code = AiErrorCode or not_started on err; data-notice = ChatItem notice code)
+Layout is by container query on .ac-root (container-type:inline-size): the breakpoint is 640 px of the plugin window, not of the board.
+main.html root: <div id="ac-root" class="ac-root" data-density="normal|compact">; the root fills the window (height 100%); .ac-msgs is the only scrolling area besides the list and code blocks.
+Text of the model and of the user is always set with textContent (no innerHTML, no links, no images). See the "Rules" table at the end of the board.
+All chat text on this board is example text, not real model output.
+provider_rejected and provider_unreachable each have a second, fixed host sentence (busy or limiting requests; a problem on the provider's side). The next-step line shows only with the AI_MESSAGES sentence of the code (like no_provider); these two sentences carry their own next step.
+Not on this board: Show on map (D-C), Share (D8). A request refused for size arrives as err data-code="not_started".
+L7 successor, 2026-11-11 (board B3 of the Fit manager L7 plan). A copy of 2026-10-30b with, and only with:
+  the section "L7: Fit manager tools" (failed fit tool steps with their reason lines, a Not run data tool with the T10 line, the notice fit_unavailable),
+  two rows in "Copy · notices", five rows in "Copy · failed tool step reasons", and the slabs "Copy · ask step texts" (T11) and
+  "Copy · L7 texts not drawn on this board". No new class and no new data-t hook; new data-notice values fit_unavailable and claude_cli_refused.
+  AI Chat's tests pin this board (2026-11-11); its plugin CSS block is the one of 2026-10-30b.
+  Texts: "Share the character in Fit manager first: Skills, then the switch." and "Fit manager tools are not available now." (plan C9);
+  the reason lines "Fit manager is busy with another calculation.", "Fit manager took too long to answer.", "Fit manager could not answer this call.",
+  "This tool is not available in this conversation."; the ask step texts "Reading the library", "Checking {n} fits", "Checking 1 fit",
+  "Looking for a refit", "Converting {n} fits", "Converting 1 fit".
+claude_cli_refused copy row: draft 2026-11-11.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Chat plugin</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===== plugin CSS (ported byte for byte): reads only --ac-* ===== */
+.ac-root{--ac-r-sm:calc(var(--ac-radius)*1.5);--ac-r-md:calc(var(--ac-radius)*2);--ac-r-lg:calc(var(--ac-radius)*3);
+  --ac-gap:12px;--ac-pad:16px;--ac-ctl:32px;--ac-fs:13px;--ac-fs-s:max(11px,calc(var(--ac-fs) - 2px));--ac-fs-m:max(11px,calc(var(--ac-fs) - 1px));
+  box-sizing:border-box;display:flex;flex-direction:column;container-type:inline-size;background:var(--ac-bg);color:var(--ac-text);font:400 var(--ac-fs)/1.5 var(--ac-font-body);min-height:100%}
+.ac-root[data-density="compact"]{--ac-gap:7px;--ac-pad:10px;--ac-ctl:26px;--ac-fs:12px}
+.ac-root *,.ac-root *::before,.ac-root *::after{box-sizing:border-box}
+.ac-sprite{position:absolute;width:0;height:0}
+.ac-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.ac-ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ac-root button,.ac-root input,.ac-root select,.ac-root textarea{font:inherit;color:inherit}
+.ac-root :focus-visible{outline:2px solid var(--ac-own);outline-offset:2px}
+.ac-bar h1,.ac-conv-title,.ac-text,.ac-code,.ac-pre,.ac-step-tool,.ac-cite-name,.ac-cite-license,.ac-cite-url,.ac-sel{unicode-bidi:isolate}
+
+.ac-btn{display:inline-flex;align-items:center;gap:6px;height:var(--ac-ctl);padding:0 12px;background:var(--ac-raised);border:1px solid var(--ac-line);border-radius:var(--ac-r-md);font-weight:500;cursor:pointer;white-space:nowrap}
+.ac-btn:hover{border-color:var(--ac-own)}
+.ac-btn[disabled]{opacity:.5;cursor:not-allowed;border-color:var(--ac-line)}
+.ac-btn.ac-pri{background:var(--ac-own);border-color:var(--ac-own);color:var(--ac-pri-ink,var(--ac-bg))}
+.ac-btn.ac-danger{border-color:var(--ac-bad)}
+.ac-btn.ac-danger .ac-ico{color:var(--ac-bad)}
+.ac-btn.ac-sm{height:calc(var(--ac-ctl) - 6px);padding:0 9px;font-size:var(--ac-fs-m)}
+.ac-btn.ac-ic{padding:0;width:calc(var(--ac-ctl) - 6px);justify-content:center}
+.ac-btn[data-state="copied"] .ac-ico{color:var(--ac-ok)}
+.ac-btn[data-state="failed"] .ac-ico{color:var(--ac-warn)}
+.ac-sel{height:var(--ac-ctl);padding:0 9px;background:var(--ac-raised);border:1px solid var(--ac-line);border-radius:var(--ac-r-md);min-width:0;max-width:100%;text-overflow:ellipsis}
+.ac-sel:hover{border-color:var(--ac-own)}
+.ac-sel[disabled]{opacity:.5;cursor:not-allowed}
+.ac-badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border:1px solid var(--ac-line);border-radius:var(--ac-r-sm);background:var(--ac-surface);color:var(--ac-text-muted);font-size:var(--ac-fs-s);font-weight:500;white-space:nowrap}
+
+.ac-app{flex:1;min-height:0;display:grid;grid-template-columns:minmax(200px,248px) minmax(0,1fr)}
+.ac-narrow{display:none}
+.ac-side{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--ac-surface);border-right:1px solid var(--ac-line)}
+.ac-side-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:var(--ac-gap) var(--ac-pad) 6px}
+.ac-side-h h2{margin:0;flex:1;min-width:0;font:600 calc(var(--ac-fs) + 1px)/1.3 var(--ac-font-display)}
+.ac-count{width:100%;margin:0;color:var(--ac-text-muted);font-size:var(--ac-fs-m)}
+.ac-convs{list-style:none;margin:0;padding:6px 8px;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.ac-conv{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 4px;border:1px solid transparent;border-radius:var(--ac-r-md)}
+.ac-conv:hover{background:var(--ac-bg)}
+.ac-conv[data-state="current"]{background:var(--ac-bg);border-color:var(--ac-own)}
+.ac-conv[data-state="disabled"]{opacity:.5}
+.ac-conv button[disabled]{cursor:not-allowed}
+.ac-conv-open{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:6px 8px;background:transparent;border:0;border-radius:var(--ac-r-md);text-align:left;cursor:pointer}
+.ac-conv-title{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.ac-conv-time{color:var(--ac-text-muted);font-size:var(--ac-fs-s);font-variant-numeric:tabular-nums}
+.ac-conv .ac-confirm{grid-column:1/-1;padding:0 8px 8px}
+.ac-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ac-confirm span{color:var(--ac-text)}
+.ac-side-note{margin:0;padding:8px var(--ac-pad);border-top:1px solid var(--ac-line);color:var(--ac-text-muted);font-size:var(--ac-fs-m)}
+.ac-side-empty{margin:6px 8px;padding:10px;color:var(--ac-text-muted);border:1px dashed var(--ac-line);border-radius:var(--ac-r-md)}
+.ac-side .ac-histerr{margin:6px 8px}
+
+.ac-main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.ac-bar{display:flex;align-items:center;gap:8px;padding:var(--ac-gap) var(--ac-pad);background:var(--ac-surface);border-bottom:1px solid var(--ac-line)}
+.ac-bar h1{margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 calc(var(--ac-fs) + 2px)/1.3 var(--ac-font-display)}
+.ac-export{display:flex;flex-direction:column;gap:6px;padding:8px var(--ac-pad);background:var(--ac-surface);border-bottom:1px solid var(--ac-line)}
+.ac-pick{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;padding:8px var(--ac-pad);border-bottom:1px solid var(--ac-line)}
+.ac-pick label{display:flex;align-items:center;gap:6px;flex:1 1 150px;max-width:280px;min-width:0;color:var(--ac-text-muted)}
+.ac-pick label .ac-sel{flex:1;color:var(--ac-text)}
+.ac-warnchip{display:flex;gap:8px;flex:1 1 100%;min-width:0;padding:4px 10px;background:var(--ac-surface);border:1px solid var(--ac-warn);border-radius:var(--ac-r-md)}
+.ac-warnchip .ac-ico{margin-top:2px;color:var(--ac-warn)}
+.ac-warnchip b{display:block;font-weight:600}
+.ac-warnchip span{display:block;color:var(--ac-text-muted);font-size:var(--ac-fs-m)}
+
+.ac-msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:var(--ac-gap);padding:var(--ac-pad)}
+.ac-msg{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ac-msg[data-role="user"]{align-self:flex-end;max-width:min(82%,640px)}
+.ac-msg[data-role="assistant"]{align-self:stretch;max-width:760px}
+.ac-msg[data-role="user"] .ac-text{padding:8px 12px;background:var(--ac-raised);border:1px solid var(--ac-line);border-radius:var(--ac-r-lg)}
+.ac-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.ac-code{padding:0 4px;background:var(--ac-raised);border:1px solid var(--ac-line);border-radius:var(--ac-r-sm);font-family:var(--ac-font-mono);font-size:var(--ac-fs-m);font-variant-ligatures:none}
+.ac-pre{display:block;margin:6px 0;padding:8px 10px;max-height:320px;overflow:auto;background:var(--ac-surface);border:1px solid var(--ac-line);border-radius:var(--ac-r-md);font:400 var(--ac-fs-m)/1.5 var(--ac-font-mono);font-variant-ligatures:none;white-space:pre}
+.ac-caret{display:inline-block;width:7px;height:1em;margin-left:2px;vertical-align:-2px;background:var(--ac-own);animation:ac-blink 1s steps(2,start) infinite}
+@keyframes ac-blink{to{visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.ac-caret{animation:none}}
+.ac-writing{display:inline-flex;align-items:center;gap:6px;color:var(--ac-text-muted)}
+.ac-msg > .ac-btn{align-self:flex-start}
+.ac-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+
+.ac-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ac-step{display:flex;flex-direction:column;gap:5px;min-width:0;padding:6px 10px;background:var(--ac-surface);border:1px solid var(--ac-line);border-radius:var(--ac-r-md)}
+.ac-step-h{display:flex;align-items:center;gap:8px;min-width:0}
+.ac-step-h .ac-ico{color:var(--ac-ok)}
+.ac-step[data-state="failed"] .ac-step-h .ac-ico{color:var(--ac-warn)}
+.ac-step[data-state="notrun"] .ac-step-h .ac-ico{color:var(--ac-text-muted)}
+.ac-step[data-state="notrun"] .ac-step-tool{color:var(--ac-text-muted)}
+.ac-step-tool{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--ac-font-mono);font-size:var(--ac-fs-m);font-variant-ligatures:none}
+.ac-step-status{color:var(--ac-text-muted);font-size:var(--ac-fs-m);white-space:nowrap}
+.ac-step-reason{margin:0;color:var(--ac-text-muted);font-size:var(--ac-fs-m);overflow-wrap:anywhere}
+.ac-cites{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.ac-cite{display:flex;flex-direction:column;gap:0;min-width:0;max-width:min(100%,340px);padding:3px 8px;background:var(--ac-bg);border:1px solid var(--ac-line);border-radius:var(--ac-r-md)}
+.ac-cite-h{display:flex;align-items:baseline;gap:6px;min-width:0}
+.ac-cite-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.ac-cite-license{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ac-text-muted);font-size:var(--ac-fs-s)}
+.ac-cite-url{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ac-text-muted);font:400 var(--ac-fs-s)/1.4 var(--ac-font-mono);font-variant-ligatures:none;user-select:text}
+
+.ac-notice{display:flex;gap:8px;margin:0;padding:6px 10px;background:var(--ac-surface);border:1px solid var(--ac-line);border-radius:var(--ac-r-md);font-size:var(--ac-fs-m)}
+.ac-notice .ac-ico{margin-top:2px;color:var(--ac-text-muted)}
+.ac-notice[data-state="warn"]{border-color:var(--ac-warn)}
+.ac-notice[data-state="warn"] .ac-ico{color:var(--ac-warn)}
+.ac-notice b{font-weight:600;margin-right:4px}
+.ac-err{display:flex;gap:8px;padding:8px 12px;background:var(--ac-surface);border:1px solid var(--ac-bad);border-radius:var(--ac-r-md)}
+.ac-err .ac-ico{margin-top:2px;color:var(--ac-bad)}
+.ac-err-body{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.ac-err-msg{margin:0;font-weight:600;overflow-wrap:anywhere}
+.ac-err-next{margin:0;color:var(--ac-text-muted);overflow-wrap:anywhere}
+.ac-err-body .ac-btn{margin-top:6px}
+.ac-histerr{display:flex;gap:8px;margin:0 var(--ac-pad) 8px;padding:8px 12px;background:var(--ac-surface);border:1px solid var(--ac-warn);border-radius:var(--ac-r-md)}
+.ac-histerr .ac-ico{margin-top:2px;color:var(--ac-warn)}
+
+.ac-empty{display:flex;gap:14px;align-items:flex-start;margin:var(--ac-pad);padding:var(--ac-pad);background:var(--ac-bg);border:1px dashed var(--ac-line);border-radius:var(--ac-r-md)}
+.ac-empty .ac-ico{width:28px;height:28px;color:var(--ac-text-muted)}
+.ac-empty h2{margin:0 0 2px;font:600 calc(var(--ac-fs) + 1px)/1.3 var(--ac-font-display)}
+.ac-empty p{margin:0 0 6px;color:var(--ac-text-muted)}
+.ac-empty .ac-btn{margin-top:4px}
+
+.ac-composer{display:flex;flex-direction:column;gap:6px;padding:8px var(--ac-pad) var(--ac-gap);background:var(--ac-surface);border-top:1px solid var(--ac-line)}
+.ac-composer .ac-histerr{margin:0 0 2px}
+.ac-input{display:block;width:100%;min-height:calc(var(--ac-ctl) + 12px);max-height:calc(var(--ac-fs)*1.5*6 + 14px);resize:none;padding:6px 9px;background:var(--ac-bg);border:1px solid var(--ac-line);border-radius:var(--ac-r-md);line-height:1.5}
+.ac-input::placeholder{color:var(--ac-text-muted);opacity:1}
+.ac-input:hover{border-color:var(--ac-own)}
+.ac-input[disabled]{opacity:.5;cursor:not-allowed}
+.ac-composer-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}
+.ac-hint{margin:0;min-width:0;color:var(--ac-text-muted);font-size:var(--ac-fs-m)}
+.ac-hint kbd{font-family:var(--ac-font-mono)}
+
+@container (max-width:639px){
+  .ac-app{grid-template-columns:minmax(0,1fr)}
+  .ac-app[data-view="chat"] .ac-side{display:none}
+  .ac-app[data-view="list"] .ac-main{display:none}
+  .ac-app[data-view="list"] .ac-side{border-right:0}
+  .ac-narrow{display:inline-flex}
+  .ac-bar .ac-btn-t{display:none}
+  .ac-bar .ac-btn.ac-ic-n{padding:0;width:calc(var(--ac-ctl) - 6px);justify-content:center}
+  .ac-msg[data-role="user"]{max-width:92%}
+  .ac-pick label{flex:1 1 100%;max-width:none}
+}
+
+/* ===== board scaffolding only (bd-*): not ported ===== */
+*{box-sizing:border-box}
+html{background:#0d1017}
+body{margin:0;padding:28px 24px 60px;background:#0d1017;color:#c9d3e3;font:14px/1.5 system-ui,sans-serif}
+.bd-head{max-width:1000px;margin:0 auto 24px}
+.bd-head .eb{font:600 11px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:#8ea0bd}
+.bd-head h1{margin:6px 0 6px;font:600 24px/1.2 system-ui,sans-serif;color:#f1f5fb}
+.bd-head p{margin:0;color:#a9b6cc;max-width:760px}
+.bd-board{max-width:1000px;margin:0 auto 36px}
+.bd-cap{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-bottom:8px}
+.bd-cap b{color:#f1f5fb;font-weight:600}
+.bd-cap span{color:#9fb0c9;font-size:13px}
+.bd-frame{width:1000px;max-width:100%;border:1px solid #2a3340;border-radius:8px;overflow:hidden}
+.bd-plug{max-width:100%;border:1px solid #2a3340;border-radius:8px;overflow:hidden}.bd-scroll{overflow-x:auto;max-width:100%}.bd-w300{width:300px}.bd-w380{width:380px}.bd-w600{width:600px}.bd-w1000{width:1000px}
+.bd-h520{height:520px}.bd-h560{height:560px}.bd-h600{height:600px}.bd-h640{height:640px}.bd-h700{height:700px}.bd-h800{height:800px}
+.bd-cols3{grid-template-columns:240px minmax(0,1fr) minmax(0,1fr)}
+.bd-multi{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.bd-cell{min-width:0;max-width:100%}
+.bd-lbl{margin:0 0 6px;color:#9fb0c9;font-size:12.5px}
+.bd-tag{align-self:flex-start;margin:4px 0 -6px;color:#8fd3f0;font:11px/1.3 ui-monospace,monospace;letter-spacing:.04em}
+.bd-slab{margin:0 0 22px}
+.bd-slab h4{margin:0 0 6px;color:#f1f5fb;font:600 15px/1.3 system-ui,sans-serif}
+.bd-note{margin:0 0 10px;color:#a9b6cc;font-size:13px;max-width:900px}
+.bd-tbl{display:grid;border:1px solid #2a3340;border-radius:6px;overflow:hidden;font-size:13px}
+.bd-tbl > div{padding:6px 10px;border-top:1px solid #1d2531;min-width:0;overflow-wrap:anywhere}
+.bd-tbl > .bd-th{border-top:0;background:#141a24;color:#9fb0c9;font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+.bd-tbl .bd-m,.bd-mono{font-family:ui-monospace,monospace;font-size:12px;color:#8fd3f0}
+.bd-tbl kbd{font-family:ui-monospace,monospace}
+.bd-frame[data-bd-theme="dark"],.bd-plug[data-bd-theme="dark"]{--ac-window:#030507;--ac-bg:#06080c;--ac-surface:#0b0f17;--ac-raised:#121a28;--ac-line:#2a3a55;--ac-text:#e8eef7;--ac-text-muted:#8595b0;--ac-text-dim:#7e8da9;--ac-ok:#6ed878;--ac-warn:#ffb84d;--ac-bad:#ff5b6a;--ac-own:#7d8bff;--ac-radius:2px;--ac-font-display:"Space Grotesk", system-ui, sans-serif;--ac-font-body:"Space Grotesk", system-ui, sans-serif;--ac-font-mono:"JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;color-scheme:dark}
+.bd-frame[data-bd-theme="light"],.bd-plug[data-bd-theme="light"]{--ac-window:#dce0e8;--ac-bg:#eff1f5;--ac-surface:#e6e9ef;--ac-raised:#ccd0da;--ac-line:#acb0be;--ac-text:#4c4f69;--ac-text-muted:#5c5f77;--ac-text-dim:#6c6f85;--ac-ok:#40a02b;--ac-warn:#df8e1d;--ac-bad:#d20f39;--ac-own:#1e66f5;--ac-radius:6px;--ac-font-display:"Figtree", system-ui, sans-serif;--ac-font-body:"Figtree", system-ui, sans-serif;--ac-font-mono:"JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;--ac-pri-ink:#ffffff;color-scheme:light}
+</style>
+</head><body>
+<svg class="ac-sprite" aria-hidden="true" focusable="false"><defs>
+<symbol id="ac-i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol>
+<symbol id="ac-i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/></symbol>
+<symbol id="ac-i-bad" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+<symbol id="ac-i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.8v.1"/></symbol>
+<symbol id="ac-i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+<symbol id="ac-i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="ac-i-list" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></symbol>
+<symbol id="ac-i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="ac-i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/></symbol>
+<symbol id="ac-i-export" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></symbol>
+<symbol id="ac-i-check" viewBox="0 0 24 24"><path d="M5 12.5l5 5 9-10"/></symbol>
+<symbol id="ac-i-send" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="ac-i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/></symbol>
+<symbol id="ac-i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12"/></symbol>
+<symbol id="ac-i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+<symbol id="ac-i-skip" viewBox="0 0 24 24"><path d="M6 6l9 6-9 6zM18 6v12"/></symbol>
+</defs></svg>
+<header class="bd-head"><h1>AI Chat under Claude Code: tool calls as steps (close-out C7)</h1><p><b>Design 2026-11-14.</b> K1 is today&rsquo;s native step list; K2 is the same step row for a Claude Code run (provider and model as the app labels them). One new thing: the host sends a tool event per call of the EVE tools, the plugin draws a done step with the tool name only (no arguments, no result). The &ldquo;Used tool: X&rdquo; text and the blank line it put before the first word are gone. Existing classes only.</p></header>
+<main><section class="bd-board"><div class="bd-cap"><b>K1 &middot; Native providers, as today</b><span>The plugin runs the tools: each step has its tool name, Done, and its citation chips. Unchanged by C7</span><span>1000 wide</span></div><div class="bd-frame bd-w1000" data-bd-theme="dark"><div class="ac-root bd-h640" data-density="normal"><div class="ac-app" data-view="chat"><aside class="ac-side" data-t="conv-pane"><div class="ac-side-h"><button class="ac-btn ac-ic ac-narrow" type="button" data-t="list-back" aria-label="Back to chat" title="Back to chat"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-back"/></svg></button><h2>Conversations</h2><button class="ac-btn ac-sm" type="button" data-t="conv-clear">Clear all</button><p class="ac-count" data-t="conv-count">5 conversations</p></div><ul class="ac-convs" data-t="conv-list" aria-label="Conversations"><li class="ac-conv" data-t="conv" data-state="current"><button class="ac-conv-open" type="button" data-t="conv-open" aria-current="true" aria-label="Open Gila drone bay and bandwidth, 14:32"><span class="ac-conv-title" dir="auto" title="Gila drone bay and bandwidth">Gila drone bay and bandwidth</span><time class="ac-conv-time" data-t="conv-time" datetime="2026-10-30T14:32" title="30 Oct 2026, 14:32">14:32</time></button><button class="ac-btn ac-ic" type="button" data-t="conv-delete" aria-label="Delete conversation Gila drone bay and bandwidth" title="Delete"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-trash"/></svg></button></li><li class="ac-conv" data-t="conv"><button class="ac-conv-open" type="button" data-t="conv-open" aria-label="Open Cheapest way to move 40,000 m³ to Jita, Yesterday"><span class="ac-conv-title" dir="auto" title="Cheapest way to move 40,000 m³ to Jita">Cheapest way to move 40,000 m³ to Jita</span><time class="ac-conv-time" data-t="conv-time" datetime="2026-10-29T21:07" title="29 Oct 2026, 21:07">Yesterday</time></button><button class="ac-btn ac-ic" type="button" data-t="conv-delete" aria-label="Delete conversation Cheapest way to move 40,000 m³ to Jita" title="Delete"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-trash"/></svg></button></li><li class="ac-conv" data-t="conv"><button class="ac-conv-open" type="button" data-t="conv-open" aria-label="Open Can a Hurricane tank Level 3 missions?, 28 Oct"><span class="ac-conv-title" dir="auto" title="Can a Hurricane tank Level 3 missions?">Can a Hurricane tank Level 3 missions?</span><time class="ac-conv-time" data-t="conv-time" datetime="2026-10-28T09:15" title="28 Oct 2026, 09:15">28 Oct</time></button><button class="ac-btn ac-ic" type="button" data-t="conv-delete" aria-label="Delete conversation Can a Hurricane tank Level 3 missions?" title="Delete"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-trash"/></svg></button></li><li class="ac-conv" data-t="conv"><button class="ac-conv-open" type="button" data-t="conv-open" aria-label="Open Moon mining ore tiers, 22 Oct"><span class="ac-conv-title" dir="auto" title="Moon mining ore tiers">Moon mining ore tiers</span><time class="ac-conv-time" data-t="conv-time" datetime="2026-10-22T18:44" title="22 Oct 2026, 18:44">22 Oct</time></button><button class="ac-btn ac-ic" type="button" data-t="conv-delete" aria-label="Delete conversation Moon mining ore tiers" title="Delete"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-trash"/></svg></button></li><li class="ac-conv" data-t="conv"><button class="ac-conv-open" type="button" data-t="conv-open" aria-label="Open What does a Probe launcher need?, 3 Sep"><span class="ac-conv-title" dir="auto" title="What does a Probe launcher need?">What does a Probe launcher need?</span><time class="ac-conv-time" data-t="conv-time" datetime="2026-09-03T11:02" title="3 Sep 2026, 11:02">3 Sep</time></button><button class="ac-btn ac-ic" type="button" data-t="conv-delete" aria-label="Delete conversation What does a Probe launcher need?" title="Delete"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-trash"/></svg></button></li></ul><p class="ac-side-note" data-t="conv-limit-note">Up to 200 conversations are kept. The oldest are removed first.</p></aside><main class="ac-main"><header class="ac-bar"><button class="ac-btn ac-ic-n ac-narrow" type="button" data-t="conv-toggle" aria-label="Show conversations"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-list"/></svg><span class="ac-btn-t">Conversations</span></button><h1 data-t="conv-title" dir="auto" title="Gila drone bay and bandwidth">Gila drone bay and bandwidth</h1><button class="ac-btn ac-ic-n" type="button" data-t="conv-export" aria-label="Export conversation"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-export"/></svg><span class="ac-btn-t">Export</span></button><button class="ac-btn ac-ic-n" type="button" data-t="conv-new" aria-label="New conversation"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-plus"/></svg><span class="ac-btn-t">New conversation</span></button></header><div class="ac-pick" data-t="picker"><label>Provider<select class="ac-sel" dir="auto" aria-label="Provider" data-t="pick-provider" title="Anthropic (default)"><option selected>Anthropic (default)</option></select></label><label>Model<select class="ac-sel" dir="auto" aria-label="Model" data-t="pick-model" title="claude-sonnet-4-5 (default)"><option selected>claude-sonnet-4-5 (default)</option></select></label></div><section class="ac-msgs" data-t="msgs" role="log" aria-label="Conversation" aria-live="off"><article class="ac-msg" data-t="msg" data-role="user" aria-label="You"><p class="ac-text" dir="auto" data-t="msg-text">How much drone bay and bandwidth does a Gila have?</p></article><article class="ac-msg" data-t="msg" data-role="assistant" data-state="done" aria-label="Assistant"><ul class="ac-steps" data-t="steps" aria-label="Data tools used"><li class="ac-step" data-t="step" data-state="ok"><div class="ac-step-h"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-ok"/></svg><span class="ac-step-tool" dir="auto" data-t="step-tool" title="ship_attributes">ship_attributes</span><span class="ac-step-status" data-t="step-status">Done</span></div><ul class="ac-cites"><li class="ac-cite" data-t="cite" role="group" aria-label="Source: EVE Static Data Export (via Fuzzwork), licence Fenris Creations game data under the EVE Developer License Agreement; converted by Fuzzwork Enterprises"><span class="ac-cite-h"><span class="ac-cite-name" dir="auto" data-t="cite-name" title="EVE Static Data Export (via Fuzzwork)">EVE Static Data Export (via Fuzzwork)</span><span class="ac-cite-license" dir="auto" data-t="cite-license" title="Fenris Creations game data under the EVE Developer License Agreement; converted by Fuzzwork Enterprises">Fenris Creations game data under the EVE Developer License Agreement; converted by Fuzzwork Enterprises</span></span><span class="ac-cite-url" dir="auto" data-t="cite-url" title="https://www.fuzzwork.co.uk/dump/">https://www.fuzzwork.co.uk/dump/</span></li></ul></li><li class="ac-step" data-t="step" data-state="ok"><div class="ac-step-h"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-ok"/></svg><span class="ac-step-tool" dir="auto" data-t="step-tool" title="type_search">type_search</span><span class="ac-step-status" data-t="step-status">Done</span></div><ul class="ac-cites"><li class="ac-cite" data-t="cite" role="group" aria-label="Source: EVE Static Data Export (via Fuzzwork), licence Fenris Creations game data under the EVE Developer License Agreement; converted by Fuzzwork Enterprises"><span class="ac-cite-h"><span class="ac-cite-name" dir="auto" data-t="cite-name" title="EVE Static Data Export (via Fuzzwork)">EVE Static Data Export (via Fuzzwork)</span><span class="ac-cite-license" dir="auto" data-t="cite-license" title="Fenris Creations game data under the EVE Developer License Agreement; converted by Fuzzwork Enterprises">Fenris Creations game data under the EVE Developer License Agreement; converted by Fuzzwork Enterprises</span></span><span class="ac-cite-url" dir="auto" data-t="cite-url" title="https://www.fuzzwork.co.uk/dump/">https://www.fuzzwork.co.uk/dump/</span></li><li class="ac-cite" data-t="cite" role="group" aria-label="Source: Market order book, licence CC BY 4.0"><span class="ac-cite-h"><span class="ac-cite-name" dir="auto" data-t="cite-name" title="Market order book">Market order book</span><span class="ac-cite-license" dir="auto" data-t="cite-license" title="CC BY 4.0">CC BY 4.0</span></span><span class="ac-cite-url" dir="auto" data-t="cite-url" title="https://data.eve-cyno.dev/sources/market">https://data.eve-cyno.dev/sources/market</span></li></ul></li></ul><div class="ac-text" dir="auto" data-t="msg-text">A Gila has a 125 m³ drone bay and 125 Mbit/s of drone bandwidth, so it fits five <code class="ac-code" dir="ltr">Hammerhead II</code> drones.
+The numbers come from the ship attributes. Bay and bandwidth are separate limits: bandwidth caps how many drones you can launch at once.</div><div class="ac-foot"><button class="ac-btn ac-sm" type="button" data-t="msg-copy" data-state="copied" aria-label="Copy answer"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-check"/></svg>Copied</button><button class="ac-btn ac-sm" type="button" data-t="msg-copy-steps" aria-label="Copy answer with steps"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-copy"/></svg>Copy with steps</button></div></article></section><form class="ac-composer" data-t="composer" data-state="ready"><textarea class="ac-input" rows="1" aria-label="Message" placeholder="Ask a question about EVE" data-t="input"></textarea><div class="ac-composer-row"><p class="ac-hint" data-t="input-hint"><kbd>Enter</kbd> to send, <kbd>Shift+Enter</kbd> for a new line</p><button class="ac-btn ac-pri" type="button" data-t="send" aria-label="Send message" disabled><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-send"/></svg>Send</button></div><p class="ac-sr" role="status" data-t="live-status">Copied</p></form></main></div></div></div></section>
+<section class="bd-board"><div class="bd-cap"><b>K2 &middot; Claude Code (claude-cli), new</b><span>Claude Code runs the tools itself and the host sends one tool event per call: the same step row (tool name, Done), no citation chips (the host sends none for these calls; the sources stay as the &ldquo;Sources:&rdquo; line the provider adds after the reply). No &ldquo;Used tool&rdquo; text, no blank line before the first word of the answer</span><span>1000 wide</span></div><div class="bd-frame bd-w1000" data-bd-theme="dark"><div class="ac-root bd-h640" data-density="normal"><div class="ac-app" data-view="chat"><aside class="ac-side" data-t="conv-pane"><div class="ac-side-h"><button class="ac-btn ac-ic ac-narrow" type="button" data-t="list-back" aria-label="Back to chat" title="Back to chat"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-back"/></svg></button><h2>Conversations</h2><button class="ac-btn ac-sm" type="button" data-t="conv-clear">Clear all</button><p class="ac-count" data-t="conv-count">5 conversations</p></div><ul class="ac-convs" data-t="conv-list" aria-label="Conversations"><li class="ac-conv" data-t="conv" data-state="current"><button class="ac-conv-open" type="button" data-t="conv-open" aria-current="true" aria-label="Open Gila drone bay and bandwidth, 14:32"><span class="ac-conv-title" dir="auto" title="Gila drone bay and bandwidth">Gila drone bay and bandwidth</span><time class="ac-conv-time" data-t="conv-time" datetime="2026-10-30T14:32" title="30 Oct 2026, 14:32">14:32</time></button><button class="ac-btn ac-ic" type="button" data-t="conv-delete" aria-label="Delete conversation Gila drone bay and bandwidth" title="Delete"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-trash"/></svg></button></li><li class="ac-conv" data-t="conv"><button class="ac-conv-open" type="button" data-t="conv-open" aria-label="Open Cheapest way to move 40,000 m³ to Jita, Yesterday"><span class="ac-conv-title" dir="auto" title="Cheapest way to move 40,000 m³ to Jita">Cheapest way to move 40,000 m³ to Jita</span><time class="ac-conv-time" data-t="conv-time" datetime="2026-10-29T21:07" title="29 Oct 2026, 21:07">Yesterday</time></button><button class="ac-btn ac-ic" type="button" data-t="conv-delete" aria-label="Delete conversation Cheapest way to move 40,000 m³ to Jita" title="Delete"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-trash"/></svg></button></li><li class="ac-conv" data-t="conv"><button class="ac-conv-open" type="button" data-t="conv-open" aria-label="Open Can a Hurricane tank Level 3 missions?, 28 Oct"><span class="ac-conv-title" dir="auto" title="Can a Hurricane tank Level 3 missions?">Can a Hurricane tank Level 3 missions?</span><time class="ac-conv-time" data-t="conv-time" datetime="2026-10-28T09:15" title="28 Oct 2026, 09:15">28 Oct</time></button><button class="ac-btn ac-ic" type="button" data-t="conv-delete" aria-label="Delete conversation Can a Hurricane tank Level 3 missions?" title="Delete"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-trash"/></svg></button></li><li class="ac-conv" data-t="conv"><button class="ac-conv-open" type="button" data-t="conv-open" aria-label="Open Moon mining ore tiers, 22 Oct"><span class="ac-conv-title" dir="auto" title="Moon mining ore tiers">Moon mining ore tiers</span><time class="ac-conv-time" data-t="conv-time" datetime="2026-10-22T18:44" title="22 Oct 2026, 18:44">22 Oct</time></button><button class="ac-btn ac-ic" type="button" data-t="conv-delete" aria-label="Delete conversation Moon mining ore tiers" title="Delete"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-trash"/></svg></button></li><li class="ac-conv" data-t="conv"><button class="ac-conv-open" type="button" data-t="conv-open" aria-label="Open What does a Probe launcher need?, 3 Sep"><span class="ac-conv-title" dir="auto" title="What does a Probe launcher need?">What does a Probe launcher need?</span><time class="ac-conv-time" data-t="conv-time" datetime="2026-09-03T11:02" title="3 Sep 2026, 11:02">3 Sep</time></button><button class="ac-btn ac-ic" type="button" data-t="conv-delete" aria-label="Delete conversation What does a Probe launcher need?" title="Delete"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-trash"/></svg></button></li></ul><p class="ac-side-note" data-t="conv-limit-note">Up to 200 conversations are kept. The oldest are removed first.</p></aside><main class="ac-main"><header class="ac-bar"><button class="ac-btn ac-ic-n ac-narrow" type="button" data-t="conv-toggle" aria-label="Show conversations"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-list"/></svg><span class="ac-btn-t">Conversations</span></button><h1 data-t="conv-title" dir="auto" title="Gila drone bay and bandwidth">Gila drone bay and bandwidth</h1><button class="ac-btn ac-ic-n" type="button" data-t="conv-export" aria-label="Export conversation"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-export"/></svg><span class="ac-btn-t">Export</span></button><button class="ac-btn ac-ic-n" type="button" data-t="conv-new" aria-label="New conversation"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-plus"/></svg><span class="ac-btn-t">New conversation</span></button></header><div class="ac-pick" data-t="picker"><label>Provider<select class="ac-sel" dir="auto" aria-label="Provider" data-t="pick-provider" title="Claude Code (your own install)"><option selected>Claude Code (your own install)</option></select></label><label>Model<select class="ac-sel" dir="auto" aria-label="Model" data-t="pick-model" title="sonnet (default), context 200k tokens"><option selected>sonnet (default)</option></select></label></div><section class="ac-msgs" data-t="msgs" role="log" aria-label="Conversation" aria-live="off"><article class="ac-msg" data-t="msg" data-role="user" aria-label="You"><p class="ac-text" dir="auto" data-t="msg-text">How much drone bay and bandwidth does a Gila have?</p></article><article class="ac-msg" data-t="msg" data-role="assistant" data-state="done" aria-label="Assistant"><ul class="ac-steps" data-t="steps" aria-label="Data tools used"><li class="ac-step" data-t="step" data-state="ok"><div class="ac-step-h"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-ok"/></svg><span class="ac-step-tool" dir="auto" data-t="step-tool" title="ship_attributes">ship_attributes</span><span class="ac-step-status" data-t="step-status">Done</span></div></li><li class="ac-step" data-t="step" data-state="ok"><div class="ac-step-h"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-ok"/></svg><span class="ac-step-tool" dir="auto" data-t="step-tool" title="type_search">type_search</span><span class="ac-step-status" data-t="step-status">Done</span></div></li></ul><div class="ac-text" dir="auto" data-t="msg-text">A Gila has a 125 m³ drone bay and 125 Mbit/s of drone bandwidth, so it fits five <code class="ac-code" dir="ltr">Hammerhead II</code> drones.
+The numbers come from the ship attributes. Bay and bandwidth are separate limits: bandwidth caps how many drones you can launch at once.
+
+Sources: EVE Static Data Export (via Fuzzwork) &lt;https://www.fuzzwork.co.uk/dump/&gt;</div><div class="ac-foot"><button class="ac-btn ac-sm" type="button" data-t="msg-copy" data-state="copied" aria-label="Copy answer"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-check"/></svg>Copied</button><button class="ac-btn ac-sm" type="button" data-t="msg-copy-steps" aria-label="Copy answer with steps"><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-copy"/></svg>Copy with steps</button></div></article></section><form class="ac-composer" data-t="composer" data-state="ready"><textarea class="ac-input" rows="1" aria-label="Message" placeholder="Ask a question about EVE" data-t="input"></textarea><div class="ac-composer-row"><p class="ac-hint" data-t="input-hint"><kbd>Enter</kbd> to send, <kbd>Shift+Enter</kbd> for a new line</p><button class="ac-btn ac-pri" type="button" data-t="send" aria-label="Send message" disabled><svg class="ac-ico" aria-hidden="true" focusable="false"><use href="#ac-i-send"/></svg>Send</button></div><p class="ac-sr" role="status" data-t="live-status">Copied</p></form></main></div></div></div></section></main></body></html>

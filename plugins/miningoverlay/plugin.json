@@ -1,0 +1,19 @@
+{
+  "id": "dev.evecyno.miningoverlay",
+  "name": "Mining Overlay",
+  "author": "EVE-Cyno",
+  "version": "0.1.6",
+  "engines": { "eve-cyno-api": "^1.29" },
+  "main": "main.html",
+  "activationEvents": ["onStartup"],
+  "icon": "asteroid",
+  "description": "An always-on-top list of your mining characters: cycle, m³ per hour and an estimate of the hold.",
+  "permissions": {
+    "gameEvents": ["mining", "notice"],
+    "overlays": true,
+    "hotkeys": true,
+    "characters": "all",
+    "optional": { "esi": ["esi-location.read_ship_type.v1"] }
+  },
+  "contributes": { "overlays": [{ "id": "list", "entry": "overlay.html" }] }
+}

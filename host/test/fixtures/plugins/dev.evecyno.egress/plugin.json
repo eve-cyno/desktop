@@ -1,0 +1,12 @@
+{
+  "id": "dev.evecyno.egress",
+  "name": "Fixture egress",
+  "version": "0.0.1",
+  "engines": { "eve-cyno-api": "^1.0" },
+  "esiCompatibilityDate": "2026-08-18",
+  "main": "index.html",
+  "permissions": {
+    "characters": "none",
+    "network": ["https://data.eve-cyno.dev"]
+  }
+}

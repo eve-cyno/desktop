@@ -1,0 +1,26 @@
+[
+  {
+    "path": "01-overlay.webp",
+    "caption": "The overlay shows one row per mining pilot: state, yield and how full the hold is.",
+    "width": 640,
+    "height": 400,
+    "size": 9288,
+    "sha256": "2bed2df0c2a2dd42ee53fc0e2f4b028b492aac269c5bb0c43344b647675a6948"
+  },
+  {
+    "path": "02-hulls.webp",
+    "caption": "Pick a hull for each pilot so that the overlay can estimate how full the hold is.",
+    "width": 760,
+    "height": 737,
+    "size": 46618,
+    "sha256": "f3172bae73373be0e3d1334712020fe091b5a19d0ebdaf30b200106f98855615"
+  },
+  {
+    "path": "03-overlay-window.webp",
+    "caption": "Place the overlay in any screen corner, then set its size, opacity and density.",
+    "width": 760,
+    "height": 491,
+    "size": 19910,
+    "sha256": "37cbaada4455e6c2fb18abee6ff7855bc6f73f37470324b42aea439032eb026a"
+  }
+]

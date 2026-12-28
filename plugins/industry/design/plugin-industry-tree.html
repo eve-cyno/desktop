@@ -1,0 +1,604 @@
+<!-- source: claude-design-artifact design-system version 1797792900-aac9 project/eve-cyno/project/plugin-industry-tree.html sha256 88dcafdef473b673cec3a22452a61b5870bb40b7caef69440ddb3e63179f11af -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.industry, screen "Tree" (spec 2026-12-02-industry-plugin-design.md, sections 8, 10.3, 10.4, 14 and 18 C8; M4 board plan 2026-12-02-ind-m4-board-plan.md, P4). DRAFT; all numbers are sample data, item names are real SDE types.
+Everything under "plugin CSS" is meant to be ported byte for byte; it reads only --in-* theme variables (plugins get no host CSS).
+Theme variables (1:1 with ThemeInfo, set on :root from eveCyno.theme): --in-window=colors.window --in-bg=colors.background --in-surface=colors.surface --in-raised=colors.raised --in-line=colors.line
+  --in-text=colors.text --in-text-muted=colors.textMuted --in-text-dim=colors.textDim --in-ok=colors.ok --in-warn=colors.warn --in-bad=colors.bad --in-own=colors.own
+  --in-radius=radius --in-font-display=fonts.display --in-font-body=fonts.body --in-font-mono=fonts.mono. The plugin sets data-scheme="dark|light" on .in.
+Columns (spec 14): Item, Job, Need, Stock, Make (jobs x runs), Decision (Build / Buy / Stock), State. Depth is shown by indent (data-depth 0..6 with PI bought, 0..9 with PI planned); a row with inputs has a toggle (row-toggle) and a count of nodes below. Leaves bought on the market show "buy N" in Make and a read-only Buy decision.
+Filters: scope Everything or Only open work (spec 14), then the stage chips from the plan's node kinds (spec 18 C8, in this order: Invention with its copy jobs, PI only when PI is planned, Reactions, Components, Capital components, Hull assembly, Delivered; a stage with no node is not shown). Stages come from the engine's node kinds and the SDE groups: group 873 and 913 = Capital components, group 334 and 332 (and the fuel blocks) = Components, the hull = Hull assembly, reactions = Reactions, Invention only for a T2 hull. The Avatar card shows Reactions, Components, Capital components, Hull assembly, Delivered; the Ishtar card shows Invention, Reactions, Components, Hull assembly, Delivered. A stage filter shows that stage's nodes with their direct inputs; counts are nodes. Projects and Build show the same chips in the same order; Tree counts nodes, Build counts done / total jobs. The Ishtar tree uses the T2 order.
+Search filters by item name. A PI toggle switches PI bought (147 nodes, depth 6) and PI planned (206 nodes, depth 9). Changing a decision marks the numbers as from revision 2 and offers Recompute (creates a revision; a job list is fixed per revision, spec C1). The detail panel shows the recipe per unit and where each number comes from.
+Spec 10.4: "reserved by <project>" is a row note; a shortfall caused by a higher-priority project is a warning with a "Change priority" action and, because the job list is fixed, a Re-plan prompt. Spec 10.2: Industry adds no ESI load, so there are no Refresh buttons; ages show jobs and stock reads. Data ages: jobs 300 s, stock 3600 s; past 2x the interval the age turns amber (data-old).
+Shared data (one engine run on the real pack: Sotiyo manufacturing and Tatara reactions, no rigs, skills 5/5/5 and Science 5, ME 10, TE 20, PI bought, split by MaxProductionLimit and 30 days; every job count on the six boards comes from this run): Avatar x 1, revision 2 = 147 nodes, depth 6 (PI planned: 206 nodes, 321 jobs, depth 9): 1 hull + 18 Capital components (17 of group 873 + the Radar-FTL Interlink Communicator, group 913) + 14 Components (10 of group 334 + 4 fuel blocks) + 33 Reactions + 81 leaves. 253 jobs = 1 hull assembly + 126 Capital component + 45 Component + 81 reaction jobs (172 manufacturing + 81 reaction). Runs per job follow the engine split: full jobs up to the cap (40 runs for Capital components, 200 for fuel blocks, 401 for reactions), the remainder last. Sample progress, an illustration that fits these totals: 129 of 253 delivered = 81 of 81 reaction + 20 of 45 Component + 28 of 126 Capital component + 0 of 1 hull; the Delivered chip counts 46 nodes (33 reaction + 10 component + 3 capital). Capital Armor Plates: 9 jobs (8 x 40 + 1 x 37 runs) = 357 plates, 3 jobs delivered (120 in stock), 6 left (237 plates: 5 x 40 + 37 runs); job inputs are rounded up per job after ME 10 and the Sotiyo -1.0% material bonus (a 40-run job: Pyerite 5,613,300, Tritanium 1,603,800); its input rows show the 237 plates' share, allocated from the plan's total stock and running jobs (the same STK list Materials uses), and read To buy where the plan total is short. Capital Construction Parts: 5 jobs (4 x 40 + 19 runs), blocked (no pooled character holds the blueprint). Nyx x 1: 142 nodes, 105 jobs (x 2: 170 jobs). Orca x 1: 55 nodes, 22 jobs. Ishtar x 10 (invention at skills 5/5/5): 82 nodes = 1 copy + 1 invention + 26 reaction + 13 component + 1 hull + 40 leaves (the pinned graph without invention is 78 nodes, depth 5); 60 jobs = 10 hull + 18 component (13 nodes, Vexor included) + 26 reaction + 3 copy (blueprint 971) + 3 invention of 9 runs (27 attempts). Ferrogel is a reaction input of the T2 components Ion Thruster and Pulse Shield Emitter, not a child of the hull; Construction Blocks (P2 PI) are bought. Per-unit inputs are the real ME 10 recipe. Reaction recipes are not stated (the data tool has none); reaction nodes show names and counts only. Characters Pilot A and Pilot B are pooled; at most 11 slots per type.
+States (boards below): default depth 6 with 3 levels open; Only open work with a stage chip; search; decision changed with Recompute; row detail with recipe and explanation; reserved by another project with Change priority; reaction nodes with a rig note; PI bought vs planned; large-tree note; Ishtar T2 tree; stale ages; loading; empty (no plan); sharing off in Assets; error; narrow; light.
+T-B1 (2026-12-08): every item name sits in in-item: a 32 px in-thumb (data-s wait = placeholder category glyph, ready = icon; data-v icon|bp|bpc), the name, then in-copy-name
+(aria-label "Copy <name>", shown on row hover and focus, always in the tab order, always shown on touch and narrow). The "in group: item" CSS is identical on every board that draws items.
+in-thumb is the 32 px slot; in-ico stays the 14 px glyph class. The icon is omitted only on timeline stages, Review stages and the delivered stage.
+Item group classes used here: in-item in-thumb in-itx in-itn in-copy-name
+data-t hooks: item item-ico copy-name in bar back proj-nav proj-nav-build proj-nav-jobs proj-nav-tree proj-nav-materials proj-nav-prices (project sub-nav under the bar on Build, Jobs, Tree and Materials; the current page has aria-selected=true) tree-head tree-count age-jobs age-stock filter-bar scope-toggle filter-chip stage-chips tree-search pi-toggle tree-list tree-header tree-row row-toggle row-below row-need row-stock row-make decision row-state row-note row-more tree-footer tree-detail detail-recipe detail-explain detail-actions detail-close detail-materials recompute recompute-hint change-priority replan-prompt replan rig-note large-tree-note msg-noshare open-assets msg-loading msg-empty msg-error retry new-project fc-disclaimer. Repeated rows carry data-id; tree-row also carries data-depth.
+M7 hooks (T3.0, 2026-12-05; frames marked "M7 ·"): rebaseline-notice rebaseline-dismiss rebaseline-risk official-install official-help official-scope basis-missing replan-facts replan-fact replan-later age-combined age-src
+Project sub-nav (2026-12-05): the five project pages (Build, Jobs, Tree, Materials, Prices; Prices added 2026-12-11) carry one identical strip under the bar, data-t=proj-nav, with an item per page (proj-nav-build, proj-nav-jobs, proj-nav-tree, proj-nav-materials, proj-nav-prices) in that order; the current page has aria-selected=true. It uses the shell tab look (.in-tabs, .in-tab, --in-* only, no new CSS) and switches between the pages of the same project; it is not a shell tab. Back (Projects) stays in the bar. The board script mirrors a click as selection only.
+Board only (not ported): classes bd-*, [data-bd-theme] blocks, the board script (RENDER builds the markup the plugin emits from a state object), --bd-w and --bd-h.
+UXF (2026-12-14, UX-I-12, D5): core group, light scheme only: --in-ok-ink 40% + text, --in-warn-ink 30% + text, --in-own-ink 35% + text (all >= 4.5:1 on background and surface against Latte); primary button background and border use --in-own-ink; focus ring uses --in-own-ink; inks drawn on --in-raised (hover, selected, pressed, overlays) fall back to --in-text and --in-text-dim to --in-text-muted. No new hook or class.
+UXF2 (2026-12-16, UX-I-01): the in-tr rows stack (flex wrap with data-l labels, head row hidden) at 880 px and below, the width where the six fixed tracks, the gaps, the row padding and a 140 px name column no longer fit; the inline "of" line, the filter input, the detail columns and the flat indent still change at 480 px. No new class or hook.
+UXF2 (2026-12-16, UX-I-01, D1): core group: body{margin:0}, so the plugin page (static/main.css) fills its window with no browser margin at any width; the board chrome body rule below still sets the page colours. No new class or hook.
+UXF2 (2026-12-17, UX-I-14): tree-count carries the title "Planetary materials: bought|planned. Longest chain: N steps." (a chain counted from 1, so depth 6 is 7 steps). The count text stays as drawn here; the plugin reads "N steps, M bought items". No new element, class or hook.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industry plugin: Tree</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===== plugin CSS (ported byte for byte): reads only --in-* ===== */
+/* --- in group: core (identical on every Industry board) --- */
+body{margin:0}
+.in{--in-fs:13px;--in-ok-ink:var(--in-ok);--in-warn-ink:var(--in-warn);--in-bad-ink:var(--in-bad);--in-own-ink:var(--in-own);--in-pri-ink:var(--in-window);
+  position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:auto;box-sizing:border-box;container-type:inline-size;
+  background:var(--in-bg);color:var(--in-text);font:var(--in-fs)/1.4 var(--in-font-body);border:1px solid var(--in-line);border-radius:var(--in-radius)}
+.in[data-scheme="light"]{--in-ok-ink:color-mix(in srgb,var(--in-ok) 40%,var(--in-text));--in-warn-ink:color-mix(in srgb,var(--in-warn) 30%,var(--in-text));--in-bad-ink:color-mix(in srgb,var(--in-bad) 85%,var(--in-text));--in-own-ink:color-mix(in srgb,var(--in-own) 35%,var(--in-text));--in-pri-ink:var(--in-surface)}
+.in[data-scheme="light"][data-bad-ink="peach"]{--in-bad-ink:color-mix(in srgb,var(--in-bad) 42%,var(--in-text))}
+.in *,.in *::before,.in *::after{box-sizing:border-box}
+.in button,.in input,.in select{font:inherit;color:inherit}
+.in button{cursor:pointer}
+.in :focus-visible{outline:2px solid var(--in-own-ink);outline-offset:1px}
+.in-sprite{position:absolute;width:0;height:0}
+.in-ico{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.in-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;background:var(--in-surface);border-bottom:1px solid var(--in-line)}
+.in-title{font:600 14px/1.2 var(--in-font-display)}
+.in-sub{font:400 12px/1.3 var(--in-font-mono);color:var(--in-text-muted)}
+.in-tools{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.in-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-bg);color:var(--in-text-muted);white-space:nowrap}
+.in-btn:hover{color:var(--in-text);border-color:var(--in-text-dim)}
+.in-btn:disabled,.in-btn[aria-disabled="true"]{opacity:.45;cursor:default}
+.in-btn[data-pri="1"]{background:var(--in-own);border-color:var(--in-own);color:var(--in-pri-ink);font-weight:600}
+.in-btn[data-bad="1"]{color:var(--in-bad-ink);border-color:var(--in-bad)}
+.in-link{padding:0;border:0;background:none;color:var(--in-own-ink);font-size:12px;text-decoration:underline}
+.in-seg{display:inline-flex;height:28px;border:1px solid var(--in-line);border-radius:var(--in-radius);overflow:hidden}
+.in-seg button{padding:0 10px;border:0;background:var(--in-bg);color:var(--in-text-muted)}
+.in-seg button+button{border-left:1px solid var(--in-line)}
+.in-seg button[aria-pressed="true"],.in-seg button[aria-selected="true"]{background:var(--in-raised);color:var(--in-text);box-shadow:inset 0 -2px 0 var(--in-own-ink)}
+.in[data-scheme="light"] .in-btn[data-pri="1"]{background:var(--in-own-ink);border-color:var(--in-own-ink)}
+/* light: inks drawn on --in-raised (hover, selected, pressed, overlays) fall back to text colours that pass 4.5:1 there */
+.in[data-scheme="light"] .in-row-main:hover,
+.in[data-scheme="light"] .in-hit:hover,
+.in[data-scheme="light"] .in-card:hover,
+.in[data-scheme="light"] .in-tg:hover,
+.in[data-scheme="light"] .in-step2[aria-expanded="true"],
+.in[data-scheme="light"] .in-gap,
+.in[data-scheme="light"] .in-drawer,
+.in[data-scheme="light"] .in-dtl,
+.in[data-scheme="light"] .in-grp,
+.in[data-scheme="light"] .in-tlg,
+.in[data-scheme="light"] .in-pr-tot,
+.in[data-scheme="light"] .in-stage[aria-pressed="true"],
+.in[data-scheme="light"] .in-prio li[aria-selected="true"],
+.in[data-scheme="light"] .in-prof[aria-selected="true"],
+.in[data-scheme="light"] .in-pick-row[aria-selected="true"],
+.in[data-scheme="light"] .in-toggle button[aria-pressed="true"],
+.in[data-scheme="light"] .in-seg button[aria-pressed="true"],
+.in[data-scheme="light"] .in-seg button[aria-selected="true"],
+.in[data-scheme="light"] .in-thumb,
+.in[data-scheme="light"] .in-toast,
+.in[data-scheme="light"] .in-px-tip,
+.in[data-scheme="light"] .in-box,
+.in[data-scheme="light"] .in-dlg{--in-ok-ink:var(--in-text);--in-warn-ink:var(--in-text);--in-bad-ink:var(--in-text);--in-own-ink:var(--in-text);--in-text-dim:var(--in-text-muted)}
+.in-tabs{display:flex;gap:2px;padding:0 12px;background:var(--in-surface);border-bottom:1px solid var(--in-line)}
+.in-tab{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:0;background:none;color:var(--in-text-muted);border-bottom:2px solid transparent}
+.in-tab[aria-selected="true"]{color:var(--in-text);border-bottom-color:var(--in-own)}
+.in-tab small{font:500 11px/1 var(--in-font-mono);color:var(--in-text-dim)}
+.in-body{display:flex;flex-direction:column;gap:12px;padding:12px;flex:1 1 auto}
+.in-lab{font:500 11px/1.2 var(--in-font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--in-text-dim)}
+.in-tile{display:flex;flex-direction:column;gap:4px;padding:12px;background:var(--in-surface);border:1px solid var(--in-line);border-radius:var(--in-radius)}
+.in-tile[data-main="1"]{border-color:var(--in-own)}
+.in-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.in-tiles[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.in-big{font:500 22px/1.2 var(--in-font-display);font-variant-numeric:tabular-nums}
+.in-big small{font:500 12px/1 var(--in-font-body);color:var(--in-text-muted)}
+.in-num{text-align:right;font:400 13px/1.3 var(--in-font-mono);font-variant-numeric:tabular-nums}
+.in-mono{font-family:var(--in-font-mono)}
+.in-dim{color:var(--in-text-dim)}
+.in-muted{color:var(--in-text-muted)}
+.in-age{margin:0;font:12px/1.4 var(--in-font-mono);color:var(--in-text-muted)}
+.in-age[data-old="1"]{color:var(--in-warn-ink)}
+.in-ages{display:flex;flex-wrap:wrap;gap:4px 16px}
+.in-chip{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border:1px solid var(--in-line);border-radius:10px;font:500 11px/1 var(--in-font-mono);letter-spacing:.04em;color:var(--in-text-muted);white-space:nowrap}
+.in-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--in-dot,var(--in-text-dim))}
+.in-chip[data-s="planned"]{--in-dot:var(--in-text-dim)}
+.in-chip[data-s="blocked"]{--in-dot:var(--in-bad);color:var(--in-bad-ink)}
+.in-chip[data-s="ready-to-start"]{--in-dot:var(--in-own);color:var(--in-text)}
+.in-chip[data-s="running"]{--in-dot:var(--in-ok);color:var(--in-ok-ink)}
+.in-chip[data-s="paused"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="ready"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="delivered"]{--in-dot:var(--in-ok);color:var(--in-text-muted)}
+.in-chip[data-s="cancelled"]{--in-dot:var(--in-text-dim);text-decoration:line-through;color:var(--in-text-dim)}
+.in-chip[data-s="done"]{--in-dot:var(--in-ok);color:var(--in-text-muted)}
+.in-chip[data-s="skipped"]{--in-dot:var(--in-text-dim);color:var(--in-text-dim)}
+.in-chip[data-s="warn"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="esi"]{--in-dot:var(--in-own);color:var(--in-own-ink)}
+.in-chip[data-s="manual"]{--in-dot:var(--in-text-dim)}
+.in-rows{display:flex;flex-direction:column;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-cols{display:grid;align-items:center;gap:8px;padding:0 12px}
+.in-head{padding-top:8px;padding-bottom:8px;border-bottom:1px solid var(--in-line);font:500 11px/1.2 var(--in-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--in-text-dim)}
+.in-row{border-bottom:1px solid var(--in-line)}
+.in-row:last-child{border-bottom:0}
+.in-row-main{min-height:44px}
+.in-row-main:hover{background:var(--in-raised)}
+.in-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-note{margin:0;font-size:12px;color:var(--in-text-dim)}
+.in-note[data-k="warn"]{color:var(--in-warn-ink)}
+.in-note[data-k="bad"]{color:var(--in-bad-ink)}
+.in-msg{display:flex;flex-direction:column;align-items:center;gap:6px;padding:32px 24px;text-align:center;color:var(--in-text-muted)}
+.in-msg b{font:600 15px/1.3 var(--in-font-display);color:var(--in-text)}
+.in-msg[data-k="error"] b{color:var(--in-bad-ink)}
+.in-prog{width:100%;height:4px;background:var(--in-line);border-radius:2px;overflow:hidden}
+.in-prog i{display:block;height:100%;background:var(--in-own)}
+.in-prog[data-ok="1"] i{background:var(--in-ok)}
+.in-skel{height:14px;border-radius:2px;background:linear-gradient(90deg,var(--in-line),var(--in-raised),var(--in-line));background-size:200% 100%;animation:in-sh 1.4s linear infinite}
+@keyframes in-sh{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.in-skel{animation:none}}
+.in-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.in-input{height:28px;padding:0 8px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-bg);color:var(--in-text);min-width:0}
+.in-input[aria-invalid="true"]{border-color:var(--in-bad)}
+.in-fc{margin:auto 0 0;padding:6px 12px;border-top:1px solid var(--in-line);background:var(--in-surface);font:11px/1.35 var(--in-font-body);color:var(--in-text-dim)}
+@container (max-width:480px){
+  .in-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .in-tiles[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .in-tools{margin-left:0;width:100%}
+  .in-tabs{padding:0 4px;overflow-x:auto}
+}
+
+/* --- in group: tree --- */
+.in-th{display:flex;flex-direction:column;gap:8px;padding:12px;border-bottom:1px solid var(--in-line)}
+.in-th h3{margin:0;font:500 15px/1.3 var(--in-font-display)}
+.in-th-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.in-fb{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;border-bottom:1px solid var(--in-line)}
+.in-fb .in-input{width:180px}
+.in-fb .in-grow{flex:1 1 0}
+.in-stages{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
+.in-stage{display:inline-flex;gap:6px;align-items:center;height:28px;padding:0 10px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface);color:var(--in-text);font:12px var(--in-font-body)}
+.in-stage[aria-pressed="true"]{border-color:var(--in-own);background:var(--in-raised)}
+.in-stage small{font:500 11px/1 var(--in-font-mono);color:var(--in-text-muted)}
+.in-toggle{display:inline-flex;border:1px solid var(--in-line);border-radius:var(--in-radius);overflow:hidden}
+.in-toggle button{all:unset;cursor:pointer;padding:3px 9px;font-size:12px;color:var(--in-text-muted)}
+.in-toggle button[aria-pressed="true"]{background:var(--in-raised);color:var(--in-own-ink);box-shadow:inset 0 -2px var(--in-own)}
+.in-toggle[data-ro="1"]{opacity:.7}
+.in-tr .in-toggle{justify-self:start}
+.in-tr>.in-num:nth-child(5){padding-right:12px}
+.in-tree{border-left:0;border-right:0;border-radius:0;border-top:0}
+.in-cols.in-tr{grid-template-columns:minmax(0,1fr) 76px 84px 92px 132px 140px 144px}
+.in-cols.in-tr.in-row-main{padding-top:4px;padding-bottom:4px}
+.in-tr .in-chip{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;justify-self:start}
+.in-tr .in-num{white-space:nowrap}
+.in-tr>.in-num[data-t="row-make"]{white-space:normal;overflow-wrap:anywhere}
+.in-of{display:block;font:11px/1.3 var(--in-font-mono);color:var(--in-text-dim)}
+.in-tr .in-num[data-dim="1"]{color:var(--in-text-dim)}
+.in-it{display:flex;align-items:center;gap:6px;min-width:0}
+.in-it .in-name{min-width:0;flex:0 1 auto}
+.in-it .in-item .in-name{white-space:normal;line-height:1.25}
+.in-ind{flex:none;width:0}
+[data-depth="1"] .in-ind{width:14px}
+[data-depth="2"] .in-ind{width:28px}
+[data-depth="3"] .in-ind{width:42px}
+[data-depth="4"] .in-ind{width:56px}
+[data-depth="5"] .in-ind{width:70px}
+[data-depth="6"] .in-ind{width:84px}
+.in-tg{all:unset;cursor:pointer;display:grid;place-items:center;width:20px;height:20px;flex:none;border-radius:var(--in-radius);color:var(--in-text-muted)}
+.in-tg:hover{background:var(--in-raised);color:var(--in-text)}
+.in-tg[aria-expanded="true"] .in-ico{transform:rotate(90deg)}
+.in-tg-gap{width:20px;flex:none}
+.in-cnt{font:500 11px/1 var(--in-font-mono);color:var(--in-text-dim);white-space:nowrap}
+.in-rn{padding:0 12px 6px 38px}
+[data-depth="1"] .in-rn{padding-left:52px}
+[data-depth="2"] .in-rn{padding-left:66px}
+[data-depth="3"] .in-rn{padding-left:80px}
+.in-rn[data-k="bad"]{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.in-tree-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 12px;border-top:1px solid var(--in-line);font-size:12px;color:var(--in-text-muted)}
+.in-more{all:unset;cursor:pointer;display:block;padding:8px 12px 8px 38px;font-size:12px;color:var(--in-own-ink);text-decoration:underline;border-bottom:1px solid var(--in-line)}
+.in-dtl{display:flex;flex-direction:column;gap:10px;padding:12px;border-top:1px solid var(--in-own);background:var(--in-raised)}
+.in-dtl h3{margin:0;font:500 15px/1.3 var(--in-font-display)}
+.in-dtl dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:0;font-size:12px}
+.in-dtl dt{color:var(--in-text-muted)}
+.in-dtl dd{margin:0}
+.in-dtl-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px}
+.in-rcp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;margin:0;padding:0;list-style:none;font-size:12px}
+.in-rcp li{display:contents}
+.in-rcp li>*{align-self:center}
+.in-rcp span:last-child{text-align:right;font:12px var(--in-font-mono)}
+.in-hint{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;border-bottom:1px solid var(--in-line);background:var(--in-surface);font-size:12px;border-left:2px solid var(--in-warn)}
+.in-hint span{flex:1 1 240px}
+.in-tree[data-stale="1"] .in-num{opacity:.55}
+.in-sk{display:flex;flex-direction:column;gap:12px;padding:16px 12px}
+@container (max-width:880px){
+  .in-cols.in-tr{display:flex;flex-wrap:wrap;gap:2px 12px;padding-top:6px;padding-bottom:6px}
+  .in-cols.in-tr>*{flex:0 0 auto}
+  .in-cols.in-tr>:first-child{flex:1 0 100%}
+  .in-cols.in-tr>[data-l]:not(:first-child)::before{content:attr(data-l) ": ";color:var(--in-text-dim)}
+  .in-cols.in-tr.in-head{display:none}
+}
+@container (max-width:480px){
+  .in-of{display:inline}
+  .in-of::before{content:" "}
+  .in-fb .in-input{width:100%}
+  .in-dtl-cols{grid-template-columns:1fr}
+  .in-rn,[data-depth="1"] .in-rn,[data-depth="2"] .in-rn,[data-depth="3"] .in-rn{padding-left:12px}
+}
+
+/* --- in group: m7 states (identical on every Industry board) --- */
+.in-notice{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px;padding:8px 12px;border-bottom:1px solid var(--in-line);border-left:3px solid var(--in-own);background:var(--in-surface);font-size:12px;color:var(--in-text-muted)}
+.in-notice[data-k="warn"]{border-left-color:var(--in-warn)}
+.in-notice[data-k="bad"]{border-left-color:var(--in-bad)}
+.in-notice>div{display:flex;flex-direction:column;gap:3px;flex:1 1 300px;min-width:0}
+.in-notice b{font-weight:600;color:var(--in-text)}
+.in-notice[data-k="warn"] b{color:var(--in-warn-ink)}
+.in-notice[data-k="bad"] b{color:var(--in-bad-ink)}
+.in-notice code{font:11px/1.4 var(--in-font-mono);color:var(--in-text-dim)}
+.in-nact{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.in-vers{font:12px/1.4 var(--in-font-mono);color:var(--in-text)}
+.in-facts{display:flex;flex-direction:column;gap:3px;margin:2px 0 0;padding:0 0 0 16px}
+.in-facts li::marker{color:var(--in-warn)}
+.in-agesum{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.in-agesum[data-old="1"] .in-agesrc[data-old="1"]{color:var(--in-warn-ink)}
+.in-agesrc{font:12px/1.4 var(--in-font-mono);color:var(--in-text-muted)}
+.in-agesrc small{font-size:11px;color:var(--in-text-dim)}
+.in-ovl{display:grid}
+.in-ovl>*{grid-area:1/1;min-width:0}
+.in-ovl>.in-ovl-under{opacity:.35;pointer-events:none}
+.in-box{position:relative;z-index:1;align-self:start;justify-self:center;display:flex;flex-direction:column;gap:10px;width:min(560px,calc(100% - 24px));margin:40px 0 24px;padding:16px;border:1px solid var(--in-own);border-radius:var(--in-radius);background:var(--in-raised);box-shadow:0 0 0 1px var(--in-line);font-size:13px}
+.in-box h3{margin:0;font:500 15px/1.3 var(--in-font-display)}
+.in-box[data-k="warn"]{border-color:var(--in-warn)}
+.in-why{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-left:2px solid var(--in-warn);background:var(--in-surface);font-size:12px;color:var(--in-text-muted)}
+.in-why .in-chip{flex:none}
+.in-cands{display:flex;flex-direction:column;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-cand{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--in-line);font-size:12px}
+.in-cand:last-child{border-bottom:0}
+.in-cand>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.in-cand .in-name{font-size:13px}
+.in-cand[data-none="1"]{background:var(--in-bg)}
+.in-cand[data-none="1"] .in-name{font-weight:500;color:var(--in-text-muted)}
+.in-bact{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.in-prio{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-prio li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--in-line);font-size:13px}
+.in-prio li:last-child{border-bottom:0}
+.in-prio li[aria-selected="true"]{background:var(--in-raised);box-shadow:inset 2px 0 var(--in-own)}
+.in-prio li>span:first-child{font:500 12px/1 var(--in-font-mono);color:var(--in-text-dim);text-align:right}
+.in-prio li>span:nth-child(2){display:flex;flex-direction:column;gap:2px;min-width:0}
+.in-ibtn{width:28px;padding:0;justify-content:center}
+.in-panel{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-panel h3{margin:0;font:500 15px/1.3 var(--in-font-display)}
+.in-sw{display:inline-flex;align-items:center;gap:10px;padding:0;border:0;background:none;color:var(--in-text);text-align:left}
+.in-sw i{position:relative;flex:none;width:30px;height:16px;border:1px solid var(--in-line);border-radius:8px;background:var(--in-bg)}
+.in-sw i::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:var(--in-text-dim)}
+.in-sw[aria-checked="true"] i{border-color:var(--in-own);background:var(--in-own)}
+.in-sw[aria-checked="true"] i::after{left:16px;background:var(--in-pri-ink)}
+.in-sw:disabled{opacity:.45;cursor:default}
+.in-evts{display:flex;flex-direction:column;gap:8px;padding-left:2px}
+.in-copy{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--in-own);border-radius:var(--in-radius);background:var(--in-bg);font-size:12px}
+.in-copy b{font-weight:600}
+.in-copyf{width:100%;min-height:64px;padding:6px 8px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:color-mix(in srgb,var(--in-own) 18%,var(--in-bg));color:var(--in-text);font:12px/1.45 var(--in-font-mono);resize:vertical}
+.in-carry{margin:12px}
+.in-cols.in-car{grid-template-columns:minmax(0,1.4fr) 64px minmax(0,1.3fr) 128px minmax(0,auto)}
+.in-cols.in-car.in-row{min-height:44px;padding-top:6px;padding-bottom:6px}
+.in-car>span{min-width:0}
+.in-car .in-wrap{white-space:normal;height:auto;line-height:1.4;padding-top:2px;padding-bottom:2px}
+.in-ms{display:block;font-size:12px;line-height:1.4;font-weight:400;color:var(--in-text-muted);white-space:normal}
+.in-mg{margin:12px}
+.in-agesum>b{font-size:12px;font-weight:600;color:var(--in-warn-ink)}
+.in-agesum>.in-ico{color:var(--in-warn)}
+.in-evts label{display:flex;gap:8px;align-items:baseline;font-size:13px;color:var(--in-text)}
+.in-evts input{accent-color:var(--in-own)}
+.in-evts .in-ms{display:inline}
+.in-copyf::selection{background:var(--in-own);color:var(--in-pri-ink)}
+@container (max-width:480px){
+  .in-cols.in-car{grid-template-columns:minmax(0,1fr) auto}
+  .in-cols.in-car.in-head{display:none}
+  .in-car>span:nth-child(3),.in-car>span:nth-child(5){grid-column:1/-1}
+  .in-box{margin-top:16px}
+  .in-cand{grid-template-columns:1fr}
+  .in-cand .in-btn{justify-self:start}
+}
+
+/* --- in group: item (identical on every Industry board that draws items) --- */
+.in-item{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;vertical-align:middle}
+.in-thumb{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;overflow:hidden;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-raised);color:var(--in-text-dim)}
+.in-thumb img{display:block;width:100%;height:100%}
+.in-thumb .in-ico{width:18px;height:18px}
+.in-thumb[data-s="ready"]{background:var(--in-bg)}
+.in-thumb[data-s="wait"]{border-style:dashed}
+.in-itx{display:flex;flex-direction:column;min-width:0}
+.in-itn{display:flex;align-items:center;gap:4px;min-width:0}
+.in-thumb:has(+.in-itx){align-self:flex-start}
+.in-item .in-name{min-width:0}
+.in-item h3{margin:0}
+.in-card-top .in-item{flex:1 1 auto}
+.in-copy-name{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface);color:var(--in-text-muted);cursor:pointer;opacity:0}
+.in-copy-name:hover{color:var(--in-text);border-color:var(--in-own)}
+.in-item:hover .in-copy-name,.in-row:hover .in-copy-name,.in-step2:hover .in-copy-name,.in-pick-row:hover .in-copy-name,.in-card:hover .in-copy-name,.in-tl-row:hover .in-copy-name,.in-copy-name:focus-visible{opacity:1}
+@media (hover:none){.in-copy-name{opacity:1}}
+.in-hits .in-item{display:flex;gap:0;padding-right:8px;border-bottom:1px solid var(--in-line)}
+.in-hits .in-item:last-child{border-bottom:0}
+.in-hits .in-item .in-hit{flex:1 1 auto;min-width:0;border-bottom:0}
+.in-hits .in-item:hover .in-copy-name{opacity:1}
+.in-toast{position:sticky;bottom:8px;align-self:center;display:flex;align-items:center;gap:8px;margin:8px auto;padding:8px 12px;border:1px solid var(--in-ok);border-radius:var(--in-radius);background:var(--in-raised);font-size:12px;color:var(--in-text)}
+.in-toast .in-ico{color:var(--in-ok)}
+.in-copy{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--in-own);border-radius:var(--in-radius);background:var(--in-bg);font-size:12px}
+.in-copy b{font-weight:600}
+.in-copyf{width:100%;min-height:64px;padding:6px 8px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:color-mix(in srgb,var(--in-own) 18%,var(--in-bg));color:var(--in-text);font:12px/1.45 var(--in-font-mono);resize:vertical}
+.in-copyf::selection{background:var(--in-own);color:var(--in-pri-ink)}
+.in-copyf.in-copyf-name{min-height:32px;resize:none}
+.in-agechip{font:11px/1 var(--in-font-mono);color:var(--in-text-muted);white-space:nowrap}
+.in-agechip[data-old="1"]{color:var(--in-warn-ink)}
+.in-pxline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:0 12px 6px 52px}
+.in-pxw{display:inline-flex;flex-direction:column;align-items:flex-start;position:relative;min-width:0}
+.in-px{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:2px 4px;border:1px solid transparent;border-radius:var(--in-radius);background:none;color:var(--in-text);font:12px/1.4 var(--in-font-mono);text-align:left;cursor:help}
+.in-px:hover{border-color:var(--in-line)}
+.in-px-v{white-space:nowrap}
+.in-px-v+.in-px-v::before{content:"·";margin-right:8px;color:var(--in-text-dim)}
+.in-px-v b{margin-right:3px;font-weight:600;color:var(--in-text-muted)}
+.in-px-v[data-s="thin"],.in-px-v[data-s="thin"] b{color:var(--in-warn-ink)}
+.in-px-v[data-s="estimate"],.in-px-v[data-s="off"],.in-px-v[data-s="empty"]{color:var(--in-text-muted)}
+.in-px-v[data-s="empty"]{white-space:normal}
+.in-px-tip{display:none;position:absolute;left:0;top:100%;z-index:5;flex-direction:column;gap:2px;width:max-content;max-width:min(340px,90vw);padding:8px 10px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-raised);color:var(--in-text);font:12px/1.5 var(--in-font-mono)}
+.in-pxw:hover .in-px-tip,.in-pxw:focus-within .in-px-tip{display:flex}
+.in-lvl{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.in-lvlh{margin-top:4px;padding-top:4px;border-top:1px solid var(--in-line);color:var(--in-text-muted)}
+.in-need{margin-top:4px;padding-top:4px;border-top:1px solid var(--in-line)}
+.in-need[data-s="thin"]{color:var(--in-warn-ink)}
+.in-px-head{padding:0 12px 6px;font:11px/1.4 var(--in-font-mono);color:var(--in-text-muted)}
+.in-mymarket{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;font-size:12px;color:var(--in-text-muted)}
+.in-mymarket select{min-width:0;max-width:320px}
+.in-mymarket select[size]{height:auto}
+.in-mm{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.in-mmstate{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--in-line);border-radius:var(--in-radius);font-size:12px;color:var(--in-text)}
+.in-mmstate[data-s="no_scope"],.in-mmstate[data-s="no_character"]{border-color:var(--in-own)}
+.in-mmstate[data-s="no_access"],.in-mmstate[data-s="gone"],.in-mmstate[data-s="too_large"]{border-color:var(--in-warn);color:var(--in-warn-ink)}
+.in-ctl+.in-mmstate{margin:0 12px 8px}
+.in-save{margin:0;font:600 12px/1.4 var(--in-font-body);color:var(--in-ok-ink)}
+.in-cols.in-wpx{grid-template-columns:minmax(0,1fr) 100px minmax(0,1.6fr)}
+@container (max-width:480px){
+  .in-cols.in-wpx{display:flex;flex-wrap:wrap;gap:2px 12px;padding-top:6px;padding-bottom:6px}
+  .in-pxline{padding-left:12px}
+  .in-copy-name{opacity:1}
+}
+</style>
+<style>
+/* ===== board only ===== */
+:root{--c-void:#06080c;--c-fg:#e8eef7;--c-fg-muted:#8595b0;--c-line:#2a3a55;--f-display:"Space Grotesk",system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace}
+body{margin:0;background:var(--c-void);color:var(--c-fg);font:15px/1.5 var(--f-display)}
+.bd-wrap{max-width:1200px;margin:0 auto;padding:28px;display:flex;flex-direction:column;gap:32px}
+.bd-wrap h1{margin:0;font:500 28px/1.2 var(--f-display);letter-spacing:-.02em}
+.bd-intro{margin:6px 0 0;color:var(--c-fg-muted);max-width:70ch}
+.bd-sample{display:inline-block;margin-top:8px;padding:2px 8px;border:1px solid #ffb84d;border-radius:2px;color:#ffb84d;font:500 11px/1.6 var(--f-mono);letter-spacing:.08em;text-transform:uppercase}
+.bd-board{display:flex;flex-direction:column;gap:8px}
+.bd-board h2{margin:0;font:500 11px/1.2 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--c-fg-muted)}
+.bd-board p{margin:0;color:var(--c-fg-muted);font-size:13px}
+.bd-list{display:flex;flex-direction:column;gap:32px;width:100%}
+.bd-pane{width:var(--bd-w,100%);max-width:100%}
+[data-bd-theme="dark"]{--in-window:#080b11;--in-bg:#0b0f17;--in-surface:#121a28;--in-raised:#1b2638;--in-line:#2a3a55;--in-text:#e8eef7;--in-text-muted:#8595b0;--in-text-dim:#7e8da9;--in-ok:#6ed878;--in-warn:#ffb84d;--in-bad:#ff5b6a;--in-own:#7d8bff;--in-radius:2px;--in-font-display:"Space Grotesk",system-ui,sans-serif;--in-font-body:"Space Grotesk",system-ui,sans-serif;--in-font-mono:"JetBrains Mono",ui-monospace,monospace}
+[data-bd-theme="light"]{--in-window:#eff1f5;--in-bg:#ffffff;--in-surface:#f4f5f9;--in-raised:#e6e9ef;--in-line:#ccd0da;--in-text:#1f2330;--in-text-muted:#4c5266;--in-text-dim:#5c6378;--in-ok:#1a7f2e;--in-warn:#8f5b00;--in-bad:#c4182c;--in-own:#3a4bd6;--in-radius:2px;--in-font-display:"Space Grotesk",system-ui,sans-serif;--in-font-body:"Space Grotesk",system-ui,sans-serif;--in-font-mono:"JetBrains Mono",ui-monospace,monospace}
+
+/* board only: item states forced for the drawing */
+.bd-hover .in-copy-name{opacity:1;color:var(--in-text);border-color:var(--in-own)}
+.bd-focus .in-copy-name{opacity:1;outline:2px solid var(--in-own);outline-offset:1px}
+.bd-open .in-px-tip{display:flex;position:static;margin-top:4px}
+.bd-ir{display:flex;align-items:center;padding:6px 12px}
+</style></head>
+<body>
+<script>
+/* ===== board script (board only): builds the markup the plugin emits ===== */
+var ICONS={cube:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',sheet:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/>',chev:'<path d="M9 6l6 6-6 6"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M5 12l5 5 9-10"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',alert:'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M4 16V5a1 1 0 011-1h11"/>',truck:'<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17" r="1.6"/><circle cx="17" cy="17" r="1.6"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 018 0v3"/>',back:'<path d="M15 6l-6 6 6 6"/>',pin:'<path d="M12 3l3 6 5 1-4 4 1 6-5-3-5 3 1-6-4-4 5-1z"/>'};
+var SPRITE='<svg class="in-sprite" aria-hidden="true">'+Object.keys(ICONS).map(function(k){return '<symbol id="in-i-'+k+'" viewBox="0 0 24 24">'+ICONS[k]+'</symbol>'}).join('')+'</svg>';
+function ic(n){return '<svg class="in-ico" aria-hidden="true"><use href="#in-i-'+n+'"/></svg>'}
+
+/* ===== item row (T-B1, 2026-12-08): the same helper on every Industry board that draws items ===== */
+function iconSample(v){var c=v=='bp'?'#2d5fa8':v=='bpc'?'#4a86b8':'#59636e';return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="'+c+'"/><path d="M16 6l9 5v10l-9 5-9-5V11z" fill="#c9d1d9"/><path d="M7 11l9 5 9-5M16 16v10" stroke="#59636e" fill="none"/></svg>')}
+function qa(s){return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
+function cn(s){return String(s).replace(/ × ?\d.*$/,'').replace(/, \d+ jobs?.*$/,'').replace(/ \([^)]*\)$/,'')}
+function thumb(v,wait){v=v||'icon';return '<span class="in-thumb" data-t="item-ico" data-s="'+(wait?'wait':'ready')+'" data-v="'+v+'" aria-hidden="true">'+(wait?ic(v=='icon'?'cube':'sheet'):'<img alt="" src="'+iconSample(v)+'">')+'</span>'}
+function copyBtn(name){return '<button type="button" class="in-copy-name" data-t="copy-name" aria-label="Copy '+qa(name)+'" title="Copy name">'+ic('copy')+'</button>'}
+function item(inner,name,o){o=o||{};return '<span class="in-item" data-t="item">'+thumb(o.v,o.wait)+inner+copyBtn(name)+'</span>'}
+function iname(n,o){return item('<span class="in-name">'+n+'</span>',cn(n),o)}
+function itemSub(nameHtml,name,sub,o){o=o||{};return '<span class="in-item" data-t="item">'+thumb(o.v,o.wait)+'<span class="in-itx"><span class="in-itn">'+nameHtml+copyBtn(name)+'</span>'+sub+'</span></span>'}
+function fmt(n){return n==null?'—':n.toLocaleString('en-US')}
+function isk(n){return n==null?'—':n>=1e9?(n/1e9).toFixed(2)+' B':(n/1e6).toFixed(1)+' M'}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+var FC='<footer class="in-fc" role="contentinfo" data-t="fc-disclaimer">EVE Online and all related materials are the property of Fenris Creations. EVE-Cyno is not affiliated with Fenris Creations.</footer>';
+var CHIP={planned:'Planned',blocked:'Blocked','ready-to-start':'Materials ready',running:'Running',paused:'Paused',ready:'Ready to deliver',delivered:'Delivered',cancelled:'Cancelled',done:'Done (manual)',skipped:'Skipped'};
+function chip(s,t){return '<span class="in-chip" data-t="'+(t||'job-state')+'" data-s="'+s+'">'+(CHIP[s]||s)+'</span>'}
+function root(inner,o){o=o||{};return '<div class="in" data-t="in" data-scheme="'+(o.t||'dark')+'">'+SPRITE+inner+FC+'</div>'}
+function bar(title,sub,tools){return '<div class="in-bar" data-t="bar"><span class="in-title">'+title+'</span>'+(sub?'<span class="in-sub">'+sub+'</span>':'')+'<div class="in-tools">'+(tools||'')+'</div></div>'}
+function pnav(sel){return '<div class="in-tabs" role="tablist" aria-label="Project pages" data-t="proj-nav">'+[['build','Build'],['jobs','Jobs'],['tree','Tree'],['materials','Materials'],['prices','Prices']].map(function(t){return '<button class="in-tab" role="tab" data-t="proj-nav-'+t[0]+'" aria-selected="'+(sel==t[0])+'">'+t[1]+'</button>'}).join('')+'</div>'}
+function btn(label,t,o){o=o||{};return '<button class="in-btn" data-t="'+t+'"'+(o.pri?' data-pri="1"':'')+(o.bad?' data-bad="1"':'')+(o.id?' data-id="'+o.id+'"':'')+(o.dis?' disabled':'')+'>'+(o.ico?ic(o.ico):'')+label+'</button>'}
+function msg(k,t,title,text,extra){return '<div class="in-msg" data-t="'+t+'" data-k="'+k+'"><b>'+title+'</b><span>'+text+'</span>'+(extra||'')+'</div>'}
+function ages(j,s){return '<div class="in-ages"><p class="in-age" data-t="age-jobs"'+(j.old?' data-old="1"':'')+'>Jobs read '+j.t+'</p><p class="in-age" data-t="age-stock"'+(s.old?' data-old="1"':'')+'>Stock read '+s.t+'</p></div>'}
+function page(title,intro,B){
+ var out='<div class="bd-wrap"><header><h1>'+title+'</h1><p class="bd-intro">'+intro+'</p><span class="bd-sample">Sample data: invented amounts, real SDE item names</span></header><div class="bd-list">';
+ B.forEach(function(b,i){var o=b[2];out+='<section class="bd-board"><h2>'+(i+1)+' · '+b[0]+'</h2>'+(b[1]?'<p>'+b[1]+'</p>':'')+'<div class="bd-pane" data-bd-theme="'+(o.t||'dark')+'" style="--bd-w:'+(o.w||'960px')+';--bd-h:'+(o.h||'auto')+'">'+RENDER(o)+'</div></section>'});
+ document.body.innerHTML=out+'</div></div>';
+}
+
+CHIP['to-buy']='To buy';CHIP['in-stock']='In stock';
+function tgl(t,id,labels,on,ro){return '<span class="in-toggle" data-t="'+t+'"'+(id?' data-id="'+id+'"':'')+(ro?' data-ro="1"':'')+'>'+labels.map(function(l,i){return '<button aria-pressed="'+(i==on)+'">'+l+'</button>'}).join('')+'</span>'}
+function wchip(text,k,t){return '<span class="in-chip" data-t="'+(t||'warn-chip')+'" data-s="'+(k||'warn')+'">'+text+'</span>'}
+/* stage chips: C8 order. n = nodes in the stage. */
+var AV_ST=[['pi','PI',59],['reactions','Reactions',33],['components','Components',14],['capital','Capital components',18],['hull','Hull assembly',1],['delivered','Delivered',46]];
+var IS_ST=[['invention','Invention',2],['reactions','Reactions',26],['components','Components',13],['hull','Hull assembly',1],['delivered','Delivered',0]];
+/* r: id,d,n,job,need,stock,make,dec(build|buy|stock|none),st,k(below),ex,note,nk,sg,ol(open work) */
+function R(id,d,n,job,need,stock,make,dec,st,k,ex,sg,x){x=x||{};return {id:id,d:d,n:n,job:job,need:need,stock:stock,make:make,dec:dec,st:st,k:k||0,ex:ex,sg:sg,note:x.note,nk:x.nk,ol:x.ol!==false,dim:x.dim,sel:x.sel,ch:x.ch,rig:x.rig}}
+/* Plan-wide totals per input (same figures as Materials): [need, stock for the plan, running]. A row gets the share of the plan's cover that its own need earns, so the rows add up to the Materials line. */
+var PL={'Pyerite':[886481721,902745000,4932000],'Mexallon':[238488419,150000000,1428000],'Tritanium':[252670932,73162150,3500000],'Isogen':[67145729,15000000,351000],'Nocxium':[7624564,6000000,38600],'Zydrine':[3629729,1000000,19300],'Megacyte':[1845330,0,10300],'Organic Mortar Applicators':[1597,360,0]};
+/* an input row of Capital Armor Plates: need = the inputs of the 6 jobs still to make (5 x 40 runs + 1 x 37 runs, rounded up per job) */
+function L(id,name,need){var p=PL[name],cov=Math.min(p[0],p[1]+p[2]),al=Math.floor(need*cov/p[0]),buy=need-al;
+ var r=R(id,2,name,'—',fmt(need),fmt(al),buy?'buy '+fmt(buy):'—',buy?'buy':'stock',buy?'to-buy':'in-stock',0,0,'capital',{ol:!!buy});
+ r.of=buy?fmt(need):'';r.tt='Allocated '+fmt(al)+' of '+fmt(need)+' from the plan total of '+fmt(p[0])+' (stock '+fmt(p[1])+', running '+fmt(p[2])+')';return r}
+/* r: id,d,n,job,need,stock,make,dec(build|buy|stock|none),st,k(below),ex,stage,x */
+var AV=[
+  R('avatar',0,'Avatar','Manufacture','1','0','1 × 1','none','planned',146,1,'hull'),
+  R('plates',1,'Capital Armor Plates','Manufacture','357','120','6 jobs','build','ready',28,1,'capital',{note:'Inputs are the 237 plates still to make (6 jobs: 5 × 40 + 37 runs), rounded up per job after ME 10 and the Sotiyo −1.0% bonus. Each input is allocated from the plan total of stock and running jobs, the same figures as Materials: a row reads To buy where the plan total is short.',nk:'warn'}),
+  L('pyerite','Pyerite',33258803),
+  L('mexallon','Mexallon',9502515),
+  L('tritanium','Tritanium',9502515),
+  L('isogen','Isogen',2534004),
+  L('nocxium','Nocxium',253401),
+  L('zydrine','Zydrine',129870),
+  L('megacyte','Megacyte',65044),
+  R('rcf',2,'Reinforced Carbon Fiber','Reaction','21,117','21,117','—','build','delivered',19,0,'capital',{ol:false}),
+  L('oma','Organic Mortar Applicators',1060),
+  R('emitter',1,'Capital Shield Emitter','Manufacture','45','0','2 jobs','build','running',28,0,'capital'),
+  R('jump',1,'Capital Jump Drive','Manufacture','268','0','7 jobs','build','planned',29,0,'capital'),
+  R('engine',1,'Capital Propulsion Engine','Manufacture','72','0','2 jobs','build','ready-to-start',28,0,'capital'),
+  R('parts',1,'Capital Construction Parts','Manufacture','179','0','5 jobs','build','blocked',27,0,'capital',{note:'No pooled character holds the Capital Construction Parts Blueprint. Buy the part, or add a character that has it to the pool.',nk:'bad'}),
+  R('sensor',1,'Capital Sensor Cluster','Manufacture','90','0','3 jobs','build','ready-to-start',28,0,'capital')
+];
+function rowHtml(r,o){
+ var below=r.k?'<span class="in-cnt" data-t="row-below" title="'+r.k+' nodes below">+'+r.k+'</span>':'';
+ var tg=r.k?'<button class="in-tg" data-t="row-toggle" data-id="'+r.id+'" aria-expanded="'+(!!r.ex)+'" aria-label="'+(r.ex?'Collapse':'Expand')+' '+r.n+'">'+ic('chev')+'</button>':'<span class="in-tg-gap"></span>';
+ var dec=r.dec=='none'?'<span class="in-dim" data-l="Decision">Goal</span>':r.dec=='buy'&&r.k==0&&r.job=='—'?tgl('decision',r.id,['Buy'],0,1).replace('<span','<span data-l="Decision"'):tgl('decision',r.id,['Build','Buy','Stock'],{build:0,buy:1,stock:2}[r.dec]).replace('<span','<span data-l="Decision"');
+ var st=r.ch?r.ch:chip(r.st,'row-state');
+ var cells='<span class="in-it"><span class="in-ind"></span>'+tg+''+item('<span class="in-name" title="'+r.n+'">'+r.n+'</span>',cn(r.n))+below+'</span>'
+  +'<span class="in-dim" data-l="Job">'+r.job+'</span>'
+  +'<span class="in-num" data-t="row-need" data-l="Need">'+r.need+'</span>'
+  +'<span class="in-num" data-t="row-stock" data-l="Stock"'+(r.tt?' title="'+r.tt+'"':'')+'>'+r.stock+(r.of?'<span class="in-of">of '+r.of+'</span>':'')+'</span>'
+  +'<span class="in-num" data-t="row-make" data-l="Make"'+(r.make=='—'||r.make.indexOf('buy')==0?' data-dim="1"':'')+'>'+r.make+'</span>'
+  +dec+'<span data-l="State">'+st+'</span>';
+ return '<div class="in-row" data-t="tree-row" data-id="'+r.id+'" data-depth="'+r.d+'"'+(r.sel?' aria-selected="true"':'')+'><div class="in-cols in-tr in-row-main">'+cells+'</div>'+(r.note?'<p class="in-note in-rn" data-t="'+(r.rig?'rig-note':'row-note')+'"'+(r.nk?' data-k="'+r.nk+'"':'')+'>'+r.note+'</p>':'')+'</div>'}
+function listHtml(rows,o){
+ o=o||{};
+ var head='<div class="in-cols in-tr in-head" data-t="tree-header"><span>Item</span><span>Job</span><span class="in-num">Need</span><span class="in-num">Stock</span><span class="in-num">Make</span><span>Decision</span><span>State</span></div>';
+ var more=o.more?'<button class="in-more" data-t="row-more">'+o.more+'</button>':'';
+ return '<div class="in-rows in-tree" data-t="tree-list"'+(o.stale?' data-stale="1"':'')+'>'+head+rows.map(function(r){return rowHtml(r,o)}).join('')+more+'</div>'}
+function stageChips(list,sel){return '<div class="in-stages" data-t="stage-chips">'+list.map(function(s){return '<button class="in-stage" data-t="filter-chip" data-id="stage-'+s[0]+'" aria-pressed="'+(sel==s[0])+'">'+s[1]+' <small>'+s[2]+'</small></button>'}).join('')+'</div>'}
+function filterBar(o){
+ o=o||{};
+ var list=o.st||AV_ST.filter(function(s){return o.pi||s[0]!='pi'});
+ return '<div class="in-fb" data-t="filter-bar"><span class="in-seg" data-t="scope-toggle"><button data-t="filter-chip" data-id="all" aria-pressed="'+(o.scope!='open')+'">Everything</button><button data-t="filter-chip" data-id="open" aria-pressed="'+(o.scope=='open')+'">Only open work</button></span>'
+ +'<input class="in-input" data-t="tree-search" placeholder="Search items" aria-label="Search items" value="'+(o.q||'')+'">'
+ +'<span class="in-grow"></span>'
+ +(o.noPi?'':tgl('pi-toggle',null,['PI bought · 147','PI planned · 206'],o.pi?1:0))
+ +stageChips(list,o.sel)+'</div>'}
+function head(o){
+ o=o||{};
+ var t=o.t2?'Ishtar × 10 · revision 1':'Avatar × 1 · revision 2';
+ var sub=o.t2?'T2 hull, 82 nodes (2 invention, 26 reaction, 13 component, 1 hull, 40 leaves), depth 5':(o.pi?'206 nodes (PI planned), depth 9':'147 nodes (PI bought), 81 leaves, depth 6');
+ var tt='Planetary materials: '+(o.pi?'planned':'bought')+'. Longest chain: '+(o.t2?6:o.pi?10:7)+' steps.';
+ return '<div class="in-th" data-t="tree-head">'+item('<h3>'+t+'</h3>',cn(t))+'<div class="in-th-row"><span class="in-sub" data-t="tree-count" title="'+tt+'">'+sub+'</span>'+ages(o.jobs||{t:'4 min ago'},o.stock||{t:'12 min ago'})+'</div></div>'}
+function tools(){return btn('Projects','back',{ico:'back'})}
+function frame(inner,o){return root(bar('Industry','Tree',tools())+pnav('tree')+inner,o)}
+function footer(shown,total,extra){return '<div class="in-tree-foot" data-t="tree-footer"><span>Showing '+shown+' of '+total+' nodes</span>'+(extra||'')+'</div>'}
+function pick(rows,fn){return rows.filter(fn)}
+function setx(rows,ids,v){return rows.map(function(r){var c={};for(var k in r)c[k]=r[k];if(ids.indexOf(r.id)>=0)for(var k2 in v)c[k2]=v[k2];return c})}
+var AV_FULL=AV;
+var DETAIL=function(){return '<div class="in-dtl" data-t="tree-detail">'+item('<h3>Capital Armor Plates · Capital components</h3>','Capital Armor Plates')+'<div class="in-dtl-cols"><div data-t="detail-recipe"><span class="in-lab">Recipe per unit, blueprint ME 10 (before the structure bonus)</span><ul class="in-rcp">'
+  +[['Pyerite','141,750'],['Mexallon','40,500'],['Tritanium','40,500'],['Isogen','10,800'],['Nocxium','1,080'],['Zydrine','554'],['Megacyte','278'],['Reinforced Carbon Fiber','90'],['Organic Mortar Applicators','4.5']].map(function(x){return '<li>'+item('<span>'+x[0]+'</span>',x[0])+'<span>'+x[1]+'</span></li>'}).join('')
+  +'</ul></div><div data-t="detail-explain"><span class="in-lab">Where the numbers come from</span><dl><dt>Need 357</dt><dd>9 jobs (8 × 40 + 1 × 37 runs), one unit per run, at the revision-2 quantities.</dd><dt>Stock 120</dt><dd>3 delivered jobs × 40 runs, in your hangars; 0 reserved by other projects.</dd><dt>Make 6 jobs</dt><dd>6 jobs left (5 × 40 + 1 × 37 runs), 237 plates.</dd><dt>Inputs for the 6 jobs left</dt><dd>Per job, rounded up after ME 10 and the Sotiyo −1.0% material bonus (a 40-run job: Pyerite 5,613,300; the 37-run job: 5,192,303). Sum of the 6 jobs: Pyerite 33,258,803, Mexallon 9,502,515, Tritanium 9,502,515, Isogen 2,534,004, Nocxium 253,401, Zydrine 129,870, Megacyte 65,044, Reinforced Carbon Fiber 21,117, Organic Mortar Applicators 1,060. Each is allocated from the plan total of stock and running jobs; the rest is bought.</dd><dt>Decision</dt><dd>Build keeps the 6 jobs. Buy drops them and adds 237 plates to the Materials buy list.</dd></dl></div></div>'
+  +'<div class="in-wchips" data-t="detail-actions"><button class="in-btn" data-t="detail-close">Close</button><button class="in-btn" data-t="detail-materials">Show in Materials</button></div></div>'};
+function RENDER(o){
+ var inner;
+ if(o.loading){
+  inner=head({jobs:{t:'reading…'},stock:{t:'reading…'}})+filterBar({noPi:0})+'<div class="in-sk" data-t="msg-loading" aria-busy="true"><div class="in-skel"></div><div class="in-skel"></div><div class="in-skel"></div><div class="in-skel"></div><div class="in-skel"></div><div class="in-skel"></div></div>';
+ }else if(o.empty){
+  inner='<div class="in-body">'+msg('empty','msg-empty','No plan yet','Create a project and its tree appears here: every part, what you hold and what is left to make.','<button class="in-btn" data-pri="1" data-t="new-project">New project</button>')+'</div>';
+ }else if(o.noshare){
+  inner=head({jobs:{t:'4 min ago'},stock:{t:'not read',old:1}})+'<div class="in-body">'+msg('warn','msg-noshare','Sharing is off in Assets','Industry sees quantities only at the places you tick. Nothing is ticked, so Stock reads 0 on every row and nothing counts as in stock.','<button class="in-btn" data-pri="1" data-t="open-assets">Open Assets</button>')+'</div>';
+ }else if(o.error){
+  inner=head({jobs:{t:'not read',old:1},stock:{t:'3 h ago',old:1}})+'<div class="in-body">'+msg('error','msg-error','Could not read the plan','The saved plan for Avatar × 1 does not load: revision 2 failed its integrity check. Nothing was changed.','<button class="in-btn" data-t="retry">Try again</button>')+'</div>';
+ }else if(o.t2){
+   var rows=[R('ishtar',0,'Ishtar','Manufacture','10','0','10 × 1','none','planned',81,1,'hull'),
+    R('ibp',1,'Ishtar Blueprint','Invention','10','0','3 × 9','build','planned',3,0,'invention',{note:'Invention: 3 copy jobs (blueprint 971) and 3 invention jobs of 9 runs (27 attempts) for the 10 invented copies the hulls need. 0 of the 10 copies are in hand. Nothing is running yet.'}),
+    R('vexor',1,'Vexor','Manufacture','10','0','1 × 10','build','planned',7,0,'components'),
+    R('ion',1,'Ion Thruster','Manufacture','730','0','1 × 730','build','planned',40,1,'components'),
+    R('ferrogel',2,'Ferrogel','Reaction','5,100','0','1 × 13','build','planned',25,0,'reactions',{note:'Ferrogel is a reaction input of the T2 components Ion Thruster and Pulse Shield Emitter, not of the hull. The need of 5,150 is the plan total across both.'}),
+    R('cb',1,'Construction Blocks','—','1,460','0','buy 1,460','buy','to-buy',0,0,'pi')];
+   inner=head({t2:1})+filterBar({st:IS_ST,sel:o.sel,noPi:1})+listHtml(rows,{more:'8 more parts at this level'})+footer(6,82);
+ }else{
+  var rows2=AV,pi=!!o.pi,sel=o.sel,scope=o.scope,q=o.q,shown,total=pi?206:147,xtra='',stale=false,more=null,hint='';
+  if(o.open3)rows2=AV;
+   if(o.reaction){rows2=[R('avatar',0,'Avatar','Manufacture','1','0','1 × 1','none','planned',146,1,'hull'),
+     R('ff',1,'Fulleroferrocene','Reaction','133,650','133,650','1 × 134','build','delivered',4,0,'reactions',{ol:false}),
+     R('gn',1,'Graphene Nanoribbons','Reaction','113,400','113,400','3 jobs','build','delivered',4,0,'reactions',{ol:false,rig:1,note:'Tatara Reaction Yard (Home): rig_overlap, two rigs of one group in this facility; the engine counts the bonus once (M1 ruling, UNVERIFIED in game).',nk:'warn'}),
+     R('cer',1,'Carbon-86 Epoxy Resin','Reaction','76,950','76,950','2 jobs','build','delivered',3,0,'reactions',{ol:false}),
+     R('c3',1,'C3-FTM Acid','Reaction','52,650','52,650','2 jobs','build','delivered',3,0,'reactions',{ol:false}),
+     R('fc',1,'Fermionic Condensates','Reaction','8,100','8,100','1 × 41','build','delivered',3,0,'reactions',{ol:false}),
+     R('me',1,'Pressurized Oxidizers','Reaction','327,807','327,807','5 jobs','build','delivered',3,0,'reactions',{ol:false})];
+     more='27 more Reactions nodes';
+     sel='reactions';}
+  if(o.reserve){rows2=setx(AV,['plates'],{stock:'80',sel:1,note:'Stock 80 of 120: 40 reserved by Nyx × 1 (higher priority). The plan is short by 40 units, 1 more job than the fixed list holds.',nk:'bad',ch:chip('ready','row-state')});}
+  if(o.decided){rows2=setx(AV,['parts'],{dec:'buy',note:'Changed from Build to Buy. The numbers below still describe revision 2.',nk:'warn'});stale=true;
+   hint='<div class="in-hint" data-t="recompute-hint"><span><b>Decision changed.</b> Capital Construction Parts now Buy: the 5 blocked jobs drop out and 179 units join the buy list. Need, Stock and Make are from revision 2 until you recompute.</span><button class="in-btn" data-pri="1" data-t="recompute">Recompute</button></div>';}
+  if(o.detail){rows2=setx(AV,['plates'],{sel:1});}
+  if(o.pi){rows2=AV.concat([
+    R('pi1',1,'Miniature Electronics','Planet','13,500','0','—','build','planned',6,0,'pi'),
+    R('pi2',1,'Supertensile Plastics','Planet','3,456','0','—','build','planned',5,0,'pi'),
+    R('pi3',1,'Nanites','Planet','4,833','0','—','build','planned',4,0,'pi')]);
+   if(!o.pifull)rows2=rows2.filter(function(r){return r.d<2||r.sg=='pi'});}
+  if(o.scope=='open'){rows2=rows2.filter(function(r){return r.ol&&(r.sg==sel||!sel||r.d==0)});}
+  if(sel&&!o.reaction&&!o.t2)rows2=rows2.filter(function(r){return r.sg==sel});
+  if(q){var ql=q.toLowerCase(),src=rows2;rows2=src.filter(function(r,i){if(r.n.toLowerCase().indexOf(ql)>=0)return true;for(var j=i+1;j<src.length&&src[j].d>r.d;j++){if(src[j].n.toLowerCase().indexOf(ql)>=0)return true}return false});}
+  if(o.large){rows2=AV.concat([R('x1',1,'Capital Sensor Cluster','Manufacture','10','0','2 × 5','build','ready-to-start',10,0,'capital')]);more='87 more rows below; narrow the list with a stage chip or the search';xtra='<span data-t="large-tree-note">Large tree: 60 rows are drawn at a time.</span>';}
+  if(!o.large&&!o.reaction&&!o.pi&&!sel&&!q&&!scope)more='15 more parts at this level';
+  var base=sel&&!o.reaction?Math.min.apply(null,rows2.map(function(r){return r.d})):0;
+  if(base>0)rows2=rows2.map(function(r){var c={};for(var k in r)c[k]=r[k];c.d=r.d-base;return c});
+  shown=o.large?60:rows2.length;
+  if(!o.large&&pi)xtra=o.pifull?'':'<span>PI nodes are planet jobs; they are not Industry slots.</span>';
+  var ph=head({pi:pi,jobs:o.old?{t:'14 min ago',old:1}:null,stock:o.old?{t:'3 h ago',old:1}:null});
+  inner=ph+filterBar({scope:scope,sel:sel,q:q,pi:pi})+hint+listHtml(rows2,{more:more,stale:stale})+(o.detail?DETAIL():'')+footer(shown,total,xtra)
+   +(o.replan?'<div class="in-hint" data-t="replan-prompt"><span><b>Re-plan?</b> Revision 2 keeps its job list of 253 jobs. Re-plan creates revision 3 with 1 more Capital Armor Plates job and changes nothing else.</span><button class="in-btn" data-pri="1" data-t="replan">Re-plan</button><button class="in-btn" data-t="change-priority">Change priority</button></div>':'');
+ }
+ return root(pnav('tree')+inner,o)}
+var B=[
+ ['Tree, 3 levels open','Spec 14 columns: Item, Job, Need, Stock, Make (jobs × runs), Decision, State. Avatar × 1, 147 nodes, depth 6; Avatar and Capital Armor Plates are open, the other parts show how many nodes lie below, and "15 more parts at this level" stands for the rest of the Avatar\'s direct inputs. Capital Armor Plates is 9 jobs (8 × 40 + 1 × 37 runs), 3 delivered, 6 left; its input rows are the 237 plates\' share, allocated from the plan total of stock and running jobs, and read To buy where the plan total is short (the same figures as Materials). Stage chips follow spec 18 C8 and the node kinds: Reactions, Components, Capital components, Hull assembly, Delivered (PI is not shown while PI is bought). No Refresh button: Industry adds no ESI load.',{}],
+ ['Only open work, one stage','"Only open work" hides delivered and fully covered rows; the Capital components chip narrows to that stage and its direct inputs. Stock on an input row is what the plan\'s stock and running jobs cover for that row (the same figures Materials uses); Materials shows the shortfall over the whole plan.',{scope:'open',sel:'capital'}],
+ ['Search','Item search keeps matching rows and the goal row.',{q:'Mexallon'}],
+ ['Decision changed, Recompute hint','Changing a Build or Buy decision marks the numbers as from revision 2 (dimmed) and offers Recompute, which creates a revision; the job list of a revision never changes by itself (C1).',{decided:1}],
+ ['Row detail: recipe and the numbers explained','Capital Armor Plates selected. Recipe per unit is the real ME 10 recipe; each of Need, Stock, Make and Decision is explained in one line.',{detail:1}],
+ ['Reserved by another project','Spec 10.4: a higher-priority project holds 40 of the 120 plates in stock. The row says so, the plan is short, and the fixed job list gets a Re-plan prompt next to Change priority.',{reserve:1,replan:1}],
+ ['Reaction nodes with a rig note','Reactions stage: 33 nodes and 81 jobs, every job delivered, the same 81 of 81 as Projects and Build; six nodes are drawn (Fulleroferrocene, Graphene Nanoribbons, Carbon-86 Epoxy Resin, C3-FTM Acid, Fermionic Condensates, Pressurized Oxidizers) and "27 more Reactions nodes" stands for the rest. Names and counts only (reaction recipes come from the engine pack). A rig_overlap note sits under the node it affects.',{reaction:1}],
+ ['PI planned: 206 nodes','The toggle reads PI bought · 147 (depth 6) or PI planned · 206 (depth 9). With PI planned the PI chip appears first (C8); PI rows are planet jobs, so Job reads "Planet" and Make has nothing to run.',{pi:1}],
+ ['Large tree','Only 60 rows are drawn at a time; the footer says so and points to the filters.',{large:1}],
+ ['Ishtar × 10 (T2 card)','T2 hull, 82 nodes with invention (the pinned graph without invention is 78). Chips follow the plan\'s node kinds: Invention (3 copy + 3 invention jobs, 27 attempts for the 10 copies), Reactions, Components (Vexor, R.A.M., seven group-334 parts and four fuel blocks), Hull assembly, Delivered; no PI chip because Construction Blocks (P2 PI) are bought. Ferrogel is a reaction input of the T2 components Ion Thruster and Pulse Shield Emitter, so it sits under Ion Thruster, not under the hull. Nothing is running yet.',{t2:1,sel:'invention'}],
+ ['Stale ages','Jobs read 14 min ago, stock 3 h ago: both amber; the numbers stay as read.',{old:1}],
+ ['Sharing off in Assets','Spec 10.3: when no place is ticked in Assets, Industry has no quantities. It says so and links to Assets; the plan itself is still drawn from the pack.',{noshare:1}],
+ ['Loading','Reading the plan and the stock.',{loading:1}],
+ ['Empty: no plan','No project yet.',{empty:1}],
+ ['Error','The saved plan does not load. Nothing was changed.',{error:1}],
+ ['Narrow pane (420 px)','Item on its own line, then Job, Need, Stock, Make, Decision and State with their labels; the header row is hidden.',{w:'420px',detail:1}],
+ ['Light theme','',{t:'light',decided:1}]
+];
+/* ===== M7 states (T3.0, 2026-12-05). Wrappers only: every frame above renders byte-identical; a frame opts in with o.m7. ===== */
+var M7={inj:'',tools:'',ages:null};
+var bar0=bar;bar=function(t,s,tl){var x=bar0(t,s,(tl||'')+M7.tools)+M7.inj;M7.inj='';M7.tools='';return x};
+var ages0=ages;ages=function(j,s){if(M7.ages){var x=M7.ages;M7.ages=null;return x}return ages0(j,s)};
+var RENDER0=RENDER;RENDER=function(o){if(!o.m7)return RENDER0(o);var m=o.m7;M7.inj=m.inj||'';M7.tools=m.tools||'';M7.ages=m.ages||null;
+ var h=m.own?m.own(o):RENDER0(o);M7.inj='';M7.tools='';M7.ages=null;if(m.box)h=m7ovl(h,m.box);if(m.tail)h=h.replace(FC,function(){return m.tail+FC});return h};
+function m7note(k,t,title,text,acts,more){return '<div class="in-notice" role="status" data-t="'+t+'"'+(k?' data-k="'+k+'"':'')+'>'+ic(k?'alert':'clock')+'<div><b>'+title+'</b><span>'+text+'</span>'+(more||'')+'</div>'+(acts?'<span class="in-nact">'+acts+'</span>':'')+'</div>'}
+function m7ovl(h,box){return h.replace(SPRITE,function(){return SPRITE+'<div class="in-ovl"><div class="in-ovl-under" aria-hidden="true" inert>'}).replace(FC,function(){return '</div>'+box+'</div>'+FC})}
+function m7age(list){var old=list.some(function(a){return a[3]});return '<div class="in-agesum" data-t="age-combined"'+(old?' data-old="1"':'')+'>'+(old?ic('alert')+'<b>Some data is old</b>':'')+list.map(function(a){return '<span class="in-agesrc" data-t="age-src" data-id="'+a[0]+'"'+(a[3]?' data-old="1"':'')+'>'+a[1]+' <small>(read every '+a[2]+')</small></span>'}).join('')+'</div>'}
+var M7AGE=[['jobs','Jobs 14 min ago','5 min',1],['stock','Stock 38 min ago','60 min',0]];
+M7.rebase=function(){return m7note('','rebaseline-notice','Plan recomputed for tracking','Revision 1 was saved by an earlier Industry that kept no tracking basis. On first open it was recomputed once: jobs already paired stay linked, the rest is planned from today\'s free stock. It is saved as revision 2, based on revision 1, which is kept unchanged.',btn('Got it','rebaseline-dismiss'),'<span class="in-ms" data-t="rebaseline-risk">Check: Capital Armor Plates job 8841311 started before the stock read and is not paired yet; it shows under Is this your job?</span>')};
+M7.rebaseSkip=function(){return m7note('warn','rebaseline-notice','Plan not recomputed: stock is not readable','Revision 1 has no tracking basis and stock could not be read, so nothing was recomputed and nothing was written. Tracking uses the live plan until stock is readable; the recompute runs on the next open.','','').replace('data-t="rebaseline-notice"','data-t="rebaseline-notice" data-s="skipped"')};
+M7.offer=function(){return m7note('','recompute-offer','A newer engine and SDE are available','Revision 2 keeps the versions it was planned with. Recompute plan writes revision 3 with the new ones; revision 2 stays as it is. Nothing happens until you start it.',btn('Recompute plan','recompute',{pri:1})+btn('Not now','recompute-later'),'<span class="in-vers" data-t="recompute-versions">engine 2.1.0 → 2.2.0 · SDE 3021445 → 3058102</span>')};
+M7.official=function(view){return m7note('bad','official-install','Needs the official install','Assets does not answer a copy of EVE-Cyno run from a developer folder; the host returns <code>not_permitted</code>. Install the signed build to read stock.',btn('How to install','official-help'),'<span class="in-ms" data-t="official-scope">'+view+'</span>')};
+M7.basis=function(){return m7note('warn','basis-missing','No tracking basis stored','Revision 2 has no stored basis, so tracking compares against the live plan: done counts can shift when stock changes. Re-plan writes revision 3 with a basis.',btn('Re-plan','replan',{pri:1}))};
+M7.FACTS=[['job_linked','ESI job 8841305 is linked to the Capital Propulsion Engine step, but revision 3 plans 30 runs, not 32.'],['correction','Your correction "40 plates already in stock" no longer matches: revision 3 builds the plates from Mexallon.'],['step_done_manual','Haul Tritanium is marked done, but revision 3 moves 1.2M m³ fewer.'],['delivered_seen','3 delivered Capital Armor Plates jobs belong to a part revision 3 buys instead.']];
+M7.replan=function(){return m7note('warn','replan-facts','Re-plan? 4 recorded facts no longer fit','Capital Propulsion Engine Blueprint is now ME 8. Revision 3 would change these steps; the facts stay in the log and are marked fact_ignored on revision 3.',btn('Re-plan','replan',{pri:1})+btn('Keep revision 2','replan-later'),'<ul class="in-facts">'+M7.FACTS.map(function(f){return '<li data-t="replan-fact" data-k="'+f[0]+'"><span class="in-mono">'+f[0]+'</span> · '+f[1]+'</li>'}).join('')+'</ul>')};
+M7.ASK={
+ several:['Several ESI jobs fit','Two ESI jobs match the step on product, runs and facility. Pick the one that is yours.',[['8841311','Capital Armor Plates × 40 runs','Sotiyo Home Forge · Pilot A · started Dec 4 21:12'],['8841320','Capital Armor Plates × 40 runs','Sotiyo Home Forge · Pilot B · started Dec 4 21:40']]],
+ other_runs:['Run count differs','The ESI job makes the right product at the right place, but with 30 runs; the plan says 32.',[['8841305','Capital Propulsion Engine × 30 runs','Sotiyo Home Forge · Pilot B · plan: 32 runs']]],
+ facility_unknown:['Facility has no profile','The ESI job runs in structure 1000000000001, which has no facility profile, so the plan cannot tell if it is the planned place.',[['8841412','Capital Armor Plates × 40 runs','structure 1000000000001 · Pilot A · plan: Sotiyo Home Forge']]]};
+M7.ask=function(r){var a=M7.ASK[r];return '<div class="in-box" data-t="ask-dialog" data-reason="'+r+'" role="dialog" aria-modal="true" aria-label="Which ESI job is this step?"><h3>Which ESI job is this step?</h3><span>Capital '+(r=='other_runs'?'Propulsion Engine':'Armor Plates')+' · Start · Sotiyo Home Forge</span>'
+ +'<p class="in-why" data-t="ask-reason"><span class="in-chip" data-t="ask-reason-code" data-s="warn">'+r+'</span><span><b>'+a[0]+'.</b> '+a[1]+'</span></p>'
+ +'<div class="in-cands" role="list">'+a[2].map(function(c){return '<div class="in-cand" role="listitem" data-t="ask-candidate" data-id="'+c[0]+'"><span><span class="in-name">Job '+c[0]+' · '+c[1]+'</span><span class="in-ms">'+c[2]+'</span></span><button class="in-btn" data-t="job-confirm" data-id="'+c[0]+'" aria-label="Link job '+c[0]+'">This one</button></div>'}).join('')
+ +'<div class="in-cand" role="listitem" data-t="ask-candidate" data-none="1"><span><span class="in-name">None of these</span><span class="in-ms">The step stays unpaired and nothing is written.</span></span><button class="in-btn" data-t="job-reject">None of these</button></div></div>'
+ +'<p class="in-note">Sorted by ESI job id. This one links the job (job_linked); None of these writes nothing.</p><div class="in-bact">'+btn('Ask later','ask-later')+'</div></div>'};
+M7.nostock=function(){return ages0({t:'4 min ago'},{t:'not read',old:1}).replace('Stock read not read','Stock not read')};
+M7.L=function(B,list){list.forEach(function(b){B.push(b)});list.forEach(function(b){var o={};for(var k in b[2])o[k]=b[2][k];o.t='light';B.push([b[0]+' (light)','',o])})};
+M7.L(B,[
+ ['M7 · Re-baseline notice','The same notice as on Build.',{m7:{inj:M7.rebase()}}],
+ ['M7 · Needs the official install','Developer copy: the tree is drawn, on-hand quantities are not.',{m7:{inj:M7.official('Tree: the plan is drawn as usual; on-hand quantities are not shown.'),ages:M7.nostock()}}],
+ ['M7 · basis_missing','No stored basis: Need and Make compare against the live plan.',{m7:{inj:M7.basis()}}],
+ ['M7 · Re-plan? with the facts that no longer fit','The same list as on Build.',{m7:{inj:M7.replan()}}],
+ ['M7 · Combined stale age','One marker for all sources.',{m7:{ages:m7age(M7AGE)}}]
+]);
+page('Industry: Tree','The whole plan as a tree: need, stock, what to make, and your decision per part. Sample data only; item names are real SDE types.',B);
+
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-t^="proj-nav-"]');if(!b)return;[].forEach.call(b.parentNode.querySelectorAll('[data-t^="proj-nav-"]'),function(x){x.setAttribute('aria-selected',String(x===b))})});
+</script></body></html>

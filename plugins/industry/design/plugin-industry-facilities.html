@@ -1,0 +1,783 @@
+<!-- source: claude-design-artifact design-system version 1797792900-aac9 project/eve-cyno/project/plugin-industry-facilities.html sha256 0a7fc0bea052ac66f05065fd54f16754febd94a9ba2bd47dd77c962888890319 -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.industry, screen "Facilities" (spec 2026-12-02-industry-plugin-design.md, section 8 facility profiles, rules at lines 345-347 and 548; M4 board plan 2026-12-02-ind-m4-board-plan.md, P7). DRAFT; all numbers are samples.
+Everything under "plugin CSS" is meant to be ported byte for byte; it reads only --in-* theme variables (plugins get no host CSS).
+Theme variables (1:1 with ThemeInfo, set on :root from eveCyno.theme): --in-window --in-bg --in-surface --in-raised --in-line --in-text --in-text-muted --in-text-dim --in-ok --in-warn --in-bad --in-own --in-radius --in-font-display --in-font-body --in-font-mono. The plugin sets data-scheme="dark|light" on .in.
+Layout: a profile list (left) and the editor of the selected profile (right); on a narrow pane the list stacks above the editor. Editor fields: label, kind (a two-choice control, Structure or NPC station), structure type (chosen by name from the five the engine catalog knows: Raitaru, Azbel, Sotiyo, Athanor, Tatara; a stored type outside them is one extra selected option marked not in the catalog: no bonuses computed) and structure ID (an optional number typed in a text field with a numeric keyboard, with a help line on what Refresh from ESI fills from it) for a structure profile, or station (chosen by name from the stations ESI lists in the system) for an NPC station profile, system (searched by name; each result shows its security class; a wormhole system is not in the name list yet, so for now its system ID 31000000 to 31999999 is typed and it counts as Null-sec), security (High-sec, Low-sec or Null-sec; filled with the picked system, or from ESI), facility tax, activity tax, cost-index override (wormholes), service modules (toggles), sovereignty upgrade confirmed (Sotiyo only), three rig slots (Add rig on the first empty slot only, so the slots fill in order; the rig picker opens inside the rig section). The plugin stores type, station and system ids; the editor, the profile list and the cost-index note show names. Under the list: New profile, Import, Export all (off above 50 profiles, with the reason), Import from corporation and Add structures you used; the editor footer has Export for one saved profile. The export and import views take the place of the editor (and of the empty message). The share code starts evecyno-facilities:1: ; export holds the saved profiles (it says unsaved changes are not in the code) and shows the code read-only with Select all then Ctrl+C, a checkbox to leave the structure ID out and Done; import takes a pasted code, previews each profile (name, system, security class, structure type, rigs) and writes nothing before Import; each refusal has its own sentence ending nothing was changed. Export is off for a profile that cannot be shared, with the reason under the save bar; Export all is then off with the same reason. Import is off until the engine catalog lists its rigs, with the reason beside the button (import-why). The corporation import and the structures-you-used list take the same place as the export view. No clipboard or file access. Refresh from ESI is off with a visible reason while no profile is open, says it is reading while it reads, and a profile with no system gets an alert directly under the editor title. One result row per product group (Ships, Capital ships, Supercapitals, Components, Reactions) with Material, Time, Job cost and Can or Cannot build, read-only, computed by the engine "before blueprint and skills".
+Each field carries a source chip: ESI or Manual; the age of a structure read sits on its own line under the editor title (age-esi), drawn only after a structure was read from ESI. A field the user set stays the user's when ESI refreshes. ESI fills type and system from a structure read (optional scope esi-universe.read_structures.v1). Import from corporation (optional scopes esi-corporations.read_structures.v1 and esi-assets.read_corporation_assets.v1, asked on Import) makes one profile per corporation structure and, with the Director role, reads its rigs and service modules; a re-import writes only ESI fields and deletes nothing. Whether the corporation owns a structure is not stored. ESI does not give the rigs of a structure the corporation does not own: the used-structures panel says so once, when structures are added (rigs-not-given). ESI gives no facility tax: one line says so. Nothing asks the user to type either. A structure profile whose ID or type came from ESI and that has no rigs says that rigs need the Director role (rigs-not-given); when its services came from the structure list, the line names the Director role, the assets permission and corporation data; once the rigs are the user's, no not-read line is shown. Rigs are picked by hand is said only of a profile with no ESI source. Whenever corporation assets are not read for a permission reason (no Director role, scope declined, corporation data off), services come from the structure list and the line says rigs were not read; only a failed page says no rigs or services were changed. The rig and tax controls stay. The corporation import and the used-structures list say each outcome in its own line, never in an error dialog; with several corporations each result line and row names its corporation. Allow restarts the page, so nothing is shown after it and the user presses the button again. A refused scope is not asked for again until Industry restarts, and each refusal line says so. A refused Save keeps the draft under Could not save the profile; a refused label also marks the label field invalid.
+Sample config (same as the six published boards): Sotiyo Home Forge (35827, no rigs) for manufacturing, Tatara Reaction Yard (35836, no rigs) for reactions (its reaction time x0.75 is UNVERIFIED and carries the note "not yet confirmed in game"), skills 5/5/5 + Science 5. The Azbel Home Alpha profile, its L-set rig, the taxes, the job-cost bonuses and every age are invented samples.
+rig_overlap: more than one rig applies to one product group. From M6 (spec C9) the engine multiplies overlapping rigs by default (setting rigOverlap = multiply) and warns; sum and strongest stay selectable. UNVERIFIED in game (M1 ruling 2); the board says so in the message.
+Supercapital rule (spec 345-347): only a Sotiyo with Standup Supercapital Shipyard I (35877), not in empire space, with the Supercapital Construction Facilities sovereignty upgrade (81623) in the system; the user confirms the upgrade because ESI does not show it.
+Privacy: profiles stay in local storage; structure names, systems and fuel never go to a server or an AI.
+Real SDE names: Raitaru 35825, Fortizar 35833, Sotiyo 35827, Tatara 35836, Azbel 35826, Ansiblex Jump Bridge 35841, Standup Manufacturing Plant I 35878, Standup Capital Shipyard I 35881, Standup Supercapital Shipyard I 35877, Standup Invention Lab I 35886, Standup Composite Reactor I 45537, Standup Hybrid Reactor I 45538, Standup L-Set Advanced Component Manufacturing Efficiency I 37174, Standup L-Set Basic Medium Ship Manufacturing Efficiency I 43716, Standup L-Set Advanced Medium Ship Manufacturing Efficiency I 43709, Odysseus 89607, Supercapital Construction Facilities 81623, NPC station Jita IV - Moon 4 - Caldari Navy Assembly Plant 60003760 (system Jita 30000142); system Home 30000001. Structure IDs and the live structure name are invented samples.
+data-t hooks: in bar editor profile-list refresh unsaved-chip profile-row (+data-id) new-profile field (+data-id) field-source (data-s esi|manual) rig-slot (+data-id) service-toggle (+data-id) result-row (+data-id product group) result-me result-te result-cost (+data-id per row) result-can result-unverified result-warn rule-supercap rule-rig-overlap sov-confirm sov-dialog sov-cancel sov-accept save discard delete-profile delete-dialog delete-confirm delete-cancel age-esi msg-empty msg-loading msg-error fc-disclaimer rig-picker rig-option (+data-id type id) rig-pick tax-field index-field prefill-prompt prefill-allow prefill-manual prefill-note kind-option (+data-id structure|npc) system-search system-results system-option (+data-id system id) system-pick system-none station-select station-reading station-error station-retry station-none structure-type-select structure-id structure-id-help refresh-why export-profile export-all export-panel (+data-id profile id or all) export-code export-select export-id export-note export-done import-open import-panel import-code import-preview import-row (+data-id position) import-error (+data-id reason) import-confirm import-cancel structure-type-other system-help station-partial export-saved export-all-why corp-import corp-panel (+data-id state) corp-prompt corp-allow corp-decline corp-refused corp-reading corp-result corp-row (+data-id structure id) corp-no-role corp-no-director corp-none corp-partial corp-done used-open used-panel (+data-id state) used-prompt used-allow used-decline used-refused used-reading used-list used-row (+data-id structure id) used-add (+data-id structure id) used-none used-unreadable used-done rigs-not-given tax-assumed corp-reauth corp-ask-failed corp-npc corp-npc-skipped corp-signed-out corp-failed corp-retry corp-data-off corp-rigs-not-read corp-stopped corp-skipped used-ask-failed used-no-access used-npc used-more used-unavailable (+data-id reason) corp-assets-declined import-why.
+M7 hooks (T3.0, 2026-12-05; frames marked "M7 ·"): rig-remove rig-removed rig-remove-confirm rig-remove-yes rig-remove-keep
+D1 hooks (Industry UX batch, 2026-12-11; frames marked "D1 ·", no new class or CSS): profile-select (+data-id, checkbox in each row), profile-delete (+data-id, in each row), delete-tools, delete-selected ("Delete selected (N)"), delete-corp ("Delete imported structures (N)"), delete-help; the confirm reuses delete-dialog, delete-cancel ("Keep it"), delete-confirm and adds delete-count and delete-names (delete-name +data-id); delete-notice with delete-undo; npc-facts on the NPC editor (no rig, service or tax inputs).
+Remove rig (T5.5 add-on, 2026-12-05; no new class or CSS): rig-remove (+data-id slot) sits beside Change on a fitted slot. It asks first: the slot shows rig-remove-confirm (role group) with rig-remove-yes (data-bad) and rig-remove-keep, both +data-id slot; Remove empties the slot as an unsaved change (rig-removed), Keep or Esc closes the question and focus goes back to rig-remove. Focus uses .in :focus-visible; the focus frame draws that outline inline because a static board cannot hold focus.
+Item cells (2026-12-09; the "in group: item" CSS, sprites cube and sheet and the helpers are copied from the Materials board): rig-slot (filled only) and rig-option draw in-item in place of the name span; service-toggle and sov-confirm sit in in-item, with a decorative in-thumb inside the checkbox before its label and in-copy-name as its sibling. data-t hooks: item item-ico (data-s wait|ready, data-v) copy-name. No price cells.
+States (boards below): list with 3 profiles; editor manual; editor ESI-prefilled; Tatara reaction editor with the unverified note; rig_overlap message with an unsaved change; supercapital rule message; sov-upgrade confirmation dialog; unsaved change; delete confirm; empty; loading; error; narrow 420; light. M6 states (each in dark and light): rig picker for one slot, filtered by the hull rig size; tax and cost-index override filled (a system has one index per activity); prefill prompt for the optional scope esi-universe.read_structures.v1; prefill result notes (declined or forbidden, and done with the name shown live and never stored); rig_overlap message brought current to the multiply default; prefill prompt with unsaved edits; prefill note for a login without the scope (re-authorise); prefill done with the live name; structure read failed; NPC station profile; leave confirm for a never-saved profile (the delete-dialog hooks with the leave copy). Facility fix states (2026-12-08, frames marked "Fix ·", dark and light): kind control; system search with results, with no match, and picked; NPC station chosen, reading stations, failed read, system without an NPC station, no system yet; structure type chosen by name; structure ID help; Refresh from ESI with no profile open, with no system, and while reading; export one, export all, export without the structure ID; import empty field, preview, error, and import with no profiles yet. Round 2 states (2026-12-08, frames marked "R2 ·", dark and light): stored type outside the catalog; typed wormhole system ID; every import refusal; NPC station read in part and with an ESI chip; export with unsaved changes; more than 50 profiles; corporation import entry in the empty state, scope prompt, refusal, reading, result, no Station Manager role, no Director role, no structures, partial read; structures used: scope prompt, refusal, reading, pick list, nothing found, some not readable; a profile from the corporation import and one added from the structures used. Round 3 states (2026-12-08, frames marked "R3 ·", dark and light): both prompts with unsaved edits; the prompt listing only the scope not yet granted; the list after the Allow reload; corporation import that could not ask, login without the scope, no character, NPC corporation, structure list failed with Try again, corporation data off, assets stopped partway, rows and NPC corporations skipped, stopped by ESI, several corporations; used list that could not ask, Read 15 more, the four Assets-unavailable lines; an imported profile with services but no rigs. Round 4 states (2026-12-08, frames marked "R4 ·", dark and light): assets scope declined (structures imported, no rigs read); a profile whose rigs are the user's; a profile that cannot be shared, with Export and Export all off; export failed; Import off while the catalog is not loaded (list and empty state); import write failure, and one that left a profile behind; a preview row whose security class differs from the systems list. Round 5 states (2026-12-08, frames marked "R5 ·", dark and light): a profile with no rigs whose rigs are the user's; Save refused for a label with an invisible or control character, a blank label, a label over 100 characters and a label that starts or ends with white space. State keys: o.saveErr invisible|blank|length|padded; o.imp empty|error|errors|preview|writefail|writeleft; o.nocat, o.mismatch, o.expFail, o.unshare, o.badShare (flags); o.rigSrc esi|user; o.corp noassets|ask|refused|askfail|reauth|signedout|npc|norole|failed|none|reading|done|nodirector|dataoff|pagefail|partial|skipped|stopped|multi; o.have structures|assets (the scope already granted); o.used ask|refused|askfail|reading|list|some|more|none|sharing-off|not-official|no-data|failed.
+Board only (not ported): classes bd-*, [data-bd-theme] blocks, the board script (RENDER builds the markup the plugin emits from a state object), --bd-w and --bd-h.
+UXF (2026-12-14, UX-I-12, D5): core group, light scheme only: --in-ok-ink 40% + text, --in-warn-ink 30% + text, --in-own-ink 35% + text (all >= 4.5:1 on background and surface against Latte); primary button background and border use --in-own-ink; focus ring uses --in-own-ink; inks drawn on --in-raised (hover, selected, pressed, overlays) fall back to --in-text and --in-text-dim to --in-text-muted. No new hook or class.
+UXF2 (2026-12-16, UX-I-01, D1): core group: body{margin:0}, so the plugin page (static/main.css) fills its window with no browser margin at any width; the board chrome body rule below still sets the page colours. No new class or hook.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industry plugin: Facilities</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===== plugin CSS (ported byte for byte): reads only --in-* ===== */
+/* --- in group: core (identical on every Industry board) --- */
+body{margin:0}
+.in{--in-fs:13px;--in-ok-ink:var(--in-ok);--in-warn-ink:var(--in-warn);--in-bad-ink:var(--in-bad);--in-own-ink:var(--in-own);--in-pri-ink:var(--in-window);
+  position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:auto;box-sizing:border-box;container-type:inline-size;
+  background:var(--in-bg);color:var(--in-text);font:var(--in-fs)/1.4 var(--in-font-body);border:1px solid var(--in-line);border-radius:var(--in-radius)}
+.in[data-scheme="light"]{--in-ok-ink:color-mix(in srgb,var(--in-ok) 40%,var(--in-text));--in-warn-ink:color-mix(in srgb,var(--in-warn) 30%,var(--in-text));--in-bad-ink:color-mix(in srgb,var(--in-bad) 85%,var(--in-text));--in-own-ink:color-mix(in srgb,var(--in-own) 35%,var(--in-text));--in-pri-ink:var(--in-surface)}
+.in[data-scheme="light"][data-bad-ink="peach"]{--in-bad-ink:color-mix(in srgb,var(--in-bad) 42%,var(--in-text))}
+.in *,.in *::before,.in *::after{box-sizing:border-box}
+.in button,.in input,.in select{font:inherit;color:inherit}
+.in button{cursor:pointer}
+.in :focus-visible{outline:2px solid var(--in-own-ink);outline-offset:1px}
+.in-sprite{position:absolute;width:0;height:0}
+.in-ico{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.in-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;background:var(--in-surface);border-bottom:1px solid var(--in-line)}
+.in-title{font:600 14px/1.2 var(--in-font-display)}
+.in-sub{font:400 12px/1.3 var(--in-font-mono);color:var(--in-text-muted)}
+.in-tools{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.in-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-bg);color:var(--in-text-muted);white-space:nowrap}
+.in-btn:hover{color:var(--in-text);border-color:var(--in-text-dim)}
+.in-btn:disabled,.in-btn[aria-disabled="true"]{opacity:.45;cursor:default}
+.in-btn[data-pri="1"]{background:var(--in-own);border-color:var(--in-own);color:var(--in-pri-ink);font-weight:600}
+.in-btn[data-bad="1"]{color:var(--in-bad-ink);border-color:var(--in-bad)}
+.in-link{padding:0;border:0;background:none;color:var(--in-own-ink);font-size:12px;text-decoration:underline}
+.in-seg{display:inline-flex;height:28px;border:1px solid var(--in-line);border-radius:var(--in-radius);overflow:hidden}
+.in-seg button{padding:0 10px;border:0;background:var(--in-bg);color:var(--in-text-muted)}
+.in-seg button+button{border-left:1px solid var(--in-line)}
+.in-seg button[aria-pressed="true"],.in-seg button[aria-selected="true"]{background:var(--in-raised);color:var(--in-text);box-shadow:inset 0 -2px 0 var(--in-own-ink)}
+.in[data-scheme="light"] .in-btn[data-pri="1"]{background:var(--in-own-ink);border-color:var(--in-own-ink)}
+/* light: inks drawn on --in-raised (hover, selected, pressed, overlays) fall back to text colours that pass 4.5:1 there */
+.in[data-scheme="light"] .in-row-main:hover,
+.in[data-scheme="light"] .in-hit:hover,
+.in[data-scheme="light"] .in-card:hover,
+.in[data-scheme="light"] .in-tg:hover,
+.in[data-scheme="light"] .in-step2[aria-expanded="true"],
+.in[data-scheme="light"] .in-gap,
+.in[data-scheme="light"] .in-drawer,
+.in[data-scheme="light"] .in-dtl,
+.in[data-scheme="light"] .in-grp,
+.in[data-scheme="light"] .in-tlg,
+.in[data-scheme="light"] .in-pr-tot,
+.in[data-scheme="light"] .in-stage[aria-pressed="true"],
+.in[data-scheme="light"] .in-prio li[aria-selected="true"],
+.in[data-scheme="light"] .in-prof[aria-selected="true"],
+.in[data-scheme="light"] .in-pick-row[aria-selected="true"],
+.in[data-scheme="light"] .in-toggle button[aria-pressed="true"],
+.in[data-scheme="light"] .in-seg button[aria-pressed="true"],
+.in[data-scheme="light"] .in-seg button[aria-selected="true"],
+.in[data-scheme="light"] .in-thumb,
+.in[data-scheme="light"] .in-toast,
+.in[data-scheme="light"] .in-px-tip,
+.in[data-scheme="light"] .in-box,
+.in[data-scheme="light"] .in-dlg{--in-ok-ink:var(--in-text);--in-warn-ink:var(--in-text);--in-bad-ink:var(--in-text);--in-own-ink:var(--in-text);--in-text-dim:var(--in-text-muted)}
+.in-tabs{display:flex;gap:2px;padding:0 12px;background:var(--in-surface);border-bottom:1px solid var(--in-line)}
+.in-tab{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:0;background:none;color:var(--in-text-muted);border-bottom:2px solid transparent}
+.in-tab[aria-selected="true"]{color:var(--in-text);border-bottom-color:var(--in-own)}
+.in-tab small{font:500 11px/1 var(--in-font-mono);color:var(--in-text-dim)}
+.in-body{display:flex;flex-direction:column;gap:12px;padding:12px;flex:1 1 auto}
+.in-lab{font:500 11px/1.2 var(--in-font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--in-text-dim)}
+.in-tile{display:flex;flex-direction:column;gap:4px;padding:12px;background:var(--in-surface);border:1px solid var(--in-line);border-radius:var(--in-radius)}
+.in-tile[data-main="1"]{border-color:var(--in-own)}
+.in-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.in-tiles[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.in-big{font:500 22px/1.2 var(--in-font-display);font-variant-numeric:tabular-nums}
+.in-big small{font:500 12px/1 var(--in-font-body);color:var(--in-text-muted)}
+.in-num{text-align:right;font:400 13px/1.3 var(--in-font-mono);font-variant-numeric:tabular-nums}
+.in-mono{font-family:var(--in-font-mono)}
+.in-dim{color:var(--in-text-dim)}
+.in-muted{color:var(--in-text-muted)}
+.in-age{margin:0;font:12px/1.4 var(--in-font-mono);color:var(--in-text-muted)}
+.in-age[data-old="1"]{color:var(--in-warn-ink)}
+.in-ages{display:flex;flex-wrap:wrap;gap:4px 16px}
+.in-chip{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border:1px solid var(--in-line);border-radius:10px;font:500 11px/1 var(--in-font-mono);letter-spacing:.04em;color:var(--in-text-muted);white-space:nowrap}
+.in-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--in-dot,var(--in-text-dim))}
+.in-chip[data-s="planned"]{--in-dot:var(--in-text-dim)}
+.in-chip[data-s="blocked"]{--in-dot:var(--in-bad);color:var(--in-bad-ink)}
+.in-chip[data-s="ready-to-start"]{--in-dot:var(--in-own);color:var(--in-text)}
+.in-chip[data-s="running"]{--in-dot:var(--in-ok);color:var(--in-ok-ink)}
+.in-chip[data-s="paused"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="ready"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="delivered"]{--in-dot:var(--in-ok);color:var(--in-text-muted)}
+.in-chip[data-s="cancelled"]{--in-dot:var(--in-text-dim);text-decoration:line-through;color:var(--in-text-dim)}
+.in-chip[data-s="done"]{--in-dot:var(--in-ok);color:var(--in-text-muted)}
+.in-chip[data-s="skipped"]{--in-dot:var(--in-text-dim);color:var(--in-text-dim)}
+.in-chip[data-s="warn"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="esi"]{--in-dot:var(--in-own);color:var(--in-own-ink)}
+.in-chip[data-s="manual"]{--in-dot:var(--in-text-dim)}
+.in-rows{display:flex;flex-direction:column;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-cols{display:grid;align-items:center;gap:8px;padding:0 12px}
+.in-head{padding-top:8px;padding-bottom:8px;border-bottom:1px solid var(--in-line);font:500 11px/1.2 var(--in-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--in-text-dim)}
+.in-row{border-bottom:1px solid var(--in-line)}
+.in-row:last-child{border-bottom:0}
+.in-row-main{min-height:44px}
+.in-row-main:hover{background:var(--in-raised)}
+.in-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-note{margin:0;font-size:12px;color:var(--in-text-dim)}
+.in-note[data-k="warn"]{color:var(--in-warn-ink)}
+.in-note[data-k="bad"]{color:var(--in-bad-ink)}
+.in-msg{display:flex;flex-direction:column;align-items:center;gap:6px;padding:32px 24px;text-align:center;color:var(--in-text-muted)}
+.in-msg b{font:600 15px/1.3 var(--in-font-display);color:var(--in-text)}
+.in-msg[data-k="error"] b{color:var(--in-bad-ink)}
+.in-prog{width:100%;height:4px;background:var(--in-line);border-radius:2px;overflow:hidden}
+.in-prog i{display:block;height:100%;background:var(--in-own)}
+.in-prog[data-ok="1"] i{background:var(--in-ok)}
+.in-skel{height:14px;border-radius:2px;background:linear-gradient(90deg,var(--in-line),var(--in-raised),var(--in-line));background-size:200% 100%;animation:in-sh 1.4s linear infinite}
+@keyframes in-sh{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.in-skel{animation:none}}
+.in-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.in-input{height:28px;padding:0 8px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-bg);color:var(--in-text);min-width:0}
+.in-input[aria-invalid="true"]{border-color:var(--in-bad)}
+.in-fc{margin:auto 0 0;padding:6px 12px;border-top:1px solid var(--in-line);background:var(--in-surface);font:11px/1.35 var(--in-font-body);color:var(--in-text-dim)}
+@container (max-width:480px){
+  .in-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .in-tiles[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .in-tools{margin-left:0;width:100%}
+  .in-tabs{padding:0 4px;overflow-x:auto}
+}
+
+/* --- in group: facilities --- */
+.in-fsplit{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);align-items:start}
+.in-flist{display:flex;flex-direction:column;border-right:1px solid var(--in-line);min-height:100%}
+.in-prof{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-bottom:1px solid var(--in-line);cursor:pointer}
+.in-prof[aria-selected="true"]{background:var(--in-raised);box-shadow:inset 2px 0 var(--in-own)}
+.in-prof .in-name{font-weight:500}
+.in-prof .in-wchips{gap:4px}
+.in-flist .in-btn{margin:10px 12px}
+.in-fed{display:flex;flex-direction:column;gap:14px;padding:12px;min-width:0}
+.in-fed h3{margin:0;font:500 15px/1.3 var(--in-font-display)}
+.in-fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.in-fgrid .in-field>.in-lab{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.in-fgrid .in-input[readonly]{color:var(--in-text-muted)}
+.in-fsec{display:flex;flex-direction:column;gap:8px}
+.in-svc{display:flex;flex-wrap:wrap;gap:8px 16px}
+.in-svc .in-check{min-width:0}
+.in-rigs{display:flex;flex-direction:column;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-rig{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--in-line);font-size:13px;flex-wrap:wrap}
+.in-rig:last-child{border-bottom:0}
+.in-rig .in-name{flex:1 1 200px;min-width:0}
+.in-rig .in-item{flex:1 1 200px}
+.in-rig[data-empty="1"] .in-name{color:var(--in-text-dim)}
+.in-wchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.in-wchips .in-chip{white-space:normal;height:auto;line-height:1.4;padding-top:2px;padding-bottom:2px}
+.in-check{display:flex;align-items:center;gap:8px;font-size:13px}
+.in-check i{width:14px;height:14px;border:1px solid var(--in-line);border-radius:3px;display:grid;place-items:center;font-style:normal;font-size:11px;line-height:1}
+.in-check[aria-checked="true"] i{border-color:var(--in-own);color:var(--in-own-ink)}
+.in-ask2{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--in-warn);border-left-width:3px;border-radius:var(--in-radius);background:var(--in-surface);font-size:13px}
+.in-ask2[data-k="bad"]{border-color:var(--in-bad)}
+.in-ask2 b{font-weight:600}
+.in-ask2 .in-wchips{margin-top:2px}
+.in-fsave{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--in-line);background:var(--in-surface)}
+.in-fsave .in-grow{flex:1 1 auto}
+.in-sk{display:flex;flex-direction:column;gap:12px;padding:16px 12px}
+.in-stack{display:grid}
+.in-stack>*{grid-area:1/1;min-width:0}
+.in-stack>.in-under{opacity:.35;pointer-events:none}
+.in-dlg{position:relative;z-index:1;align-self:center;justify-self:center;display:flex;flex-direction:column;gap:10px;width:min(440px,calc(100% - 24px));padding:16px;border:1px solid var(--in-own);border-radius:var(--in-radius);background:var(--in-raised);box-shadow:0 0 0 1px var(--in-line)}
+.in-dlg h3{margin:0;font:500 15px/1.3 var(--in-font-display)}
+.in-dlg[data-k="bad"]{border-color:var(--in-bad)}
+.in-dlg .in-wchips{justify-content:flex-end}
+.in-pgs{display:flex;flex-direction:column;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-pg{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,.7fr)) minmax(0,1.4fr);gap:6px 10px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--in-line);font-size:13px}
+.in-pg:last-child{border-bottom:0}
+.in-pgv{display:flex;flex-direction:column;font-family:var(--in-font-mono)}
+.in-pgv i{font-style:normal;font-family:var(--in-font-body);font-size:11px;color:var(--in-text-dim)}
+.in-chip[data-s="ok"]{--in-dot:var(--in-ok);color:var(--in-ok-ink)}
+.in-chip[data-s="bad"]{--in-dot:var(--in-bad);color:var(--in-bad-ink)}
+.in-chip[data-s="sde"]{--in-dot:var(--in-text-dim);color:var(--in-text-muted)}
+.in-pgc{min-width:0}
+.in-pgc .in-chip{white-space:normal;height:auto;line-height:1.4;padding-top:2px;padding-bottom:2px}
+.in-pgn{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.in-flact{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px}
+.in-flist .in-flact .in-btn{margin:0}
+.in-fgrid .in-seg{align-self:flex-start}
+.in-picks{max-height:216px;overflow:auto}
+.in-picks .in-rig .in-name{flex:1 1 80px}
+.in-rwhy{align-self:center}
+.in-share{max-width:640px}
+.in-share textarea.in-input{height:auto;min-height:84px;padding:6px 8px;font:12px/1.45 var(--in-font-mono);resize:vertical}
+.in-share .in-check input{margin:0;accent-color:var(--in-own)}
+.in-flact .in-note{flex:1 1 100%}
+@container (max-width:480px){
+  .in-pg{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .in-pg .in-name,.in-pg .in-pgc{grid-column:1/-1}
+  .in-fsplit{grid-template-columns:1fr}
+  .in-flist{border-right:0;border-bottom:1px solid var(--in-line)}
+  .in-fgrid{grid-template-columns:1fr}
+}
+
+/* --- in group: m7 states (identical on every Industry board) --- */
+.in-notice{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px;padding:8px 12px;border-bottom:1px solid var(--in-line);border-left:3px solid var(--in-own);background:var(--in-surface);font-size:12px;color:var(--in-text-muted)}
+.in-notice[data-k="warn"]{border-left-color:var(--in-warn)}
+.in-notice[data-k="bad"]{border-left-color:var(--in-bad)}
+.in-notice>div{display:flex;flex-direction:column;gap:3px;flex:1 1 300px;min-width:0}
+.in-notice b{font-weight:600;color:var(--in-text)}
+.in-notice[data-k="warn"] b{color:var(--in-warn-ink)}
+.in-notice[data-k="bad"] b{color:var(--in-bad-ink)}
+.in-notice code{font:11px/1.4 var(--in-font-mono);color:var(--in-text-dim)}
+.in-nact{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.in-vers{font:12px/1.4 var(--in-font-mono);color:var(--in-text)}
+.in-facts{display:flex;flex-direction:column;gap:3px;margin:2px 0 0;padding:0 0 0 16px}
+.in-facts li::marker{color:var(--in-warn)}
+.in-agesum{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.in-agesum[data-old="1"] .in-agesrc[data-old="1"]{color:var(--in-warn-ink)}
+.in-agesrc{font:12px/1.4 var(--in-font-mono);color:var(--in-text-muted)}
+.in-agesrc small{font-size:11px;color:var(--in-text-dim)}
+.in-ovl{display:grid}
+.in-ovl>*{grid-area:1/1;min-width:0}
+.in-ovl>.in-ovl-under{opacity:.35;pointer-events:none}
+.in-box{position:relative;z-index:1;align-self:start;justify-self:center;display:flex;flex-direction:column;gap:10px;width:min(560px,calc(100% - 24px));margin:40px 0 24px;padding:16px;border:1px solid var(--in-own);border-radius:var(--in-radius);background:var(--in-raised);box-shadow:0 0 0 1px var(--in-line);font-size:13px}
+.in-box h3{margin:0;font:500 15px/1.3 var(--in-font-display)}
+.in-box[data-k="warn"]{border-color:var(--in-warn)}
+.in-why{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-left:2px solid var(--in-warn);background:var(--in-surface);font-size:12px;color:var(--in-text-muted)}
+.in-why .in-chip{flex:none}
+.in-cands{display:flex;flex-direction:column;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-cand{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--in-line);font-size:12px}
+.in-cand:last-child{border-bottom:0}
+.in-cand>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.in-cand .in-name{font-size:13px}
+.in-cand[data-none="1"]{background:var(--in-bg)}
+.in-cand[data-none="1"] .in-name{font-weight:500;color:var(--in-text-muted)}
+.in-bact{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.in-prio{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-prio li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--in-line);font-size:13px}
+.in-prio li:last-child{border-bottom:0}
+.in-prio li[aria-selected="true"]{background:var(--in-raised);box-shadow:inset 2px 0 var(--in-own)}
+.in-prio li>span:first-child{font:500 12px/1 var(--in-font-mono);color:var(--in-text-dim);text-align:right}
+.in-prio li>span:nth-child(2){display:flex;flex-direction:column;gap:2px;min-width:0}
+.in-ibtn{width:28px;padding:0;justify-content:center}
+.in-panel{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-panel h3{margin:0;font:500 15px/1.3 var(--in-font-display)}
+.in-sw{display:inline-flex;align-items:center;gap:10px;padding:0;border:0;background:none;color:var(--in-text);text-align:left}
+.in-sw i{position:relative;flex:none;width:30px;height:16px;border:1px solid var(--in-line);border-radius:8px;background:var(--in-bg)}
+.in-sw i::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:var(--in-text-dim)}
+.in-sw[aria-checked="true"] i{border-color:var(--in-own);background:var(--in-own)}
+.in-sw[aria-checked="true"] i::after{left:16px;background:var(--in-pri-ink)}
+.in-sw:disabled{opacity:.45;cursor:default}
+.in-evts{display:flex;flex-direction:column;gap:8px;padding-left:2px}
+.in-copy{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--in-own);border-radius:var(--in-radius);background:var(--in-bg);font-size:12px}
+.in-copy b{font-weight:600}
+.in-copyf{width:100%;min-height:64px;padding:6px 8px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:color-mix(in srgb,var(--in-own) 18%,var(--in-bg));color:var(--in-text);font:12px/1.45 var(--in-font-mono);resize:vertical}
+.in-carry{margin:12px}
+.in-cols.in-car{grid-template-columns:minmax(0,1.4fr) 64px minmax(0,1.3fr) 128px minmax(0,auto)}
+.in-cols.in-car.in-row{min-height:44px;padding-top:6px;padding-bottom:6px}
+.in-car>span{min-width:0}
+.in-car .in-wrap{white-space:normal;height:auto;line-height:1.4;padding-top:2px;padding-bottom:2px}
+.in-ms{display:block;font-size:12px;line-height:1.4;font-weight:400;color:var(--in-text-muted);white-space:normal}
+.in-mg{margin:12px}
+.in-agesum>b{font-size:12px;font-weight:600;color:var(--in-warn-ink)}
+.in-agesum>.in-ico{color:var(--in-warn)}
+.in-evts label{display:flex;gap:8px;align-items:baseline;font-size:13px;color:var(--in-text)}
+.in-evts input{accent-color:var(--in-own)}
+.in-evts .in-ms{display:inline}
+.in-copyf::selection{background:var(--in-own);color:var(--in-pri-ink)}
+@container (max-width:480px){
+  .in-cols.in-car{grid-template-columns:minmax(0,1fr) auto}
+  .in-cols.in-car.in-head{display:none}
+  .in-car>span:nth-child(3),.in-car>span:nth-child(5){grid-column:1/-1}
+  .in-box{margin-top:16px}
+  .in-cand{grid-template-columns:1fr}
+  .in-cand .in-btn{justify-self:start}
+}
+/* --- in group: item (identical on every Industry board that draws items) --- */
+.in-item{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;vertical-align:middle}
+.in-thumb{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;overflow:hidden;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-raised);color:var(--in-text-dim)}
+.in-thumb img{display:block;width:100%;height:100%}
+.in-thumb .in-ico{width:18px;height:18px}
+.in-thumb[data-s="ready"]{background:var(--in-bg)}
+.in-thumb[data-s="wait"]{border-style:dashed}
+.in-itx{display:flex;flex-direction:column;min-width:0}
+.in-itn{display:flex;align-items:center;gap:4px;min-width:0}
+.in-thumb:has(+.in-itx){align-self:flex-start}
+.in-item .in-name{min-width:0}
+.in-item h3{margin:0}
+.in-card-top .in-item{flex:1 1 auto}
+.in-copy-name{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface);color:var(--in-text-muted);cursor:pointer;opacity:0}
+.in-copy-name:hover{color:var(--in-text);border-color:var(--in-own)}
+.in-item:hover .in-copy-name,.in-row:hover .in-copy-name,.in-step2:hover .in-copy-name,.in-pick-row:hover .in-copy-name,.in-card:hover .in-copy-name,.in-tl-row:hover .in-copy-name,.in-copy-name:focus-visible{opacity:1}
+@media (hover:none){.in-copy-name{opacity:1}}
+.in-hits .in-item{display:flex;gap:0;padding-right:8px;border-bottom:1px solid var(--in-line)}
+.in-hits .in-item:last-child{border-bottom:0}
+.in-hits .in-item .in-hit{flex:1 1 auto;min-width:0;border-bottom:0}
+.in-hits .in-item:hover .in-copy-name{opacity:1}
+.in-toast{position:sticky;bottom:8px;align-self:center;display:flex;align-items:center;gap:8px;margin:8px auto;padding:8px 12px;border:1px solid var(--in-ok);border-radius:var(--in-radius);background:var(--in-raised);font-size:12px;color:var(--in-text)}
+.in-toast .in-ico{color:var(--in-ok)}
+.in-copy{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--in-own);border-radius:var(--in-radius);background:var(--in-bg);font-size:12px}
+.in-copy b{font-weight:600}
+.in-copyf{width:100%;min-height:64px;padding:6px 8px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:color-mix(in srgb,var(--in-own) 18%,var(--in-bg));color:var(--in-text);font:12px/1.45 var(--in-font-mono);resize:vertical}
+.in-copyf::selection{background:var(--in-own);color:var(--in-pri-ink)}
+.in-copyf.in-copyf-name{min-height:32px;resize:none}
+.in-agechip{font:11px/1 var(--in-font-mono);color:var(--in-text-muted);white-space:nowrap}
+.in-agechip[data-old="1"]{color:var(--in-warn-ink)}
+.in-pxline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:0 12px 6px 52px}
+.in-pxw{display:inline-flex;flex-direction:column;align-items:flex-start;position:relative;min-width:0}
+.in-px{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:2px 4px;border:1px solid transparent;border-radius:var(--in-radius);background:none;color:var(--in-text);font:12px/1.4 var(--in-font-mono);text-align:left;cursor:help}
+.in-px:hover{border-color:var(--in-line)}
+.in-px-v{white-space:nowrap}
+.in-px-v+.in-px-v::before{content:"·";margin-right:8px;color:var(--in-text-dim)}
+.in-px-v b{margin-right:3px;font-weight:600;color:var(--in-text-muted)}
+.in-px-v[data-s="thin"],.in-px-v[data-s="thin"] b{color:var(--in-warn-ink)}
+.in-px-v[data-s="estimate"],.in-px-v[data-s="off"],.in-px-v[data-s="empty"]{color:var(--in-text-muted)}
+.in-px-v[data-s="empty"]{white-space:normal}
+.in-px-tip{display:none;position:absolute;left:0;top:100%;z-index:5;flex-direction:column;gap:2px;width:max-content;max-width:min(340px,90vw);padding:8px 10px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-raised);color:var(--in-text);font:12px/1.5 var(--in-font-mono)}
+.in-pxw:hover .in-px-tip,.in-pxw:focus-within .in-px-tip{display:flex}
+.in-lvl{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.in-lvlh{margin-top:4px;padding-top:4px;border-top:1px solid var(--in-line);color:var(--in-text-muted)}
+.in-need{margin-top:4px;padding-top:4px;border-top:1px solid var(--in-line)}
+.in-need[data-s="thin"]{color:var(--in-warn-ink)}
+.in-px-head{padding:0 12px 6px;font:11px/1.4 var(--in-font-mono);color:var(--in-text-muted)}
+.in-mymarket{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;font-size:12px;color:var(--in-text-muted)}
+.in-mymarket select{min-width:0;max-width:320px}
+.in-mymarket select[size]{height:auto}
+.in-mm{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.in-mmstate{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--in-line);border-radius:var(--in-radius);font-size:12px;color:var(--in-text)}
+.in-mmstate[data-s="no_scope"],.in-mmstate[data-s="no_character"]{border-color:var(--in-own)}
+.in-mmstate[data-s="no_access"],.in-mmstate[data-s="gone"],.in-mmstate[data-s="too_large"]{border-color:var(--in-warn);color:var(--in-warn-ink)}
+.in-ctl+.in-mmstate{margin:0 12px 8px}
+.in-save{margin:0;font:600 12px/1.4 var(--in-font-body);color:var(--in-ok-ink)}
+.in-cols.in-wpx{grid-template-columns:minmax(0,1fr) 100px minmax(0,1.6fr)}
+@container (max-width:480px){
+  .in-cols.in-wpx{display:flex;flex-wrap:wrap;gap:2px 12px;padding-top:6px;padding-bottom:6px}
+  .in-pxline{padding-left:12px}
+  .in-copy-name{opacity:1}
+}
+</style>
+<style>
+/* ===== board only ===== */
+:root{--c-void:#06080c;--c-fg:#e8eef7;--c-fg-muted:#8595b0;--c-line:#2a3a55;--f-display:"Space Grotesk",system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace}
+body{margin:0;background:var(--c-void);color:var(--c-fg);font:15px/1.5 var(--f-display)}
+.bd-wrap{max-width:1200px;margin:0 auto;padding:28px;display:flex;flex-direction:column;gap:32px}
+.bd-wrap h1{margin:0;font:500 28px/1.2 var(--f-display);letter-spacing:-.02em}
+.bd-intro{margin:6px 0 0;color:var(--c-fg-muted);max-width:70ch}
+.bd-sample{display:inline-block;margin-top:8px;padding:2px 8px;border:1px solid #ffb84d;border-radius:2px;color:#ffb84d;font:500 11px/1.6 var(--f-mono);letter-spacing:.08em;text-transform:uppercase}
+.bd-board{display:flex;flex-direction:column;gap:8px}
+.bd-board h2{margin:0;font:500 11px/1.2 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--c-fg-muted)}
+.bd-board p{margin:0;color:var(--c-fg-muted);font-size:13px}
+.bd-list{display:flex;flex-direction:column;gap:32px;width:100%}
+.bd-pane{width:var(--bd-w,100%);max-width:100%}
+[data-bd-theme="dark"]{--in-window:#080b11;--in-bg:#0b0f17;--in-surface:#121a28;--in-raised:#1b2638;--in-line:#2a3a55;--in-text:#e8eef7;--in-text-muted:#8595b0;--in-text-dim:#7e8da9;--in-ok:#6ed878;--in-warn:#ffb84d;--in-bad:#ff5b6a;--in-own:#7d8bff;--in-radius:2px;--in-font-display:"Space Grotesk",system-ui,sans-serif;--in-font-body:"Space Grotesk",system-ui,sans-serif;--in-font-mono:"JetBrains Mono",ui-monospace,monospace}
+[data-bd-theme="light"]{--in-window:#eff1f5;--in-bg:#ffffff;--in-surface:#f4f5f9;--in-raised:#e6e9ef;--in-line:#ccd0da;--in-text:#1f2330;--in-text-muted:#4c5266;--in-text-dim:#5c6378;--in-ok:#1a7f2e;--in-warn:#8f5b00;--in-bad:#c4182c;--in-own:#3a4bd6;--in-radius:2px;--in-font-display:"Space Grotesk",system-ui,sans-serif;--in-font-body:"Space Grotesk",system-ui,sans-serif;--in-font-mono:"JetBrains Mono",ui-monospace,monospace}
+</style></head>
+<body>
+<script>
+/* ===== board script (board only): builds the markup the plugin emits ===== */
+var ICONS={cube:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',sheet:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/>',chev:'<path d="M9 6l6 6-6 6"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M5 12l5 5 9-10"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',alert:'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M4 16V5a1 1 0 011-1h11"/>',truck:'<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17" r="1.6"/><circle cx="17" cy="17" r="1.6"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 018 0v3"/>',back:'<path d="M15 6l-6 6 6 6"/>',pin:'<path d="M12 3l3 6 5 1-4 4 1 6-5-3-5 3 1-6-4-4 5-1z"/>'};
+var SPRITE='<svg class="in-sprite" aria-hidden="true">'+Object.keys(ICONS).map(function(k){return '<symbol id="in-i-'+k+'" viewBox="0 0 24 24">'+ICONS[k]+'</symbol>'}).join('')+'</svg>';
+function ic(n){return '<svg class="in-ico" aria-hidden="true"><use href="#in-i-'+n+'"/></svg>'}
+function fmt(n){return n==null?'—':n.toLocaleString('en-US')}
+function isk(n){return n==null?'—':n>=1e9?(n/1e9).toFixed(2)+' B':(n/1e6).toFixed(1)+' M'}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+var FC='<footer class="in-fc" role="contentinfo" data-t="fc-disclaimer">EVE Online and all related materials are the property of Fenris Creations. EVE-Cyno is not affiliated with Fenris Creations.</footer>';
+var CHIP={planned:'Planned',blocked:'Blocked','ready-to-start':'Materials ready',running:'Running',paused:'Paused',ready:'Ready to deliver',delivered:'Delivered',cancelled:'Cancelled',done:'Done (manual)',skipped:'Skipped'};
+function chip(s,t){return '<span class="in-chip" data-t="'+(t||'job-state')+'" data-s="'+s+'">'+(CHIP[s]||s)+'</span>'}
+function root(inner,o){o=o||{};return '<div class="in" data-t="in" data-scheme="'+(o.t||'dark')+'">'+SPRITE+inner+FC+'</div>'}
+function bar(title,sub,tools){return '<div class="in-bar" data-t="bar"><span class="in-title">'+title+'</span>'+(sub?'<span class="in-sub">'+sub+'</span>':'')+'<div class="in-tools">'+(tools||'')+'</div></div>'}
+function btn(label,t,o){o=o||{};return '<button class="in-btn" data-t="'+t+'"'+(o.pri?' data-pri="1"':'')+(o.bad?' data-bad="1"':'')+(o.id?' data-id="'+o.id+'"':'')+(o.dis?' disabled':'')+'>'+(o.ico?ic(o.ico):'')+label+'</button>'}
+function msg(k,t,title,text,extra){return '<div class="in-msg" data-t="'+t+'" data-k="'+k+'"><b>'+title+'</b><span>'+text+'</span>'+(extra||'')+'</div>'}
+function ages(j,s){return '<div class="in-ages"><p class="in-age" data-t="age-jobs"'+(j.old?' data-old="1"':'')+'>Jobs read '+j.t+'</p><p class="in-age" data-t="age-stock"'+(s.old?' data-old="1"':'')+'>Stock read '+s.t+'</p></div>'}
+function page(title,intro,B){
+ var out='<div class="bd-wrap"><header><h1>'+title+'</h1><p class="bd-intro">'+intro+'</p><span class="bd-sample">Sample data: invented amounts, real SDE item names</span></header><div class="bd-list">';
+ B.forEach(function(b,i){var o=b[2];out+='<section class="bd-board"><h2>'+(i+1)+' · '+b[0]+'</h2>'+(b[1]?'<p>'+b[1]+'</p>':'')+'<div class="bd-pane" data-bd-theme="'+(o.t||'dark')+'" style="--bd-w:'+(o.w||'960px')+';--bd-h:'+(o.h||'auto')+'">'+RENDER(o)+'</div></section>'});
+ document.body.innerHTML=out+'</div></div>';
+}
+
+
+/* ===== item row (T-B1, 2026-12-08): the same helper on every Industry board that draws items ===== */
+function iconSample(v){var c=v=='bp'?'#2d5fa8':v=='bpc'?'#4a86b8':'#59636e';return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="'+c+'"/><path d="M16 6l9 5v10l-9 5-9-5V11z" fill="#c9d1d9"/><path d="M7 11l9 5 9-5M16 16v10" stroke="#59636e" fill="none"/></svg>')}
+function qa(s){return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
+function thumb(v,wait){v=v||'icon';return '<span class="in-thumb" data-t="item-ico" data-s="'+(wait?'wait':'ready')+'" data-v="'+v+'" aria-hidden="true">'+(wait?ic(v=='icon'?'cube':'sheet'):'<img alt="" src="'+iconSample(v)+'">')+'</span>'}
+function copyBtn(name){return '<button type="button" class="in-copy-name" data-t="copy-name" aria-label="Copy '+qa(name)+'" title="Copy name">'+ic('copy')+'</button>'}
+function item(inner,name,o){o=o||{};return '<span class="in-item" data-t="item">'+thumb(o.v,o.wait)+inner+copyBtn(name)+'</span>'}
+function wchip(text,k,t){return '<span class="in-chip" data-t="'+(t||'warn-chip')+'" data-s="'+(k||'warn')+'">'+text+'</span>'}
+function chk(t,id,label,on){return '<span class="in-check" data-t="'+t+'" data-id="'+id+'" role="checkbox" aria-checked="'+(!!on)+'"><i>'+(on?'✓':'')+'</i>'+label+'</span>'}
+function chkItem(t,id,label,name,on){return '<span class="in-item" data-t="item">'+chk(t,id,thumb()+label,on)+copyBtn(name)+'</span>'}
+var SVC=[['35878','Standup Manufacturing Plant I'],['35881','Standup Capital Shipyard I'],['35877','Standup Supercapital Shipyard I'],['35886','Standup Invention Lab I'],['45537','Standup Composite Reactor I'],['45538','Standup Hybrid Reactor I']];
+var RIGN={'37174':'Standup L-Set Advanced Component Manufacturing Efficiency I','43716':'Standup L-Set Basic Medium Ship Manufacturing Efficiency I','43709':'Standup L-Set Advanced Medium Ship Manufacturing Efficiency I'};
+var PROF={
+ f1:{id:'f1',name:'Sotiyo Home Forge',type:'Sotiyo',tid:'35827',sid:'1000000000001',sys:'Home',sysid:'30000001',sec:'Null-sec',tax:'1.0%',svc:['35878','35881','35877','35886'],rigs:[],me:'−1.0%',te:'−30%',cost:'−5.0%',use:'Manufacturing',g:{}},
+ f2:{id:'f2',name:'Tatara Reaction Yard',type:'Tatara',tid:'35836',sid:'1000000000002',sys:'Home',sysid:'30000001',sec:'Null-sec',tax:'0.5%',svc:['45537','45538'],rigs:[],me:'0.0%',te:'−25%',cost:'0.0%',use:'Reactions',g:{}},
+ f3:{id:'f3',name:'Azbel Home Alpha',type:'Azbel',tid:'35826',sid:'',sys:'Home',sysid:'30000001',sec:'Null-sec',tax:'1.0%',svc:['35878','35881'],rigs:['37174'],me:'−1.0%',te:'−20%',cost:'−4.0%',use:'Components',g:{components:['−5.2%','−53.6%','−4.0%']}},
+ f4:{id:'f4',name:'Jita 4-4 station',kind:'npc',type:'',tid:'',stn:'60003760',sys:'Jita',sysid:'30000142',sec:'High-sec',tax:'',svc:[],rigs:[],me:'',te:'',cost:'',use:'Manufacturing',g:{}},
+ f5:{id:'f5',name:'Fortizar Home Keep',type:'Fortizar',tid:'35833',sid:'1000000000003',sys:'Home',sysid:'30000001',sec:'Null-sec',tax:'',svc:[],rigs:[],me:'',te:'',cost:'',use:'Manufacturing',g:{}},
+ f6:{id:'f6',name:'Raitaru Home Visitor',type:'Raitaru',tid:'35825',sid:'1000000000004',sys:'Home',sysid:'30000001',sec:'Null-sec',tax:'',svc:[],rigs:[],me:'−1.0%',te:'−15%',cost:'−3.0%',use:'Manufacturing',g:{}},
+ f7:{id:'f7',name:'Ansiblex Home Gate',type:'Ansiblex Jump Bridge',tid:'35841',sid:'',sys:'Home',sysid:'30000001',sec:'Null-sec',tax:'',svc:[],rigs:[],me:'',te:'',cost:'',use:'Manufacturing',g:{}}
+};
+var UNSHARE='"Ansiblex Home Gate": structure type 35841 cannot be shared: it is neither in the engine catalog nor an Upwell citadel.';
+var ORDER=['f1','f2','f3'];
+function src(s){return '<span class="in-chip" data-t="field-source" data-s="'+s+'">'+(s=='esi'?'ESI':'Manual')+'</span>'}
+function fld(id,label,val,s,o){o=o||{};return '<div class="in-field" data-t="field" data-id="'+id+'"><label class="in-lab">'+label+src(s)+'</label><input class="in-input"'+(o.t?' data-t="'+o.t+'"':'')+' value="'+val+'"'+(o.ro?' readonly':'')+(o.inv?' aria-invalid="true"':'')+' aria-label="'+label+'"></div>'}
+var STYPES=['Raitaru','Azbel','Sotiyo','Athanor','Tatara'];
+var STN='Jita IV - Moon 4 - Caldari Navy Assembly Plant';
+var SYSHITS=[['30002187','Amarr','High-sec'],['30002537','Amamake','Low-sec']];
+function lab(id,label,s){return '<label class="in-lab" for="'+id+'">'+label+src(s)+'</label>'}
+function kindf(npc){return '<div class="in-field" data-t="field" data-id="kind"><span class="in-lab">Kind'+src('manual')+'</span><div class="in-seg" role="group" aria-label="Kind">'+[['structure','Structure',!npc],['npc','NPC station',npc]].map(function(k){return '<button type="button" data-t="kind-option" data-id="'+k[0]+'" aria-pressed="'+k[2]+'">'+k[1]+'</button>'}).join('')+'</div></div>'}
+function sysf(p,o,s){var q=o.search!=null?o.search:p.sys,hits='';
+ if(o.search!=null)hits=o.nohit?'<p class="in-note" data-t="system-none" role="status">No system matches '+esc(q)+'.</p>':'<div class="in-rigs in-picks" data-t="system-results" role="list" aria-label="Systems that match">'+(o.hits||SYSHITS).map(function(h){return '<div class="in-rig" data-t="system-option" data-id="'+h[0]+'" role="listitem"><span class="in-name">'+h[1]+'</span><span class="in-dim">'+h[2]+'</span><button class="in-btn" data-t="system-pick" aria-label="Choose '+h[1]+', '+h[2]+'">Choose</button></div>'}).join('')+'</div>';
+ var help=o.search!=null&&(!!o.nohit||/^J?\d+$/.test(q.trim()));
+ return '<div class="in-field" data-t="field" data-id="system">'+lab('in-f-system','System',s)+'<input class="in-input" id="in-f-system" type="search" data-t="system-search" autocomplete="off" placeholder="Search by name"'+(help?' aria-describedby="in-f-system-help"':'')+' value="'+q+'">'+hits+(help?'<p class="in-note" id="in-f-system-help" data-t="system-help">A wormhole system is not in the name list yet. For now, type its system ID (31000000 to 31999999).</p>':'')+'</div>'}
+function sel(t,id,opts,cur,dis){return '<select class="in-input" id="'+id+'" data-t="'+t+'"'+(dis?' disabled':'')+'>'+opts.map(function(v){return '<option'+(v==cur?' selected':'')+'>'+v+'</option>'}).join('')+'</select>'}
+function stnf(p,o){var st=o.stations||(p.sys?'ok':'nosys'),more='',c;
+ if(st=='ok'||st=='partial')c=sel('station-select','in-f-station',['Choose a station',STN],p.stn?STN:'Choose a station');
+ else c=sel('station-select','in-f-station',[st=='nosys'?'Choose a system first':st=='reading'?'Reading stations…':'No station to choose'],'',1);
+ if(st=='reading')more='<p class="in-note" data-t="station-reading" role="status">Reading stations in '+p.sys+' from ESI…</p>';
+ if(st=='error')more='<p class="in-note" data-t="station-error" data-k="bad" role="alert">Could not read the stations in '+p.sys+' from ESI.</p><div class="in-wchips">'+btn('Try again','station-retry')+'</div>';
+ if(st=='none')more='<p class="in-note" data-t="station-none" role="status">'+p.sys+' has no NPC station.</p>';
+ if(st=='partial')more='<p class="in-note" data-t="station-partial" data-k="warn" role="status">Some stations in '+p.sys+' could not be read from ESI, so the list may be incomplete.</p>';
+ return '<div class="in-field" data-t="field" data-id="station">'+lab('in-f-station','Station',o.stnSrc||'manual')+c+more+'</div>'}
+function typef(p,s){var c=sel('structure-type-select','in-f-type',['Choose a structure type'].concat(STYPES),p.type||'Choose a structure type');
+ if(p.type&&STYPES.indexOf(p.type)<0)c=c.replace('</select>','<option data-t="structure-type-other" selected>'+p.type+' (not in the catalog: no bonuses computed)</option></select>');
+ return '<div class="in-field" data-t="field" data-id="type">'+lab('in-f-type','Structure type',s)+c+'</div>'}
+function sidf(p){return '<div class="in-field" data-t="field" data-id="structure">'+lab('in-f-sid','Structure ID','manual')+'<input class="in-input" id="in-f-sid" type="text" inputmode="numeric" data-t="structure-id" aria-describedby="in-f-sid-help" value="'+p.sid+'"><p class="in-note" id="in-f-sid-help" data-t="structure-id-help">Optional. With it, Refresh from ESI reads the structure and fills its type and system, but not a field you set yourself. That needs the optional read-structures access and a place on the structure\'s access list.</p></div>'}
+var PG=[['ships','Ships','35878'],['medium','Medium ships','35878'],['capital','Capital ships','35881'],['super','Supercapitals','35877'],['components','Components','35881'],['reactions','Reactions','45537']];
+function results(p,o){o=o||{};var ov=o.res&&o.res.me;
+ var rows=PG.map(function(g){var k=g[0],warn=false,can=p.svc.indexOf(g[2])>=0||(k=='reactions'&&p.svc.indexOf('45538')>=0),why='',me=p.me,te=p.te,co=p.cost;
+  if(k=='super'&&can&&p.type=='Sotiyo'&&!o.sovOk)warn=true;
+  if(k=='super'&&p.type!='Sotiyo'){can=false;why='needs a Sotiyo'}
+  if(k=='reactions'&&p.type!='Tatara'&&!can)why='no reactor service';
+  if(k!='reactions'&&p.type=='Tatara')why='no manufacturing service';
+  if(!can){me=te=co='—'}
+  else{var gv=o.overlap?null:p.g[k];if(gv){me=gv[0];te=gv[1];co=gv[2]}if(k=='medium'&&ov){me=ov;te=o.res.te||te}}
+  var unv=can&&k=='reactions'&&p.type=='Tatara';
+  return '<div class="in-pg" data-t="result-row" data-id="'+k+'"><span class="in-name">'+g[1]+'</span><span class="in-pgv" data-t="result-me" data-id="'+k+'"><i class="in-lab">Material</i>'+me+'</span><span class="in-pgv" data-t="result-te" data-id="'+k+'"><i class="in-lab">Time</i>'+te+'</span><span class="in-pgv" data-t="result-cost" data-id="'+k+'"><i class="in-lab">Job cost</i>'+co+'</span><span class="in-pgc">'+wchip(can?'Can build':'Cannot build'+(why?': '+why:''),can?'ok':'bad','result-can')+(warn?' '+wchip('sov_upgrade_unconfirmed','warn','result-warn'):'')+(k=='medium'&&ov?' '+wchip('rig_overlap','warn','result-warn')+' <span class="in-dim">Sample figures from the SDE rig attributes (null-sec, rig multiplier 2.1).</span>':'')+'</span>'+(unv?'<span class="in-pgn">'+wchip('Not yet confirmed in game','warn','result-unverified')+' <span class="in-dim">Reaction time x0.75 from the SDE; UNVERIFIED (Athanor and Tatara in-game case pending). The engine applies the SDE value until then.</span></span>':'')+'</div>'});
+ return '<div class="in-fsec"><span class="in-lab">Resulting bonuses per product group, before blueprint and skills</span><div class="in-pgs">'+rows.join('')+'</div><p class="in-note">Computed by the engine from the structure, the services and the rigs. Read-only. Sample values.</p></div>'}
+function rigs(p,o){o=o||{};var r=o.rigs||p.rigs,n=r.filter(Boolean).length;
+ return '<div class="in-fsec"><span class="in-lab">Rigs ('+n+' of 3 slots)'+src(o.rigSrc=='esi'?'esi':'manual')+'</span><div class="in-rigs">'+[0,1,2].map(function(i){var id=r[i];return '<div class="in-rig" data-t="rig-slot" data-id="'+(i+1)+'"'+(id?'':' data-empty="1"')+'><span class="in-dim in-mono">Slot '+(i+1)+'</span>'+(id?item('<span class="in-name">'+RIGN[id]+'</span>',RIGN[id]):'<span class="in-name">Empty</span>')+''+(id?'<span class="in-dim in-mono">'+id+'</span>':'')+(id||i==n?'<button class="in-btn">'+(id?'Change':'Add rig')+'</button>':'')+'</div>'}).join('')+'</div>'+(o.picker?picker(p,o.esi):o.rigSrc=='esi'?'<p class="in-note">Rigs were read from the assets of your corporation.</p>':(o.svcSrc=='esi'||o.esi)&&(o.rigSrc=='user'||n)?'':o.svcSrc=='esi'?'<p class="in-note" data-t="rigs-not-given">Rigs were not read from ESI: reading them needs the Director role, the assets permission and corporation data turned on in Settings &gt; Characters. Services come from the structure list.</p>':o.esi?'<p class="in-note" data-t="rigs-not-given">Rigs and service modules were not read from ESI: that needs the Director role in the corporation that owns the structure.</p>':'<p class="in-note">Rigs are picked by hand, not read from ESI.</p>')+'</div>'}
+function picker(p,esi){return '<div class="in-fsec" data-t="rig-picker" data-id="2"><span class="in-lab">Pick a rig for slot 2</span><div class="in-rigs">'+Object.keys(RIGN).map(function(id){return '<div class="in-rig" data-t="rig-option" data-id="'+id+'">'+item('<span class="in-name">'+RIGN[id]+'</span>',RIGN[id])+'<span class="in-dim in-mono">'+id+'</span><button class="in-btn" data-t="rig-pick">Fit</button></div>'}).join('')+'</div><p class="in-note">'+p.type+' takes L-set rigs only, so only L-set rigs are listed.'+(esi?'':' Rigs are picked by hand, not read from ESI.')+'</p></div>'}
+function svcs(p,o){o=o||{};var on=o.svc||p.svc;
+ return '<div class="in-fsec"><span class="in-lab">Services online</span><div class="in-svc">'+SVC.map(function(v){return chkItem('service-toggle',v[0],v[1],v[1],on.indexOf(v[0])>=0)}).join('')+'</div></div>'}
+var SAVEBAD={invisible:['Azbel&#8203; Home Alpha','The label holds an invisible or control character.'],blank:['   ','The label is blank.'],length:['Azbel Home Alpha, the long name of the capital component line behind the second gate, shift A and B','The label must be text of 1 to 100 characters.'],padded:['Azbel Home Alpha ','The label starts or ends with white space.']};
+function editor(p,o){o=o||{};if(o.fresh)p={id:'new',name:o.label||'',kind:o.kind,type:'',tid:'',sid:o.sid||'',sys:'',sysid:'',sec:'',tax:'',use:'Manufacturing',svc:[],rigs:[],me:'',te:'',g:{}};var s=o.src||'manual';
+ var rig=o.overlap?['43716','43709']:null,npc=p.kind=='npc',act=p.type=='Tatara'?'reactions':'manufacturing';
+ var warn='';
+ if(o.overlap)warn+='<div class="in-ask2" data-t="rule-rig-overlap" data-k="warn"><b>rig_overlap: two rigs apply to the same product group</b><span>Slot 1 holds Standup L-Set Basic Medium Ship Manufacturing Efficiency I (43716) and slot 2 holds Standup L-Set Advanced Medium Ship Manufacturing Efficiency I (43709). Both are L rigs of different groups, and both apply to the Expedition Command Ship group (for example the Odysseus, 89607), so both act on the Medium ships row. By default Industry multiplies the two bonuses. Each rig gives material −4.2% and time −42.0% in null-sec (−2% and −20% scaled by 2.1). With the Azbel (material −1%, time −20%) and both rigs the Medium ships row shows material −9.1% and time −73.1%. Adding them would give −9.3% and −87.2%. The settings sum and strongest stay selectable (rigOverlap). Not verified in game yet: check one job in the client before you rely on the result.</span></div>';
+ if(o.supercap)warn+='<div class="in-ask2" data-t="rule-supercap" data-k="bad"><b>No facility can build the hull</b><span>A titan or supercarrier needs a Sotiyo with Standup Supercapital Shipyard I (35877), in a system with the Supercapital Construction Facilities upgrade (81623). Azbel Home Alpha has only the Capital Shipyard (35881), so it cannot build an Avatar.</span></div>';
+ var sovOn=!!o.sovOk;
+ var head='<div class="in-wchips"><h3>'+(o.fresh?'New profile':p.name)+'</h3>'+(o.dirty?wchip('Unsaved change','warn','unsaved-chip'):'')+'</div>'+(s=='esi'?'<p class="in-age" data-t="age-esi">Structures read 6 min ago</p>':'');
+ var g='<div class="in-fgrid">'+fld('label','Label',o.saveErr?SAVEBAD[o.saveErr][0]:p.name,'manual',{inv:!!o.saveErr})+kindf(npc)
+  +(npc?stnf(p,o):typef(p,s)+sidf(p))+sysf(p,o,s)+fld('security','Security',p.sec,s)
+  +fld('tax','Facility tax, '+act,p.tax,'manual',{t:'tax-field'})+fld('acttax','Activity tax, '+act,o.filled?'0.25%':'','manual')+fld('index',o.filled?'Cost index override, '+act+' (optional)':'Cost index override (optional)',o.filled?'3.6%':'','manual',{t:'index-field'})+'</div>'+(!npc&&!p.tax&&!o.filled?'<p class="in-note" data-t="tax-assumed">Tax: not from ESI, 0% assumed.</p>':'')+(o.filled?'<p class="in-note">A system has one cost index per activity. The override applies to every profile in '+p.sys+' for '+act+': two profiles that set different values are refused in the wizard.</p>':'');
+ var pre='';
+ if(o.prefill=='ask')pre='<div class="in-ask2" data-t="prefill-prompt" data-k="warn"><b>Read the structure name and type from ESI?</b><span>Prefilling a structure needs one more permission for Industry: esi-universe.read_structures.v1. It is optional. The name is shown live and never stored. You can fill the profile by hand instead.'+(o.dirty?' Allow reloads Industry, so your unsaved edits are lost; save them first.':'')+'</span><div class="in-wchips">'+btn('Allow','prefill-allow',{pri:1})+btn('Fill by hand','prefill-manual')+'</div></div>';
+ if(o.prefill=='denied')pre='<p class="in-note" data-t="prefill-note" data-k="warn">ESI forbade reading this structure (you are not on its access list), or you declined the extra permission. Choose the structure type and system yourself; nothing else changes.</p>';
+ if(o.prefill=='reauth')pre='<p class="in-note" data-t="prefill-note" data-k="warn">This character\'s login does not carry esi-universe.read_structures.v1 yet: re-authorise the character in Settings &gt; Characters, then refresh. Until then, choose the structure type and system yourself.</p>';
+ if(o.prefill=='done')pre='<p class="in-note" data-t="prefill-note">'+(o.named?o.named+': ':'')+'Structure type and system were read from ESI. The structure name is shown live and never stored.</p>';
+ var sov=p.type=='Sotiyo'?'<div class="in-fsec">'+chkItem('sov-confirm','81623','Supercapital Construction Facilities upgrade (81623) is active in the system','Supercapital Construction Facilities',sovOn)+'<p class="in-note">ESI does not show sovereignty upgrades, so you confirm it. Needed only for titans and supercarriers.</p></div>':'';
+ var save='<div class="in-fsave">'+(o.dirty?'<span class="in-dim">1 unsaved change</span>':'<span class="in-dim">No unsaved changes</span>')+'<span class="in-grow"></span>'+btn('Delete profile','delete-profile',{bad:1,dis:!!o.fresh})+btn('Export','export-profile',{dis:!!(o.fresh||o.unshare)})+btn('Discard','discard',{dis:!o.dirty})+btn('Save','save',{pri:1,dis:!o.dirty})+'</div>'+(o.unshare?'<p class="in-note">'+UNSHARE+'</p>':'');
+ var other=p.type&&STYPES.indexOf(p.type)<0;
+ var res=p.tid&&!other?results(p,o):'<div class="in-fsec"><span class="in-lab">Resulting bonuses per product group, before blueprint and skills</span><p class="in-note">'+(other?p.type+' is not in the catalog: no bonuses computed.':'The engine needs a structure type, so no bonuses are shown for this profile.')+'</p></div>';
+ var err=o.readErr?msg('error','msg-error','Could not read the structure from ESI','Your profile stays as it is; edit it by hand.'):'';
+  if(o.saveErr)err=msg('error','msg-error','Could not save the profile',SAVEBAD[o.saveErr][1]);
+ if(o.noSystem)head+=msg('error','msg-error','Cannot refresh: this profile has no system','Choose a system, then press Refresh from ESI. Nothing was read.').replace('data-k="error"','data-k="error" role="alert"');
+ return '<div class="in-fed" data-t="editor" data-id="'+p.id+'">'+head+pre+g+svcs(p,{svc:o.supercapOff?['35878','35881']:null})+sov+rigs(p,{rigs:rig,picker:o.picker,rigSrc:o.rigSrc,svcSrc:o.svcSrc,esi:s=='esi'})+warn+res+err+'</div>'+save}
+var NOCAT='Import is off until the engine catalog lists its rigs.';
+function importBtn(o){return o.nocat?btn('Import','import-open',{dis:1}).replace('data-t="import-open"','data-t="import-open" aria-describedby="in-import-why"'):btn('Import','import-open')}
+function importWhy(o){return o.nocat?'<p class="in-note" id="in-import-why" data-t="import-why">'+NOCAT+'</p>':''}
+function list(sel,o){o=o||{};return '<div class="in-flist" data-t="profile-list">'+ORDER.concat(o.npc?['f4']:[],o.extra||[]).map(function(id){var p=PROF[id];return '<div class="in-prof" data-t="profile-row" data-id="'+id+'" role="option" aria-selected="'+(id==sel)+'"><span class="in-name">'+p.name+'</span><span class="in-dim in-mono">'+(p.kind=='npc'?'NPC station':p.type)+' · '+p.sys+' · '+p.sec+'</span><div class="in-wchips">'+src(id=='f1'||id=='f2'||id=='f5'||id=='f6'||(o.rigSrc&&id==sel)?'esi':'manual')+(p.me?'<span class="in-dim in-mono">ME '+p.me+' · TE '+p.te+'</span>':'')+'</div></div>'}).join('')+'<div class="in-flact">'+btn('New profile','new-profile',{ico:'plus'})+importBtn(o)+(o.many||o.badShare?btn('Export all','export-all',{dis:1}).replace('data-t="export-all"','data-t="export-all" aria-describedby="in-export-all-why"'):btn('Export all','export-all'))+btn('Import from corporation','corp-import',{dis:o.corp=='reading'})+btn('Add structures you used','used-open',{dis:o.used=='reading'})+(o.many||o.badShare?'<p class="in-note" id="in-export-all-why" data-t="export-all-why">'+(o.many?'You have 51 profiles. A code holds at most 50, so Export all is off. Export profiles one at a time.':UNSHARE+' Export all is off. Export profiles one at a time.')+'</p>':'')+importWhy(o)+'</div></div>'}
+function dlg(kind){
+ if(kind=='sov')return '<div class="in-dlg" data-t="sov-dialog" role="dialog" aria-modal="true" aria-label="Confirm sovereignty upgrade"><h3>Confirm the sovereignty upgrade</h3><span>ESI does not show sovereignty upgrades. Confirm that Supercapital Construction Facilities (81623) is active in the system. Until you confirm it, Industry still computes the plan and shows the warning sov_upgrade_unconfirmed on titan and supercarrier jobs.</span><div class="in-wchips">'+btn('Cancel','sov-cancel')+btn('It is active','sov-accept',{pri:1})+'</div></div>';
+ if(kind=='leave')return '<div class="in-dlg" data-t="delete-dialog" data-k="bad" role="alertdialog" aria-modal="true" aria-label="Discard the new profile"><h3>Discard the new profile?</h3><span>This profile was never saved, so leaving it loses what you typed. Keep editing, or discard it and move on.</span><div class="in-wchips">'+btn('Keep editing','delete-cancel')+btn('Discard','delete-confirm',{bad:1})+'</div></div>';
+ return '<div class="in-dlg" data-t="delete-dialog" data-k="bad" role="alertdialog" aria-modal="true" aria-label="Delete profile"><h3>Delete Azbel Home Alpha?</h3><span>The profile is removed from this computer. Plans that use it keep their numbers until you plan them again, and then pick another facility. This cannot be undone.</span><div class="in-wchips">'+btn('Keep it','delete-cancel')+btn('Delete','delete-confirm',{bad:1})+'</div></div>'}
+function code(list,noId){return 'evecyno-facilities:1:'+btoa(JSON.stringify(list.map(function(id){var p=PROF[id],r={label:p.name,kind:p.kind||'structure',systemId:+p.sysid,structureTypeId:+p.tid};if(!noId&&p.sid)r.structureId=+p.sid;r.rigTypeIds=p.rigs.map(Number);return r}))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function exportView(o){var all=o.exp=='all',ids=all?ORDER:[o.sel||'f1'],on=!o.noId;
+ var h='<div class="in-fed in-share" data-t="export-panel" data-id="'+(all?'all':ids[0])+'"><h3>'+(all?'Export all '+ids.length+' profiles':'Export '+PROF[ids[0]].name)+'</h3><p class="in-note">Press Select all, then Ctrl+C to copy the code. Send it to a friend, who pastes it into Import.</p><p class="in-note" data-t="export-saved">The code holds the saved '+(all?'profiles':'profile')+'. Unsaved changes are not in it.</p>';
+ if(o.expFail)return h+'<p class="in-note" data-k="bad" role="alert">These profiles make a share code over 64 KiB. Share fewer at once.</p><div class="in-wchips">'+btn('Done','export-done',{pri:1})+'</div></div>';
+ return h+'<div class="in-field"><label class="in-lab" for="in-f-export">Share code</label><textarea class="in-copyf" id="in-f-export" data-t="export-code" rows="6" readonly spellcheck="false">'+code(ids,o.noId)+'</textarea></div><label class="in-check"><input type="checkbox" data-t="export-id"'+(on?' checked':'')+'>Include the structure ID</label><p class="in-note" data-t="export-note" role="status">'+(on?'The structure ID is included. Anyone who has the code can read it.':'The structure ID is left out of this code.')+'</p><div class="in-wchips">'+btn('Select all','export-select')+btn('Done','export-done',{pri:1})+'</div></div>'}
+var IMPORTS=[['Sotiyo Home Forge','Home','Sotiyo','no rigs','Null-sec'],['Azbel Home Alpha','Home','Azbel',RIGN['37174'],'Null-sec']];
+var MISMATCH='Low-sec as the code says; the systems list gives Null-sec';
+var WRITEFAIL={writefail:'Import failed: the store refused a write. Nothing was imported.',writeleft:'Import failed: the store refused a write. 1 imported profile could not be removed; delete it by hand.'};
+var IMPERR=[
+ ['not-facilities','This is not a facilities code, so nothing was changed.'],
+ ['other-version','This code was made by another version of Industry, so nothing was changed.'],
+ ['too-long','This code is longer than 64 KiB, so nothing was changed.'],
+ ['too-many','This code holds more than 50 profiles, so nothing was changed.'],
+ ['damaged','This code cannot be read because it is damaged, so nothing was changed.'],
+ ['bad-value','A profile in this code has a value that is not allowed, so nothing was changed.'],
+ ['unknown-system','A profile in this code names an unknown system, so nothing was changed.'],
+ ['unknown-structure','A profile in this code names an unknown structure type, so nothing was changed.'],
+ ['unknown-rig','A profile in this code has an unknown rig, or a rig that does not fit its structure, so nothing was changed.'],
+ ['storage-full','Storage is full, so nothing was changed.']
+];
+function imperr(r){return '<p class="in-note" data-t="import-error" data-id="'+r[0]+'" data-k="bad" role="alert">'+r[1]+'</p>'}
+function importView(o){var st=o.imp,val=st=='empty'?'':st=='error'||st=='errors'?'evecyno-facilities:1:W3sibGFiZWwiOiJTb3Rp':code(['f1','f3']),more='';
+ if(st=='empty')more='<p class="in-note">Paste the code a friend sent you. Nothing is saved until you press Import.</p>';
+ if(st=='error')more=imperr(IMPERR[4]);
+ if(st=='errors')more=IMPERR.map(imperr).join('');
+ var shown=st=='preview'||!!WRITEFAIL[st];
+ if(shown)more=(WRITEFAIL[st]?'<p class="in-note" data-t="import-error" data-k="bad" role="alert">'+WRITEFAIL[st]+'</p>':'')+'<div class="in-fsec" data-t="import-preview"><span class="in-lab">'+IMPORTS.length+' profiles in this code</span><div class="in-cands" role="list">'+IMPORTS.map(function(r,i){return '<div class="in-cand" role="listitem" data-t="import-row" data-id="'+(i+1)+'"><span><span class="in-name">'+r[0]+'</span><span class="in-ms">'+r[1]+' · '+(o.mismatch&&i==1?MISMATCH:r[4])+' · '+r[2]+' · Rigs: '+r[3]+'</span></span></div>'}).join('')+'</div><p class="in-note">Import adds new profiles and changes none you have. A label you already use gets a suffix.</p></div>';
+ return '<div class="in-fed in-share" data-t="import-panel"><h3>Import profiles</h3><div class="in-field"><label class="in-lab" for="in-f-import">Share code</label><textarea class="in-input" id="in-f-import" data-t="import-code" rows="4" spellcheck="false" placeholder="evecyno-facilities:1:…"'+(st=='error'||st=='errors'?' aria-invalid="true"':'')+'>'+val+'</textarea></div>'+more+'<div class="in-wchips">'+btn('Cancel','import-cancel')+btn('Import','import-confirm',{pri:1,dis:!shown})+'</div></div>'}
+function note(t,text,k,role){return '<p class="in-note" data-t="'+t+'"'+(k?' data-k="'+k+'"':'')+' role="'+(role||'status')+'">'+text+'</p>'}
+function prog(t,text,n,of){return note(t,text)+'<div class="in-prog" role="progressbar" aria-label="'+text+'" aria-valuemin="0" aria-valuemax="'+of+'" aria-valuenow="'+n+'"><i style="width:'+Math.round(n*100/of)+'%"></i></div>'}
+function ask(t,title,text,yes,no){return '<div class="in-ask2" data-t="'+t+'" data-k="warn"><b>'+title+'</b><span>'+text+'</span><div class="in-wchips">'+btn('Allow',yes,{pri:1})+btn('Not now',no)+'</div></div>'}
+var RELOAD=' Allow reloads Industry, so your unsaved edits are lost: press Not now, save them, then import again.';
+var USEDRELOAD=' Allow reloads Industry, so your unsaved edits are lost: press Not now, save them, then press Add structures you used again.';
+function again(o,button){return o.dirty?(button=='Add structures you used'?USEDRELOAD:RELOAD):' Allow reloads Industry; then press '+button+' again.'}
+var CSCOPES=['esi-corporations.read_structures.v1','esi-assets.read_corporation_assets.v1'];
+function corpAsk(o){var need=o.have=='structures'?[CSCOPES[1]]:o.have=='assets'?[CSCOPES[0]]:CSCOPES;
+ return ask('corp-prompt','Read the structures of your corporation from ESI?',(need.length==2?'Importing needs two more permissions for Industry: '+need.join(' and ')+'. Both are optional and asked only now.':'Importing needs one more permission for Industry: '+need[0]+'. It is optional and asked only now.')+' The structure list also needs the in-game Station Manager role; rigs need the Director role. Each structure name is saved as the profile label on this computer.'+again(o,'Import from corporation'),'corp-allow','corp-decline')}
+var CORPROWS=[['1000000000005','Raitaru Home Parts','Home · Raitaru','Added'],['1000000000006','Athanor Home Moon','Home · Athanor','Added'],['1000000000001','Sotiyo Home Forge','Home · Sotiyo','Updated'],['1000000000007','Azbel Home Alpha','Home · Azbel','Unchanged']];
+function corpRows(names,n){return '<div class="in-cands" role="list">'+CORPROWS.slice(0,n).map(function(r,i){return '<div class="in-cand" role="listitem" data-t="corp-row" data-id="'+r[0]+'"><span><span class="in-name">'+r[1]+'</span><span class="in-ms">'+(names?names[i]+' · ':'')+r[2]+'</span></span><span class="in-dim">'+r[3]+'</span></div>'}).join('')+'</div>'}
+var CSTOP={
+ refused:['corp-refused','You declined the extra permissions, so nothing was imported. Your profiles stay as they are. The permissions are not asked for again until Industry restarts.','warn'],
+ askfail:['corp-ask-failed','Could not ask for the permission. Try again later; nothing was imported.','bad','alert'],
+ reauth:['corp-reauth','This character\'s login does not carry esi-corporations.read_structures.v1 yet: re-authorise the character in Settings &gt; Characters, then press Import from corporation again. Nothing was imported.','warn'],
+ signedout:['corp-signed-out','No character is signed in. Add one in Settings &gt; Characters, then press Import from corporation. Nothing was imported.','warn'],
+ npc:['corp-npc','Your character is in an NPC corporation, which owns no structures. Nothing was imported.'],
+ norole:['corp-no-role','ESI refused the structure list: reading it needs the Station Manager role in your corporation. Nothing was imported.','bad','alert'],
+ failed:['corp-failed','ESI did not give the structure list (error 502). Nothing was imported.','bad','alert'],
+ none:['corp-none','Your corporation owns no structures, so nothing was imported.']
+};
+function corpView(o){var st=o.corp,h='';
+ if(st=='ask')h=corpAsk(o);
+ if(st=='reading')h=prog('corp-reading','Reading corporation assets, page 3 of 12…',3,12);
+ if(CSTOP[st])h=note.apply(null,CSTOP[st]);
+ if(st=='failed')h+='<div class="in-wchips">'+btn('Try again','corp-retry')+'</div>';
+ if(['done','nodirector','noassets','partial','pagefail','dataoff','skipped','stopped','multi'].indexOf(st)>=0){h=note('corp-result',st=='stopped'?'Added 1, Updated 0, Unchanged 0, Skipped 0.':st=='skipped'?'Added 2, Updated 1, Unchanged 1, Skipped 3.':'Added 2, Updated 1, Unchanged 1, Skipped 0.')+'<p class="in-note">A re-import keeps the fields you typed. Nothing is deleted.</p>';
+  if(st=='skipped')h+=note('corp-skipped','Skipped 2 structures of types Industry does not use (gates, beacons, jammers, Metenox) and 1 row with a value that is not valid.','warn')+note('corp-skipped','Left out 1 rig Industry does not use and 1 service it does not know.')+note('corp-npc-skipped','1 NPC corporation skipped: it owns no structures.');
+  if(st=='nodirector')h+=note('corp-no-director','Rigs were not read: reading corporation assets needs the Director role. The profiles were made; services come from the structure list.','warn');
+  if(st=='noassets')h+=note('corp-assets-declined','You declined the assets permission, so rigs were not read. The profiles were made; services come from the structure list. The assets permission is not asked for again until Industry restarts.','warn');
+  if(st=='dataoff')h+=note('corp-data-off','Rigs were not read: turn on corporation data for a character in Settings &gt; Characters, then import again. The profiles were made; services come from the structure list.','warn');
+  if(st=='pagefail')h+=note('corp-rigs-not-read','Rigs and services were not read: ESI stopped at page 7 of 12, so no rigs or services were changed.','warn');
+  if(st=='partial')h+=note('corp-partial','Showing the first 250 structures; ESI has more pages and Industry reads only the first.','warn');
+  if(st=='stopped')h+=note('corp-stopped','The import stopped: ESI rate limit or pause. What was imported before the stop is kept.','warn');
+  if(st=='multi')h+=note('corp-rigs-not-read','Example Works: Rigs and services were not read: ESI stopped at page 7 of 12, so no rigs or services were changed.','warn')+note('corp-no-role','Sample Logistics: ESI refused the structure list: reading it needs the Station Manager role in your corporation. Nothing was imported from it.','bad','alert')+note('corp-partial','Test Foundry: Showing the first 250 structures; ESI has more pages and Industry reads only the first.','warn');
+  h+=corpRows(st=='multi'?['Example Works','Example Works','Test Foundry','Test Foundry']:null,st=='stopped'?1:4)}
+ return '<div class="in-fed in-share" data-t="corp-panel" data-id="'+st+'"><h3>Import from corporation</h3>'+h+(st=='ask'||st=='reading'?'':'<div class="in-wchips">'+btn('Done','corp-done',{pri:1})+'</div>')+'</div>'}
+var USEDROWS=[['1000000000001','Sotiyo Home Forge','Home · Sotiyo',1],['1000000000005','Raitaru Home Parts','Home · Raitaru'],['1000000000006','Athanor Home Moon','Home · Athanor']];
+/* The 'failed' line is a sample of Assets' own message: Industry shows what Assets answers. */
+var UOFF={
+ 'sharing-off':'Turn on sharing in Assets.',
+ 'not-official':'Needs the official install: Assets does not answer this copy of EVE-Cyno, so your industry jobs cannot be read.',
+ 'no-data':'Assets has not read your jobs yet; open Assets and refresh.',
+ 'failed':'Your industry jobs could not be read: Assets did not answer in time.'
+};
+function usedView(o){var st=o.used,h='<p class="in-note">The list is built from the structures your industry jobs ran in.</p>';
+ if(st=='ask')h+=ask('used-prompt','Read the structures your jobs ran in?','Reading them needs one more permission for Industry: esi-universe.read_structures.v1. It is optional and asked only now.'+again(o,'Add structures you used'),'used-allow','used-decline');
+ if(st=='refused')h+=note('used-refused','You declined the extra permission, so no structure was read. Your profiles stay as they are. The permission is not asked for again until Industry restarts.','warn');
+ if(st=='askfail')h+=note('used-ask-failed','Could not ask for the permission. Try again later; no structure was read.','bad','alert');
+ if(st=='reading')h+=prog('used-reading','Reading structure 2 of 5…',2,5);
+ if(st=='list'||st=='some'||st=='more'){
+  if(st=='some')h+=note('used-no-access','2 structures not readable (no docking access).','warn')+note('used-unreadable','2 structures could not be read from ESI: they may be gone, or ESI did not answer. Press Add structures you used to try again.','warn')+note('used-npc','3 NPC stations; add those with Kind NPC station.');
+  h+='<div class="in-cands" role="list" data-t="used-list">'+USEDROWS.map(function(r){return '<div class="in-cand" role="listitem" data-t="used-row" data-id="'+r[0]+'"><span><span class="in-name">'+r[1]+'</span><span class="in-ms">'+r[2]+(r[3]?' · already a profile':'')+'</span></span><button class="in-btn" data-t="used-add" data-id="'+r[0]+'" aria-label="Add '+r[1]+'"'+(r[3]?' disabled':'')+'>Add</button></div>'}).join('')+'</div>'+(st=='more'?'<p class="in-note">15 structures read, 7 not read yet.</p><div class="in-wchips">'+btn('Read 15 more','used-more')+'</div>':'')+'<p class="in-note">Add makes a profile with the structure name as its label, saved on this computer.</p><p class="in-note" data-t="rigs-not-given">ESI does not give the rigs of a structure your corporation does not own.</p>'}
+ if(st=='none')h+=note('used-none','None of the industry jobs Industry has read ran in a structure.');
+ if(UOFF[st])h+=note('used-unavailable',UOFF[st],'warn').replace('data-t="used-unavailable"','data-t="used-unavailable" data-id="'+st+'"');
+ return '<div class="in-fed in-share" data-t="used-panel" data-id="'+st+'"><h3>Add structures you used</h3>'+h+(st=='ask'||st=='reading'?'':'<div class="in-wchips">'+btn('Done','used-done',{pri:1})+'</div>')+'</div>'}
+function RENDER(o){var sel=o.sel||'f1',p=PROF[sel],body;
+ var closed=!!(o.empty||o.list||o.noOpen||o.exp||o.imp||o.corp||o.used);
+ var why=o.exp?'Close the export first.':o.imp?'Close the import first.':o.corp?'Close the corporation import first.':o.used?'Close the list of used structures first.':'Open or create a profile first.';
+ var tools=(closed?'<span class="in-note in-rwhy" id="in-refresh-why" data-t="refresh-why">'+why+'</span>':'')+btn(o.reading?'Reading from ESI…':'Refresh from ESI','refresh',{ico:'clock',dis:!!(o.loading||o.reading||closed)});
+ if(closed)tools=tools.replace('data-t="refresh"','data-t="refresh" aria-describedby="in-refresh-why"');
+ var b=bar('Industry','Facilities',tools);
+ var side=function(){return o.exp?exportView(o):o.imp?importView(o):o.corp?corpView(o):usedView(o)};
+ if(o.empty&&(o.imp||o.corp||o.used))body=side();
+ else if(o.empty)body='<div class="in-msg" data-t="msg-empty" data-k="empty"><b>No facility profiles yet</b><span>Add the structures you build in. Without one, plans use the default facility per activity from Settings.</span>'+'<div class="in-wchips">'+btn('New profile','new-profile',{pri:1,ico:'plus'})+importBtn(o)+btn('Import from corporation','corp-import')+btn('Add structures you used','used-open')+'</div>'+importWhy(o)+'</div>';
+ else if(o.loading)body='<div class="in-sk" data-t="msg-loading" aria-busy="true"><div class="in-skel"></div><div class="in-skel"></div><div class="in-skel"></div><div class="in-skel"></div></div>';
+ else if(o.err)body=msg('error','msg-error','Could not read your structures','ESI refused the structure list: the character is not a Station_Manager or Director of the owning corporation. Your profiles stay as they are; edit them by hand.',btn('Try again','refresh'));
+ else if(o.exp||o.imp||o.corp||o.used)body='<div class="in-fsplit">'+list(o.exp=='one'?sel:'',o)+side()+'</div>';
+ else if(o.noOpen)body='<div class="in-fsplit">'+list('',o)+'<div></div></div>';
+ else{
+  var ed=editor(p,o);
+  if(o.dlg)ed='<div class="in-stack"><div class="in-under" aria-hidden="true">'+ed+'</div>'+dlg(o.dlg)+'</div>';
+  body='<div class="in-fsplit">'+list(o.fresh?'':sel,o)+'<div>'+ed+'</div></div>'}
+ if(o.list)body='<div class="in-fsplit">'+list(sel)+'<div class="in-fed"><h3>'+p.name+'</h3><p class="in-note">Select a profile to edit it. '+(o.listnote||'')+'</p>'+results(p,o)+'</div></div>';
+ return root(b+body,o)}
+var NEW=[
+ ['Rig picker, slot 2','Slot 2 is open: the list holds only the rigs that fit the hull rig size (the Azbel takes L-set).',{sel:'f3',picker:1}],
+ ['Tax and cost index filled','Facility tax, activity tax and a cost-index override. A system has one index per activity, so the override is shared by every profile there.',{sel:'f3',filled:1,dirty:1}],
+ ['Prefill prompt, optional scope','Reading a structure by its Structure ID needs esi-universe.read_structures.v1, which is optional. Allow asks for it; Fill by hand skips it.',{sel:'f3',prefill:'ask',fresh:1,sid:'1000000000008'}],
+ ['Prefill declined or forbidden','The scope was declined (Fill by hand), or ESI forbade the structure: a note, and the profile is filled by hand.',{sel:'f3',prefill:'denied'}],
+ ['Prefill done','Type and system came from ESI; the structure name is shown live and never stored.',{sel:'f1',src:'esi',prefill:'done'}],
+ ['Prefill prompt, unsaved edits','The open profile has unsaved edits. The host reloads Industry on Allow, so the prompt says to save first.',{sel:'f3',prefill:'ask',dirty:1}],
+ ['Prefill, login without the scope','The character\'s login does not carry the scope yet: re-authorise in Settings > Characters, then refresh. A note, no button.',{sel:'f3',prefill:'reauth'}],
+ ['Prefill done, live name','The read gave the structure name: it leads the note, shown live and never stored.',{sel:'f1',src:'esi',prefill:'done',named:'Home - Forge'}],
+ ['Structure read failed','ESI answered the structure read with anything other than 200 or 403: an error under the results; the profile stays as it is.',{sel:'f1',readErr:1}],
+ ['NPC station profile','Kind npc: a Station field takes the place of Structure type and Structure ID. The engine needs a structure type, so no bonuses are shown.',{sel:'f4',npc:1}],
+ ['Leave confirm, never-saved profile','Leaving a new profile with typed fields asks first, with the delete-dialog hooks: Keep editing stays, Discard moves on.',{fresh:1,label:'Home Azbel',dirty:1,dlg:'leave'}]
+];
+var B=[
+ ['List, 3 profiles','Sotiyo for manufacturing, Tatara for reactions, Azbel as a spare; each row shows its source and its bonuses.',{list:1,listnote:'Three profiles, two read from ESI.'}],
+ ['Editor, manual','Every field is Manual; nothing is read from ESI.',{sel:'f3'}],
+ ['Editor, ESI-prefilled','Type, system and security carry an ESI chip; the age of the structure read sits under the title. This read fills no rigs and no tax.',{sel:'f1',src:'esi',sovOk:1}],
+ ['Tatara, reaction time','The Tatara row Reactions shows the x0.75 reaction time with the note: not yet confirmed in game (UNVERIFIED, spec line 360).',{sel:'f2',src:'esi'}],
+ ['rig_overlap message','Two L rigs of different groups (43716 and 43709) that apply to the Expedition Command Ship group: Industry multiplies them by default and warns. UNVERIFIED in game; the message says so. Unsaved change.',{sel:'f3',overlap:1,dirty:1,res:{me:'−9.1%',te:'−73.1%'}}],
+ ['Supercapital rule message','The Azbel has no Standup Supercapital Shipyard I: it cannot build an Avatar. The same rule blocks Next in the Wizard.',{sel:'f3',supercap:1}],
+ ['Sov-upgrade confirmation','ESI does not show the Supercapital Construction Facilities upgrade (81623), so the user confirms it.',{sel:'f1',src:'esi',dlg:'sov',dirty:1}],
+ ['Unsaved change','Save and Discard are enabled; the chip and the footer say what is pending.',{sel:'f1',src:'esi',sovOk:1,dirty:1}],
+ ['Delete confirm','Deleting asks first; plans keep their numbers until planned again.',{sel:'f3',dlg:'del'}],
+ ['Empty','No profile saved: the plan uses the default facility per activity from Settings.',{empty:1}],
+ ['Loading','The host is reading structures; skeleton rows.',{loading:1}],
+ ['Error','ESI refused the structure list; profiles stay editable by hand.',{err:1}],
+ ['Narrow pane (420 px)','The list stacks above the editor; the fields fold to one column.',{sel:'f1',src:'esi',sovOk:1,w:'420px'}],
+ ['Light theme','',{sel:'f1',src:'esi',sovOk:1,t:'light'}]
+];
+NEW.forEach(function(b){B.push(b)});
+(function(){var b=B[4],o={};for(var k in b[2])o[k]=b[2][k];o.t='light';B.push([b[0]+' (light)','',o])})();
+NEW.forEach(function(b){var o={};for(var k in b[2])o[k]=b[2][k];o.t='light';B.push([b[0]+' (light)','',o])});
+/* ===== M7 states (T3.0, 2026-12-05). Wrappers only: every frame above renders byte-identical; a frame opts in with o.m7. ===== */
+var M7={inj:'',tools:'',ages:null};
+var bar0=bar;bar=function(t,s,tl){var x=bar0(t,s,(tl||'')+M7.tools)+M7.inj;M7.inj='';M7.tools='';return x};
+var ages0=ages;ages=function(j,s){if(M7.ages){var x=M7.ages;M7.ages=null;return x}return ages0(j,s)};
+var RENDER0=RENDER;RENDER=function(o){if(!o.m7)return RENDER0(o);var m=o.m7;M7.inj=m.inj||'';M7.tools=m.tools||'';M7.ages=m.ages||null;
+ var h=m.own?m.own(o):RENDER0(o);M7.inj='';M7.tools='';M7.ages=null;if(m.box)h=m7ovl(h,m.box);if(m.tail)h=h.replace(FC,function(){return m.tail+FC});return h};
+function m7note(k,t,title,text,acts,more){return '<div class="in-notice" role="status" data-t="'+t+'"'+(k?' data-k="'+k+'"':'')+'>'+ic(k?'alert':'clock')+'<div><b>'+title+'</b><span>'+text+'</span>'+(more||'')+'</div>'+(acts?'<span class="in-nact">'+acts+'</span>':'')+'</div>'}
+function m7ovl(h,box){return h.replace(SPRITE,function(){return SPRITE+'<div class="in-ovl"><div class="in-ovl-under" aria-hidden="true" inert>'}).replace(FC,function(){return '</div>'+box+'</div>'+FC})}
+function m7age(list){var old=list.some(function(a){return a[3]});return '<div class="in-agesum" data-t="age-combined"'+(old?' data-old="1"':'')+'>'+(old?ic('alert')+'<b>Some data is old</b>':'')+list.map(function(a){return '<span class="in-agesrc" data-t="age-src" data-id="'+a[0]+'"'+(a[3]?' data-old="1"':'')+'>'+a[1]+' <small>(read every '+a[2]+')</small></span>'}).join('')+'</div>'}
+var M7AGE=[['jobs','Jobs 14 min ago','5 min',1],['stock','Stock 38 min ago','60 min',0]];
+M7.rebase=function(){return m7note('','rebaseline-notice','Plan recomputed for tracking','Revision 1 was saved by an earlier Industry that kept no tracking basis. On first open it was recomputed once: jobs already paired stay linked, the rest is planned from today\'s free stock. It is saved as revision 2, based on revision 1, which is kept unchanged.',btn('Got it','rebaseline-dismiss'),'<span class="in-ms" data-t="rebaseline-risk">Check: Capital Armor Plates job 8841311 started before the stock read and is not paired yet; it shows under Is this your job?</span>')};
+M7.rebaseSkip=function(){return m7note('warn','rebaseline-notice','Plan not recomputed: stock is not readable','Revision 1 has no tracking basis and stock could not be read, so nothing was recomputed and nothing was written. Tracking uses the live plan until stock is readable; the recompute runs on the next open.','','').replace('data-t="rebaseline-notice"','data-t="rebaseline-notice" data-s="skipped"')};
+M7.offer=function(){return m7note('','recompute-offer','A newer engine and SDE are available','Revision 2 keeps the versions it was planned with. Recompute plan writes revision 3 with the new ones; revision 2 stays as it is. Nothing happens until you start it.',btn('Recompute plan','recompute',{pri:1})+btn('Not now','recompute-later'),'<span class="in-vers" data-t="recompute-versions">engine 2.1.0 → 2.2.0 · SDE 3021445 → 3058102</span>')};
+M7.official=function(view){return m7note('bad','official-install','Needs the official install','Assets does not answer a copy of EVE-Cyno run from a developer folder; the host returns <code>not_permitted</code>. Install the signed build to read stock.',btn('How to install','official-help'),'<span class="in-ms" data-t="official-scope">'+view+'</span>')};
+M7.basis=function(){return m7note('warn','basis-missing','No tracking basis stored','Revision 2 has no stored basis, so tracking compares against the live plan: done counts can shift when stock changes. Re-plan writes revision 3 with a basis.',btn('Re-plan','replan',{pri:1}))};
+M7.FACTS=[['job_linked','ESI job 8841305 is linked to the Capital Propulsion Engine step, but revision 3 plans 30 runs, not 32.'],['correction','Your correction "40 plates already in stock" no longer matches: revision 3 builds the plates from Mexallon.'],['step_done_manual','Haul Tritanium is marked done, but revision 3 moves 1.2M m³ fewer.'],['delivered_seen','3 delivered Capital Armor Plates jobs belong to a part revision 3 buys instead.']];
+M7.replan=function(){return m7note('warn','replan-facts','Re-plan? 4 recorded facts no longer fit','Capital Propulsion Engine Blueprint is now ME 8. Revision 3 would change these steps; the facts stay in the log and are marked fact_ignored on revision 3.',btn('Re-plan','replan',{pri:1})+btn('Keep revision 2','replan-later'),'<ul class="in-facts">'+M7.FACTS.map(function(f){return '<li data-t="replan-fact" data-k="'+f[0]+'"><span class="in-mono">'+f[0]+'</span> · '+f[1]+'</li>'}).join('')+'</ul>')};
+M7.ASK={
+ several:['Several ESI jobs fit','Two ESI jobs match the step on product, runs and facility. Pick the one that is yours.',[['8841311','Capital Armor Plates × 40 runs','Sotiyo Home Forge · Pilot A · started Dec 4 21:12'],['8841320','Capital Armor Plates × 40 runs','Sotiyo Home Forge · Pilot B · started Dec 4 21:40']]],
+ other_runs:['Run count differs','The ESI job makes the right product at the right place, but with 30 runs; the plan says 32.',[['8841305','Capital Propulsion Engine × 30 runs','Sotiyo Home Forge · Pilot B · plan: 32 runs']]],
+ facility_unknown:['Facility has no profile','The ESI job runs in structure 1000000000009, which has no facility profile, so the plan cannot tell if it is the planned place.',[['8841412','Capital Armor Plates × 40 runs','structure 1000000000009 · Pilot A · plan: Sotiyo Home Forge']]]};
+M7.ask=function(r){var a=M7.ASK[r];return '<div class="in-box" data-t="ask-dialog" data-reason="'+r+'" role="dialog" aria-modal="true" aria-label="Which ESI job is this step?"><h3>Which ESI job is this step?</h3><span>Capital '+(r=='other_runs'?'Propulsion Engine':'Armor Plates')+' · Start · Sotiyo Home Forge</span>'
+ +'<p class="in-why" data-t="ask-reason"><span class="in-chip" data-t="ask-reason-code" data-s="warn">'+r+'</span><span><b>'+a[0]+'.</b> '+a[1]+'</span></p>'
+ +'<div class="in-cands" role="list">'+a[2].map(function(c){return '<div class="in-cand" role="listitem" data-t="ask-candidate" data-id="'+c[0]+'"><span><span class="in-name">Job '+c[0]+' · '+c[1]+'</span><span class="in-ms">'+c[2]+'</span></span><button class="in-btn" data-t="job-confirm" data-id="'+c[0]+'" aria-label="Link job '+c[0]+'">This one</button></div>'}).join('')
+ +'<div class="in-cand" role="listitem" data-t="ask-candidate" data-none="1"><span><span class="in-name">None of these</span><span class="in-ms">The step stays unpaired and nothing is written.</span></span><button class="in-btn" data-t="job-reject">None of these</button></div></div>'
+ +'<p class="in-note">Sorted by ESI job id. This one links the job (job_linked); None of these writes nothing.</p><div class="in-bact">'+btn('Ask later','ask-later')+'</div></div>'};
+M7.nostock=function(){return ages0({t:'4 min ago'},{t:'not read',old:1}).replace('Stock read not read','Stock not read')};
+M7.L=function(B,list){list.forEach(function(b){B.push(b)});list.forEach(function(b){var o={};for(var k in b[2])o[k]=b[2][k];o.t='light';B.push([b[0]+' (light)','',o])})};
+var rigs0=rigs;rigs=function(p,o){var h=rigs0(p,o);if(!M7.rigrm)return h;return h.replace(/<div class="in-rig" data-t="rig-slot" data-id="(\d)">([\s\S]*?)<button class="in-btn">Change<\/button>/g,function(m,n){return m+'<button class="in-btn" data-t="rig-remove" data-bad="1" data-id="'+n+'" aria-label="Remove the rig in slot '+n+'">Remove</button>'})};
+M7.rm=function(o){M7.rigrm=1;var h=RENDER0(o);M7.rigrm=0;return h};
+M7.FOC=' style="outline:2px solid var(--in-own);outline-offset:1px"';
+M7.ask=function(n,foc){return function(o){return M7.rm(o).replace(new RegExp('<button class="in-btn" data-t="rig-remove" data-bad="1" data-id="'+n+'" aria-label="Remove the rig in slot '+n+'">Remove</button>'),function(){return '<span class="in-nact" role="group" data-t="rig-remove-confirm" data-id="'+n+'" aria-label="Remove the rig in slot '+n+'?"><span class="in-dim">Remove this rig?</span><button class="in-btn" data-t="rig-remove-yes" data-bad="1" data-id="'+n+'"'+(foc?M7.FOC:'')+'>Remove</button><button class="in-btn" data-t="rig-remove-keep" data-id="'+n+'">Keep</button></span>'})}};
+M7.L(B,[
+ ['M7 · Remove rig','Each fitted slot has Remove next to Change. Remove empties the slot as an unsaved change.',{sel:'f3',m7:{own:M7.rm}}],
+ ['M7 · Rig removed, unsaved','Slot 1 is empty again; the bonuses already show the Azbel without the rig. Save keeps it, Discard puts the rig back.',{sel:'f3',dirty:1,m7:{own:function(o){var f=PROF.f3,r=f.rigs,g=f.g;f.rigs=[];f.g={};var h=RENDER0(o);f.rigs=r;f.g=g;return h.replace('<p class="in-note">Rigs are picked by hand, not read from ESI.</p>',function(){return '<p class="in-note" data-t="rig-removed" role="status">Removed from slot 1: '+RIGN['37174']+' (37174). Save to keep the change.</p>'})}}}],
+ ['M7 · Remove rig, confirm','Remove asks first, in the slot row: Remove empties the slot (an unsaved change, Save or Discard still decide), Keep or Esc closes the question.',{sel:'f3',m7:{own:M7.ask(1)}}],
+ ['M7 · Remove rig, confirm, keyboard focus','The question takes focus on its Remove button (the 2 px own-colour outline of .in :focus-visible, drawn inline here); Tab reaches Keep, Esc returns focus to the slot\'s Remove.',{sel:'f3',m7:{own:M7.ask(1,1)}}],
+ ['M7 · Remove rig on rig_overlap','The quickest fix for an overlap: remove one of the two rigs.',{sel:'f3',overlap:1,dirty:1,res:{me:'−9.1%',te:'−73.1%'},m7:{own:M7.rm}}]
+]);
+M7.L(B,[
+ ['Fix · Kind and structure type by name','Kind is a two-choice control; the structure type is chosen by name; the Structure ID is an optional number (a text field with a numeric keyboard) with its help line.',{sel:'f3'}],
+ ['Fix · New profile, nothing chosen','No kind-specific value yet: the type list shows its placeholder and the system field is a search.',{fresh:1}],
+ ['Fix · System search, results','Typing a name lists the matching systems with their security class; Choose sets the system and the security.',{sel:'f3',search:'am',dirty:1}],
+ ['Fix · System search, no match','',{sel:'f3',search:'qqq',nohit:1}],
+ ['Fix · System picked','The field shows the name of the picked system, never its id.',{sel:'f3',dirty:1}],
+ ['Fix · NPC station by name','The station is chosen by name from the stations ESI lists in the system.',{sel:'f4',npc:1}],
+ ['Fix · NPC station, reading stations','',{sel:'f4',npc:1,stations:'reading',reading:1}],
+ ['Fix · NPC station, read failed','Every station read failed: it says so and offers Try again. It never says the system has no NPC station.',{sel:'f4',npc:1,stations:'error'}],
+ ['Fix · NPC station, system without a station','',{sel:'f3',npc:1,stations:'none',m7:{own:function(o){var f=PROF.f3,k=f.kind;f.kind='npc';var h=RENDER0(o);f.kind=k;return h}}}],
+ ['Fix · NPC station, no system yet','',{fresh:1,kind:'npc'}],
+ ['Fix · Refresh, no profile open','The button is off and the bar says why.',{noOpen:1}],
+ ['Fix · Refresh, profile with no system','Nothing is read; an alert directly under the title names the missing system.',{fresh:1,label:'Home Azbel',dirty:1,noSystem:1}],
+ ['Fix · Refresh, reading','While the read runs the button says so and is off.',{sel:'f1',src:'esi',sovOk:1,reading:1}],
+ ['Fix · Export one profile','The code is read-only; Select all selects it, then Ctrl+C copies it.',{sel:'f1',exp:'one'}],
+ ['Fix · Export all profiles','',{exp:'all'}],
+ ['Fix · Export without the structure ID','The checkbox leaves the structure ID out of the code.',{sel:'f1',exp:'one',noId:1}],
+ ['Fix · Import, empty field','',{imp:'empty'}],
+ ['Fix · Import, preview','Each profile in the code is listed before anything is written.',{imp:'preview'}],
+ ['Fix · Import, refused code','One message; nothing is saved and Import stays off.',{imp:'error'}],
+ ['Fix · Import with no profiles yet','Import is reachable from the empty state.',{empty:1,imp:'preview'}],
+ ['Fix · Narrow pane (420 px), system search','',{sel:'f3',search:'am',w:'420px'}],
+ ['Fix · Narrow pane (420 px), import preview','',{imp:'preview',w:'420px'}]
+]);
+M7.L(B,[
+ ['R2 · Stored type not in the catalog','ESI filled a Fortizar. It stays as one extra selected option, marked; no bonuses are shown. No tax is set, so one line says 0% is assumed.',{sel:'f5',extra:['f5'],src:'esi'}],
+ ['R2 · Wormhole system, typed ID','A wormhole system is typed by its ID and counts as Null-sec.',{sel:'f3',search:'31000123',hits:[['31000123','Wormhole system 31000123','Null-sec']],dirty:1}],
+ ['R2 · Import, every refusal','The board lists all ten; the plugin shows the one that applies.',{imp:'errors'}],
+ ['R2 · NPC station, read in part','Some station reads failed: the list holds the rest and a note says so.',{sel:'f4',npc:1,stations:'partial'}],
+ ['R2 · NPC station, ESI chip','The station source chip is ESI or Manual.',{sel:'f4',npc:1,stnSrc:'esi'}],
+ ['R2 · Export with unsaved changes','The code holds the saved profile. Refresh says to close the export.',{sel:'f1',exp:'one',dirty:1}],
+ ['R2 · More than 50 profiles','The list holds 51 profiles (three drawn). Export all is off and says why.',{noOpen:1,many:1}],
+ ['R2 · Empty, with the ESI actions','',{empty:1}],
+ ['R2 · Corporation import, scope prompt','Both optional scopes are asked when Import from corporation is pressed.',{corp:'ask'}],
+ ['R2 · Corporation import, refused','',{corp:'refused'}],
+ ['R2 · Corporation import, reading','The pages are counted; the import button is off.',{corp:'reading'}],
+ ['R2 · Corporation import, result','',{corp:'done'}],
+ ['R2 · Corporation import, no Station Manager role','ESI answered 403 on the structure list.',{corp:'norole'}],
+ ['R2 · Corporation import, no Director role','ESI answered 403 on the assets: the profiles are still made.',{corp:'nodirector'}],
+ ['R2 · Corporation import, no structures','',{corp:'none'}],
+ ['R2 · Corporation import, partial read','',{corp:'partial'}],
+ ['R2 · Corporation import, from the empty state','',{empty:1,corp:'done'}],
+ ['R2 · Used structures, scope prompt','',{used:'ask'}],
+ ['R2 · Used structures, refused','',{used:'refused'}],
+ ['R2 · Used structures, reading','',{used:'reading'}],
+ ['R2 · Used structures, pick list','A structure that is already a profile has Add off.',{used:'list'}],
+ ['R2 · Used structures, nothing found','',{used:'none'}],
+ ['R2 · Used structures, some not readable','',{used:'some'}],
+ ['R2 · Profile from the corporation import','Rigs carry the ESI chip.',{sel:'f3',src:'esi',rigSrc:'esi'}],
+ ['R2 · Profile added from the structures you used','No rigs and no services were read. The rig and tax controls stay.',{sel:'f6',extra:['f6'],src:'esi'}],
+ ['R2 · Narrow pane (420 px), corporation import result','',{corp:'done',w:'420px'}],
+ ['R2 · Narrow pane (420 px), used structures','',{used:'some',w:'420px'}]
+]);
+M7.L(B,[
+ ['R3 · Corporation import, prompt with unsaved edits','The warning says to press Not now and save first.',{corp:'ask',dirty:1}],
+ ['R3 · Used structures, prompt with unsaved edits','',{used:'ask',dirty:1}],
+ ['R3 · Corporation import, one permission left','Only the scopes not yet granted are listed.',{corp:'ask',have:'structures'}],
+ ['R3 · After Allow, Industry reloaded','The host restarts the page, so Industry shows the list with no message. The prompt said to press Import from corporation again.',{noOpen:1}],
+ ['R3 · Corporation import, could not ask','',{corp:'askfail'}],
+ ['R3 · Corporation import, login without the scope','',{corp:'reauth'}],
+ ['R3 · Corporation import, no character','',{corp:'signedout'}],
+ ['R3 · Corporation import, NPC corporation','',{corp:'npc'}],
+ ['R3 · Corporation import, structure list failed','Any failure but 403: Try again.',{corp:'failed'}],
+ ['R3 · Corporation import, corporation data off','The profiles are made; rigs are not read, services come from the structure list.',{corp:'dataoff'}],
+ ['R3 · Corporation import, assets stopped partway','No rigs or services are changed; the structure fields are written.',{corp:'pagefail'}],
+ ['R3 · Corporation import, rows skipped','',{corp:'skipped'}],
+ ['R3 · Corporation import, stopped by ESI','Rate limit or pause: what was merged stays.',{corp:'stopped'}],
+ ['R3 · Corporation import, several corporations','Each line and row names its corporation; the outcomes differ.',{corp:'multi'}],
+ ['R3 · Used structures, could not ask','',{used:'askfail'}],
+ ['R3 · Used structures, read 15 more','At most 15 structures are read per press.',{used:'more'}],
+ ['R3 · Used structures, sharing off in Assets','',{used:'sharing-off'}],
+ ['R3 · Used structures, not the official install','',{used:'not-official'}],
+ ['R3 · Used structures, jobs not read yet','',{used:'no-data'}],
+ ['R3 · Used structures, jobs read failed','The line is a sample of what Assets answers.',{used:'failed'}],
+ ['R3 · Imported profile without the Director role','Services came from the structure list; the rigs line says why they are missing.',{sel:'f1',src:'esi',svcSrc:'esi'}],
+ ['R3 · Narrow pane (420 px), several corporations','',{corp:'multi',w:'420px'}]
+]);
+M7.L(B,[
+ ['R4 · Corporation import, assets permission declined','Structures are imported; no rigs are read.',{corp:'noassets'}],
+ ['R4 · Profile whose rigs are yours','No not-read line once the rigs are the user\'s.',{sel:'f3',src:'esi',rigSrc:'user'}],
+ ['R4 · Profile that cannot be shared','Export is off; the reason sits under the save bar.',{sel:'f7',extra:['f7'],unshare:1}],
+ ['R4 · Export all off, one profile cannot be shared','',{sel:'f1',extra:['f7'],badShare:1}],
+ ['R4 · Export failed','',{exp:'all',expFail:1}],
+ ['R4 · Import off, catalog not loaded','',{noOpen:1,nocat:1}],
+ ['R4 · Import off, catalog not loaded, no profiles','',{empty:1,nocat:1}],
+ ['R4 · Import, write failed','The preview stays and Import can be pressed again.',{imp:'writefail'}],
+ ['R4 · Import, write failed and a profile was left','',{imp:'writeleft'}],
+ ['R4 · Import preview, security class differs from the systems list','',{imp:'preview',mismatch:1}]
+]);
+M7.L(B,[
+ ['R5 · No rigs, and the empty slots are yours','The user emptied the rigs: no not-read line.',{sel:'f1',src:'esi',rigSrc:'user'}],
+ ['R5 · Save refused, invisible character in the label','The label field is marked invalid; the draft stays unsaved.',{sel:'f3',dirty:1,saveErr:'invisible'}],
+ ['R5 · Save refused, blank label','',{sel:'f3',dirty:1,saveErr:'blank'}],
+ ['R5 · Save refused, label too long','',{sel:'f3',dirty:1,saveErr:'length'}],
+ ['R5 · Save refused, label with white space at an end','',{sel:'f3',dirty:1,saveErr:'padded'}],
+ ['R6 · System search with name hits, no wormhole note','The wormhole note shows only when a search has no hits, or the text is digits, or J followed by digits.',{sel:'f3',search:'jit',hits:[['30000142','Jita','High-sec']],dirty:1}]
+]);
+/* ===== D1 (2026-12-11, Industry UX batch): frames F1 (delete profiles) and F2 (NPC editor). Wrappers only: no CSS added, every frame above renders byte-identical. ===== */
+var D1={};
+D1.rows=function(h,picked){return h.replace(/<div class="in-prof" data-t="profile-row" data-id="(\w+)"([^>]*)>([\s\S]*?)<div class="in-wchips">([\s\S]*?)<\/div><\/div>/g,function(m,id,a,mid,chips){var nm=PROF[id].name,on=picked.indexOf(id)>=0;
+ var cb=chk('profile-select',id,'',on).replace('role="checkbox"','role="checkbox" tabindex="0" aria-label="Select '+nm+'"');
+ var del=btn('<svg class="in-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>','profile-delete',{bad:1,id:id}).replace('data-t="profile-delete"','data-t="profile-delete" aria-label="Delete '+nm+'" title="Delete" style="position:absolute;top:8px;right:12px;margin:0;width:22px;height:22px;padding:0;justify-content:center"');
+ return '<div class="in-prof" data-t="profile-row" data-id="'+id+'"'+a+' style="position:relative">'+mid+del+'<div class="in-wchips">'+cb+chips+'</div></div>'})};
+D1.tools=function(h,n,corp){return h.replace('<div class="in-flact">',function(){return '<div class="in-flact" data-t="delete-tools">'+btn('Delete selected ('+n+')','delete-selected',{bad:1,dis:!n})+btn('Delete imported structures ('+corp+')','delete-corp',{bad:1,dis:!corp})+'<p class="in-note" data-t="delete-help">Delete removes profiles from this computer. Plans keep their numbers until you plan them again.</p>'})};
+D1.list=function(o,ids,picked,corp){var oo={};for(var k in o)oo[k]=k=='m7'?null:o[k];oo.m7=0;var old=ORDER;ORDER=ids;var h=RENDER0(oo);ORDER=old;return D1.tools(D1.rows(h,picked),picked.length,corp)};
+D1.ALL=['f1','f2','f3','f5','f6'];
+D1.pick=['f3','f5','f6'];
+D1.box=function(){var nm=D1.pick.map(function(id){return '<li data-t="delete-name" data-id="'+id+'">'+PROF[id].name+'</li>'}).join('');
+ return '<div class="in-box" data-t="delete-dialog" data-k="bad" role="alertdialog" aria-modal="true" aria-label="Delete 3 profiles"><h3>Delete 3 profiles?</h3><p class="in-note" data-t="delete-count">3 of 5 profiles will be removed from this computer. Plans that use them keep their numbers until you plan them again, and then pick another facility.</p><ul class="in-facts" data-t="delete-names">'+nm+'</ul><div class="in-bact">'+btn('Keep it','delete-cancel')+btn('Delete 3 profiles','delete-confirm',{bad:1})+'</div></div>'};
+D1.npc=function(o){var ts=['tax','acttax'],S=[svcs,rigs,results];svcs=function(){return ''};rigs=function(){return ''};results=function(){return ''};var h;try{h=RENDER0(o)}finally{svcs=S[0];rigs=S[1];results=S[2]}
+ ts.forEach(function(id){h=h.replace(new RegExp('<div class="in-field" data-t="field" data-id="'+id+'">[\\s\\S]*?</div>'),'')});
+ h=D1.tools(D1.rows(h,[]),0,2);
+ return h.replace(/<div class="in-fsec"><span class="in-lab">Resulting bonuses[\s\S]*?<\/p><\/div>/,function(){return '<div class="in-fsec" data-t="npc-facts"><span class="in-lab">NPC station</span><p class="in-note">NPC station: no rigs, no structure bonus, facility tax 0.25% (set by the game). The system cost index still applies; set an override above if you need one.</p></div>'})};
+M7.L(B,[
+ ['D1 · F1a Delete profiles, rows and toolbar','Every row has a checkbox (profile-select) and Delete (profile-delete, +data-id; a trash icon button at the right edge of the name line, the same place in every row). The toolbar holds Delete selected (N) and Delete imported structures (N): the four ESI-read profiles. Three rows are ticked.',{list:1,extra:['f5','f6'],listnote:'Five profiles, three ticked.',m7:{own:function(o){return D1.list(o,D1.ALL,D1.pick,4)}}}],
+ ['D1 · F1a Delete profiles, nothing ticked','Delete selected is off with a count of 0; Delete imported structures stays on.',{list:1,extra:['f5','f6'],listnote:'Five profiles, none ticked.',m7:{own:function(o){return D1.list(o,D1.ALL,[],4)}}}],
+ ['D1 · F1b Delete confirm','The same dialog hooks as the single delete, with a count line and the names to be deleted. Keep it is the safe button.',{list:1,extra:['f5','f6'],listnote:'Five profiles, three ticked.',m7:{own:function(o){return m7ovl(D1.list(o,D1.ALL,D1.pick,4),D1.box())}}}],
+ ['D1 · F1c Deleted, undo','The list after the delete: a notice with Undo (delete-undo). Undo puts the three profiles back, unchanged, until the user leaves Facilities or edits another profile.',{list:1,listnote:'Two profiles left.',m7:{own:function(o){var h=D1.list(o,['f1','f2'],[],2);M7.inj='';return h.replace(/(<div class="in-bar" data-t="bar">[\s\S]*?<\/div><\/div>)/,function(m){return m+m7note('','delete-notice','3 profiles deleted','Azbel Home Alpha, Fortizar Home Keep and Raitaru Home Visitor were removed from this computer.',btn('Undo','delete-undo',{pri:1}))})}}}],
+ ['D1 · F2 NPC station editor','An NPC station has no rigs, no services and no tax inputs: the game sets them. The editor shows the fixed npc-facts block instead and keeps the optional cost index override (index-field), as the structure editor has it.',{sel:'f4',npc:1,m7:{own:D1.npc}}]
+]);
+page('Industry: Facilities','Facility profiles: manual first, prefilled from ESI for Station Managers and Directors. Sample data only; structure, service and rig names are real SDE types.',B);
+
+</script></body></html>

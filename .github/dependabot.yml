@@ -1,0 +1,54 @@
+# Dependabot version updates: one grouped PR per ecosystem and directory each month.
+# Security alerts are on in the repository settings; security update PRs stay off (fixes are made
+# and merged locally). Merge every PR locally after the desktop gate, never in the web UI.
+version: 2
+updates:
+  # The app: Electron, electron-builder, TypeScript and the host's runtime packages.
+  - package-ecosystem: "npm"
+    directory: "/host"
+    schedule:
+      interval: "monthly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    groups:
+      host-minor-and-patch:
+        update-types: ["minor", "patch"]
+        # Every Electron bump needs the --perf budgets measured again: its own PR.
+        exclude-patterns: ["electron"]
+
+  # The measurement tool behind the --perf tier.
+  - package-ecosystem: "npm"
+    directory: "/tools/measure"
+    schedule:
+      interval: "monthly"
+      day: "monday"
+    open-pull-requests-limit: 2
+    groups:
+      measure-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # cynod and the SDE pack tool.
+  - package-ecosystem: "gomod"
+    directories: ["/cynod", "/cynod/tools/sdepack"]
+    schedule:
+      interval: "monthly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    ignore:
+      # Moved by hand with the release checklist: both go.mod files and the appraise fixture's
+      # _source.version change together (docs/release-checklist.md, "Gates").
+      - dependency-name: "eve-cyno.dev/go/data"
+    groups:
+      go-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # Actions in .github/workflows (pinned by commit SHA; every update type in one PR).
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      day: "monday"
+    open-pull-requests-limit: 2
+    groups:
+      github-actions:
+        patterns: ["*"]

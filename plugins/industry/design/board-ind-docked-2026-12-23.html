@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<!--
+Board for IND-DOCKED (Industry 0.7.2 and, for the Tree and Raw materials views, 0.7.3), 2026-12-23, published to the design Artifact.
+Base pages (markup and CSS copied byte for byte where a part already exists): plugin-industry-prices.html, plugin-industry-facilities.html, plugin-industry-wizard.html.
+Only the new parts are drawn; the rest of each page is unchanged.
+New hooks: mm-docked-pick mm-docked-character mm-docked-read mm-docked-state(data-s idle reading structure station in-space name-unreadable no-scope no-token-scope declined failed ask-failed) mm-docked-use mm-docked-allow; docked-block structure-docked station-docked structure-docked-note station-docked-note docked-character docked-allow docked-cancel; product-rows product-row prod-* product-compare; bp-missing-note buy-all-missing bp-none bp-owned; pilot-count pilot-select-all pilot-select-none pilot-order pilots.
+New classes: in-docked in-w12 in-pilot-head in-pilot-order in-pilots; new data-s values on in-mmstate; in-ask2[data-k="ok"].
+Board only (not ported): bd-*, [data-bd-theme], [data-bd-fix].
+Sample data: Pilot A to O and Example Keepstar are invented; no real character or structure names.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industry plugin: IND-DOCKED board</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.in{--in-fs:13px;--in-ok-ink:var(--in-ok);--in-warn-ink:var(--in-warn);--in-bad-ink:var(--in-bad);--in-own-ink:var(--in-own);--in-pri-ink:var(--in-window);
+  position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:auto;box-sizing:border-box;container-type:inline-size;
+  background:var(--in-bg);color:var(--in-text);font:var(--in-fs)/1.4 var(--in-font-body);border:1px solid var(--in-line);border-radius:var(--in-radius)}
+.in[data-scheme="light"]{--in-ok-ink:color-mix(in srgb,var(--in-ok) 40%,var(--in-text));--in-warn-ink:color-mix(in srgb,var(--in-warn) 30%,var(--in-text));--in-bad-ink:color-mix(in srgb,var(--in-bad) 85%,var(--in-text));--in-own-ink:color-mix(in srgb,var(--in-own) 35%,var(--in-text));--in-pri-ink:var(--in-surface)}
+.in[data-scheme="light"][data-bad-ink="peach"]{--in-bad-ink:color-mix(in srgb,var(--in-bad) 42%,var(--in-text))}
+.in *,.in *::before,.in *::after{box-sizing:border-box}
+.in button,.in input,.in select{font:inherit;color:inherit}
+.in button{cursor:pointer}
+.in :focus-visible{outline:2px solid var(--in-own-ink);outline-offset:1px}
+.in-sprite{position:absolute;width:0;height:0}
+.in-ico{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.in-sub{font:400 12px/1.3 var(--in-font-mono);color:var(--in-text-muted)}
+.in-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-bg);color:var(--in-text-muted);white-space:nowrap}
+.in-btn:hover{color:var(--in-text);border-color:var(--in-text-dim)}
+.in-btn:disabled,.in-btn[aria-disabled="true"]{opacity:.45;cursor:default}
+.in-btn[data-pri="1"]{background:var(--in-own);border-color:var(--in-own);color:var(--in-pri-ink);font-weight:600}
+.in-btn[data-bad="1"]{color:var(--in-bad-ink);border-color:var(--in-bad)}
+.in-seg{display:inline-flex;height:28px;border:1px solid var(--in-line);border-radius:var(--in-radius);overflow:hidden}
+.in-seg button{padding:0 10px;border:0;background:var(--in-bg);color:var(--in-text-muted)}
+.in-seg button+button{border-left:1px solid var(--in-line)}
+.in-seg button[aria-pressed="true"],.in-seg button[aria-selected="true"]{background:var(--in-raised);color:var(--in-text);box-shadow:inset 0 -2px 0 var(--in-own-ink)}
+.in[data-scheme="light"] .in-btn[data-pri="1"]{background:var(--in-own-ink);border-color:var(--in-own-ink)}
+.in[data-scheme="light"] .in-row-main:hover,
+.in[data-scheme="light"] .in-hit:hover,
+.in[data-scheme="light"] .in-card:hover,
+.in[data-scheme="light"] .in-tg:hover,
+.in[data-scheme="light"] .in-step2[aria-expanded="true"],
+.in[data-scheme="light"] .in-gap,
+.in[data-scheme="light"] .in-drawer,
+.in[data-scheme="light"] .in-dtl,
+.in[data-scheme="light"] .in-grp,
+.in[data-scheme="light"] .in-tlg,
+.in[data-scheme="light"] .in-pr-tot,
+.in[data-scheme="light"] .in-stage[aria-pressed="true"],
+.in[data-scheme="light"] .in-prio li[aria-selected="true"],
+.in[data-scheme="light"] .in-prof[aria-selected="true"],
+.in[data-scheme="light"] .in-pick-row[aria-selected="true"],
+.in[data-scheme="light"] .in-toggle button[aria-pressed="true"],
+.in[data-scheme="light"] .in-seg button[aria-pressed="true"],
+.in[data-scheme="light"] .in-seg button[aria-selected="true"],
+.in[data-scheme="light"] .in-thumb,
+.in[data-scheme="light"] .in-toast,
+.in[data-scheme="light"] .in-px-tip,
+.in[data-scheme="light"] .in-box,
+.in[data-scheme="light"] .in-dlg{--in-ok-ink:var(--in-text);--in-warn-ink:var(--in-text);--in-bad-ink:var(--in-text);--in-own-ink:var(--in-text);--in-text-dim:var(--in-text-muted)}
+.in-body{display:flex;flex-direction:column;gap:12px;padding:12px;flex:1 1 auto}
+.in-lab{font:500 11px/1.2 var(--in-font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--in-text-dim)}
+.in-num{text-align:right;font:400 13px/1.3 var(--in-font-mono);font-variant-numeric:tabular-nums}
+.in-mono{font-family:var(--in-font-mono)}
+.in-dim{color:var(--in-text-dim)}
+.in-age{margin:0;font:12px/1.4 var(--in-font-mono);color:var(--in-text-muted)}
+.in-age[data-old="1"]{color:var(--in-warn-ink)}
+.in-chip{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border:1px solid var(--in-line);border-radius:10px;font:500 11px/1 var(--in-font-mono);letter-spacing:.04em;color:var(--in-text-muted);white-space:nowrap}
+.in-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--in-dot,var(--in-text-dim))}
+.in-chip[data-s="planned"]{--in-dot:var(--in-text-dim)}
+.in-chip[data-s="blocked"]{--in-dot:var(--in-bad);color:var(--in-bad-ink)}
+.in-chip[data-s="ready-to-start"]{--in-dot:var(--in-own);color:var(--in-text)}
+.in-chip[data-s="running"]{--in-dot:var(--in-ok);color:var(--in-ok-ink)}
+.in-chip[data-s="paused"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="ready"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="delivered"]{--in-dot:var(--in-ok);color:var(--in-text-muted)}
+.in-chip[data-s="cancelled"]{--in-dot:var(--in-text-dim);text-decoration:line-through;color:var(--in-text-dim)}
+.in-chip[data-s="done"]{--in-dot:var(--in-ok);color:var(--in-text-muted)}
+.in-chip[data-s="skipped"]{--in-dot:var(--in-text-dim);color:var(--in-text-dim)}
+.in-chip[data-s="warn"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="esi"]{--in-dot:var(--in-own);color:var(--in-own-ink)}
+.in-chip[data-s="manual"]{--in-dot:var(--in-text-dim)}
+.in-rows{display:flex;flex-direction:column;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-cols{display:grid;align-items:center;gap:8px;padding:0 12px}
+.in-head{padding-top:8px;padding-bottom:8px;border-bottom:1px solid var(--in-line);font:500 11px/1.2 var(--in-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--in-text-dim)}
+.in-row{border-bottom:1px solid var(--in-line)}
+.in-row:last-child{border-bottom:0}
+.in-row-main{min-height:44px}
+.in-row-main:hover{background:var(--in-raised)}
+.in-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-note{margin:0;font-size:12px;color:var(--in-text-dim)}
+.in-note[data-k="warn"]{color:var(--in-warn-ink)}
+.in-note[data-k="bad"]{color:var(--in-bad-ink)}
+.in-prog{width:100%;height:4px;background:var(--in-line);border-radius:2px;overflow:hidden}
+.in-prog i{display:block;height:100%;background:var(--in-own)}
+.in-prog[data-ok="1"] i{background:var(--in-ok)}
+@keyframes in-sh{to{background-position:-200% 0}}
+.in-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.in-input{height:28px;padding:0 8px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-bg);color:var(--in-text);min-width:0}
+.in-input[aria-invalid="true"]{border-color:var(--in-bad)}
+.in-prod{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.in-prod h3{margin:0;font:500 15px/1.3 var(--in-font-display)}
+.in-pline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;border:1px solid var(--in-line);border-left-width:3px;border-left-color:var(--in-own);border-radius:var(--in-radius);background:var(--in-surface);font-size:12px}
+.in-pline span{flex:1 1 240px}
+.in-pline .in-prog{flex:0 0 120px;width:120px}
+.in-pline[data-k="wait"],.in-pline[data-k="offline"]{border-left-color:var(--in-warn)}
+.in-pline[data-k="settled"]{border-left-color:var(--in-ok)}
+.in-prp{grid-template-columns:minmax(0,1.6fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,1.5fr);padding-top:8px;padding-bottom:8px}
+.in-prp .in-num{white-space:nowrap}
+.in-prp .in-name{font-weight:500}
+.in-pr-state{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:flex-end}
+.in-pr-note{grid-column:1/-1;margin:0;font-size:12px;color:var(--in-text-dim)}
+.in-pr-note[data-k="bad"]{color:var(--in-bad-ink)}
+.in-prp[data-s="queued"] .in-num{color:var(--in-text-dim)}
+.in-prp[data-s="failed"] .in-btn{height:24px;padding:0 8px}
+.in-pr-tot{border-top:1px solid var(--in-line);background:var(--in-raised);font-weight:600}
+.in-chip[data-s="queued"]{--in-dot:var(--in-text-dim)}
+.in-chip[data-s="fetching"]{--in-dot:var(--in-own);color:var(--in-own-ink)}
+.in-chip[data-s="estimate"]{--in-dot:var(--in-warn);color:var(--in-warn-ink)}
+.in-chip[data-s="depth"]{--in-dot:var(--in-ok);color:var(--in-ok-ink)}
+.in-chip[data-s="failed"]{--in-dot:var(--in-bad);color:var(--in-bad-ink)}
+.in-agechip{font:11px/1 var(--in-font-mono);color:var(--in-text-muted);white-space:nowrap}
+.in-agechip[data-old="1"]{color:var(--in-warn-ink)}
+@container (max-width:480px){
+.in-prp{grid-template-columns:repeat(3,minmax(0,1fr))}
+.in-prp .in-name,.in-pr-state{grid-column:1/-1;justify-content:flex-start}
+.in-prp .in-num{white-space:normal;overflow-wrap:anywhere}
+}
+.in-item{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;vertical-align:middle}
+.in-thumb{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;overflow:hidden;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-raised);color:var(--in-text-dim)}
+.in-thumb img{display:block;width:100%;height:100%}
+.in-thumb .in-ico{width:18px;height:18px}
+.in-thumb[data-s="ready"]{background:var(--in-bg)}
+.in-thumb[data-s="wait"]{border-style:dashed}
+.in-item .in-name{min-width:0}
+.in-item h3{margin:0}
+.in-pxline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:0 12px 6px 52px}
+.in-pxw{display:inline-flex;flex-direction:column;align-items:flex-start;position:relative;min-width:0}
+.in-px{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:2px 4px;border:1px solid transparent;border-radius:var(--in-radius);background:none;color:var(--in-text);font:12px/1.4 var(--in-font-mono);text-align:left;cursor:help}
+.in-px:hover{border-color:var(--in-line)}
+.in-px-v{white-space:nowrap}
+.in-px-v+.in-px-v::before{content:"·";margin-right:8px;color:var(--in-text-dim)}
+.in-px-v b{margin-right:3px;font-weight:600;color:var(--in-text-muted)}
+.in-px-v[data-s="thin"],.in-px-v[data-s="thin"] b{color:var(--in-warn-ink)}
+.in-px-v[data-s="estimate"],.in-px-v[data-s="off"],.in-px-v[data-s="empty"]{color:var(--in-text-muted)}
+.in-px-v[data-s="empty"]{white-space:normal}
+.in-px-tip{display:none;position:absolute;left:0;top:100%;z-index:5;flex-direction:column;gap:2px;width:max-content;max-width:min(340px,90vw);padding:8px 10px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-raised);color:var(--in-text);font:12px/1.5 var(--in-font-mono)}
+.in-pxw:hover .in-px-tip,.in-pxw:focus-within .in-px-tip{display:flex}
+.in-lvl{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.in-lvlh{margin-top:4px;padding-top:4px;border-top:1px solid var(--in-line);color:var(--in-text-muted)}
+.in-need{margin-top:4px;padding-top:4px;border-top:1px solid var(--in-line)}
+.in-need[data-s="thin"]{color:var(--in-warn-ink)}
+.in-mymarket{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;font-size:12px;color:var(--in-text-muted)}
+.in-mymarket select{min-width:0;max-width:320px}
+.in-mymarket select[size]{height:auto}
+.in-mm{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.in-mmstate{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--in-line);border-radius:var(--in-radius);font-size:12px;color:var(--in-text)}
+.in-mmstate[data-s="no_scope"],.in-mmstate[data-s="no_character"]{border-color:var(--in-own)}
+.in-mmstate[data-s="no_access"],.in-mmstate[data-s="gone"],.in-mmstate[data-s="too_large"]{border-color:var(--in-warn);color:var(--in-warn-ink)}
+@container (max-width:480px){
+.in-pxline{padding-left:12px}
+}
+:root{--c-void:#06080c;--c-fg:#e8eef7;--c-fg-muted:#8595b0;--c-line:#2a3a55;--f-display:"Space Grotesk",system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace}
+body{margin:0;background:var(--c-void);color:var(--c-fg);font:15px/1.5 var(--f-display)}
+.bd-wrap{max-width:1200px;margin:0 auto;padding:28px;display:flex;flex-direction:column;gap:32px}
+.bd-wrap h1{margin:0;font:500 28px/1.2 var(--f-display);letter-spacing:-.02em}
+.bd-intro{margin:6px 0 0;color:var(--c-fg-muted);max-width:70ch}
+.bd-sample{display:inline-block;margin-top:8px;padding:2px 8px;border:1px solid #ffb84d;border-radius:2px;color:#ffb84d;font:500 11px/1.6 var(--f-mono);letter-spacing:.08em;text-transform:uppercase}
+.bd-board{display:flex;flex-direction:column;gap:8px}
+.bd-board h2{margin:0;font:500 11px/1.2 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--c-fg-muted)}
+.bd-board p{margin:0;color:var(--c-fg-muted);font-size:13px}
+.bd-list{display:flex;flex-direction:column;gap:32px;width:100%}
+.bd-pane{width:var(--bd-w,100%);max-width:100%}
+[data-bd-theme="dark"]{--in-window:#080b11;--in-bg:#0b0f17;--in-surface:#121a28;--in-raised:#1b2638;--in-line:#2a3a55;--in-text:#e8eef7;--in-text-muted:#8595b0;--in-text-dim:#7e8da9;--in-ok:#6ed878;--in-warn:#ffb84d;--in-bad:#ff5b6a;--in-own:#7d8bff;--in-radius:2px;--in-font-display:"Space Grotesk",system-ui,sans-serif;--in-font-body:"Space Grotesk",system-ui,sans-serif;--in-font-mono:"JetBrains Mono",ui-monospace,monospace}
+[data-bd-theme="light"]{--in-window:#eff1f5;--in-bg:#ffffff;--in-surface:#f4f5f9;--in-raised:#e6e9ef;--in-line:#ccd0da;--in-text:#1f2330;--in-text-muted:#4c5266;--in-text-dim:#5c6378;--in-ok:#1a7f2e;--in-warn:#8f5b00;--in-bad:#c4182c;--in-own:#3a4bd6;--in-radius:2px;--in-font-display:"Space Grotesk",system-ui,sans-serif;--in-font-body:"Space Grotesk",system-ui,sans-serif;--in-font-mono:"JetBrains Mono",ui-monospace,monospace}
+.bd-pane[data-bd-fix]{max-width:none;min-height:var(--bd-h)}
+.bd-board:has(>.bd-pane[data-bd-fix]){overflow-x:auto}
+.in-toggle{display:inline-flex;border:1px solid var(--in-line);border-radius:var(--in-radius);overflow:hidden}
+.in-toggle button{all:unset;cursor:pointer;padding:3px 10px;font-size:12px;color:var(--in-text-muted)}
+.in-toggle button[aria-pressed="true"]{background:var(--in-raised);color:var(--in-own-ink);box-shadow:inset 0 -2px var(--in-own)}
+.in-fsplit{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);align-items:start}
+.in-fed{display:flex;flex-direction:column;gap:14px;padding:12px;min-width:0}
+.in-fed h3{margin:0;font:500 15px/1.3 var(--in-font-display)}
+.in-fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.in-fgrid .in-field>.in-lab{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.in-fgrid .in-input[readonly]{color:var(--in-text-muted)}
+.in-wchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.in-wchips .in-chip{white-space:normal;height:auto;line-height:1.4;padding-top:2px;padding-bottom:2px}
+.in-ask2{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--in-warn);border-left-width:3px;border-radius:var(--in-radius);background:var(--in-surface);font-size:13px}
+.in-ask2[data-k="bad"]{border-color:var(--in-bad)}
+.in-ask2 b{font-weight:600}
+.in-ask2 .in-wchips{margin-top:2px}
+.in-fsave{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--in-line);background:var(--in-surface)}
+.in-fsave .in-grow{flex:1 1 auto}
+.in-chip[data-s="ok"]{--in-dot:var(--in-ok);color:var(--in-ok-ink)}
+.in-chip[data-s="bad"]{--in-dot:var(--in-bad);color:var(--in-bad-ink)}
+.in-chip[data-s="sde"]{--in-dot:var(--in-text-dim);color:var(--in-text-muted)}
+.in-fgrid .in-seg{align-self:flex-start}
+@container (max-width:480px){
+.in-fsplit{grid-template-columns:1fr}
+.in-fgrid{grid-template-columns:1fr}
+}
+.in-wiz{display:flex;flex-direction:column;gap:12px;padding:12px}
+.in-wiz h3{margin:0;font:500 15px/1.3 var(--in-font-display)}
+.in-wiz .in-row{min-height:40px}
+.in-pick{display:flex;flex-direction:column;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+@container (max-width:480px){
+.in-cols.in-row>*{flex:0 0 auto}
+.in-cols.in-row>:first-child{flex:1 0 100%}
+.in-cols.in-row>[data-l]:not(:first-child)::before{content:attr(data-l) ": ";color:var(--in-text-dim)}
+.in-cols.in-head{display:none}
+}
+.in-itemrow>:first-child{padding-left:22px}
+.in-xp{all:unset;cursor:pointer;width:18px;text-align:center;color:var(--in-text-muted)}
+.in-rows>.in-subline{margin:-2px 12px 6px 74px;padding:0}
+.in-subline .in-mono{color:var(--in-text)}
+.in-tot{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-surface)}
+.in-tot p{margin:0}
+.in-tl{display:flex;flex-direction:column}
+@container (max-width:480px){
+.in-rows>.in-subline{margin-left:12px}
+}
+.in-m1{--in-flash:color-mix(in srgb,var(--in-own) 22%,transparent);position:relative;display:block}
+.in-m1 .in-rows{overflow:visible}
+.in-m1 .in-seg{height:revert}
+.in-m1 .in-seg button{color:inherit}
+.in-m1 .in-tl{display:revert;flex-direction:revert}
+.in-m1 .in-body{gap:revert;padding:revert}
+.in-m1 .in-rows{display:revert;border:revert;border-radius:revert}
+.in-m1 .in-note{margin:revert}
+.in-m1 .in-pick{flex-direction:revert;border-radius:revert;background:revert}
+.in-m1 .in-seg{display:inline-flex;border:1px solid var(--in-line);border-radius:var(--in-radius);overflow:hidden;background:var(--in-bg)}
+.in-m1 .in-seg button{border:0;background:transparent;padding:4px 10px;font-size:12px;line-height:1.25;text-align:left;border-right:1px solid var(--in-line)}
+.in-m1 .in-seg button:last-child{border-right:0}
+.in-m1 .in-seg button[aria-pressed="true"]{background:var(--in-raised);box-shadow:inset 0 -2px 0 var(--in-own);font-weight:600}
+.in-m1 .in-seg button:disabled{color:var(--in-text-dim);cursor:not-allowed}
+.in-m1 .in-seg small{display:block;font:11px/1.3 var(--in-font-mono);color:var(--in-text-muted);font-weight:400}
+.in-m1 .in-tl{font-size:12px;color:var(--in-text-muted);line-height:1.45}
+.in-m1 .in-tl b{color:var(--in-text);font-weight:500}
+.in-m1 .in-dim{color:var(--in-text-muted)}
+.in-m1 .in-body{flex:1;display:flex;min-height:0}
+.in-m1 .in-rows{flex:1;overflow:auto;min-width:0;background:var(--in-bg)}
+.in-m1 .in-cols,.in-m1 .in-row-main{display:grid;grid-template-columns:minmax(200px,1.5fr) 100px 112px 100px 116px minmax(180px,2.2fr);gap:0 12px;align-items:center;padding:0 14px}
+.in-m1 .in-cols{position:sticky;top:0;z-index:3;background:var(--in-surface);border-bottom:1px solid var(--in-line);height:34px}
+.in-m1 .in-cols>span{font:500 10.5px/1 var(--in-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--in-text-dim);white-space:nowrap}
+.in-m1 .in-cols .in-seg button{padding:2px 8px;font:500 11px/1.3 var(--in-font-body);letter-spacing:0;text-transform:none;color:var(--in-text)}
+.in-m1 .in-cols>.in-seg{justify-self:start;width:max-content}
+.in-m1 .in-row{border-bottom:1px solid color-mix(in srgb,var(--in-line) 60%,transparent)}
+.in-m1 .in-row-main{min-height:32px;padding-top:2px;padding-bottom:2px;cursor:pointer}
+.in-m1 .in-row-main .in-seg button{padding:2px 10px}
+.in-m1 .in-row:hover .in-row-main{background:color-mix(in srgb,var(--in-raised) 55%,transparent)}
+.in-m1 .in-row[aria-selected="true"] .in-row-main{background:color-mix(in srgb,var(--in-own) 13%,var(--in-bg));box-shadow:inset 3px 0 0 var(--in-own)}
+.in-m1 .in-note{display:block;font-size:12px;color:var(--in-text-muted);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.in-m1 .in-note b{color:var(--in-text);font-weight:600}
+.in-m1 .in-note[data-k="warn"] b{color:var(--in-warn)}
+.in-m1 .in-setup{flex:1;overflow:auto;padding:16px 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;align-content:start;background:var(--in-bg)}
+.in-m1 .in-card{border:1px solid var(--in-line);border-radius:2px;background:var(--in-surface);padding:10px 12px}
+.in-m1 .in-card h3{margin:0 0 8px;font:600 13px/1.2 var(--in-font-body);display:flex;gap:8px;align-items:baseline}
+.in-m1 .in-card h3 .in-lab{font-weight:500}
+.in-m1 .in-pick{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid color-mix(in srgb,var(--in-line) 60%,transparent);font-size:12.5px}
+.in-m1 .in-pick:first-of-type{border-top:0}
+.in-m1 .in-pick input{margin-top:3px;accent-color:var(--in-own)}
+.in-m1 .in-pick .in-tl{display:block}
+.in-m1[data-w="m"] .in-cols,.in-m1[data-w="m"] .in-row-main{grid-template-columns:minmax(170px,1.5fr) 92px 112px 96px 116px minmax(150px,2fr)}
+.in-m1[data-w="s"] .in-cols,.in-m1[data-w="s"] .in-row-main{grid-template-columns:minmax(0,1fr) 104px 112px;gap:0 8px;padding:0 10px}
+.in-m1[data-w="s"] .in-row-main{min-height:40px}
+.in-m1 .in-sec{padding:10px 0;border-bottom:1px solid var(--in-line)}
+.in-toggle button{all:unset;cursor:pointer;padding:3px 9px;font-size:12px;color:var(--in-text-muted)}
+.in-toggle[data-ro="1"]{opacity:.7}
+.in-tr .in-toggle{justify-self:start}
+.in-tr>.in-num:nth-child(5){padding-right:12px}
+.in-tree{border-left:0;border-right:0;border-radius:0;border-top:0}
+.in-cols.in-tr{grid-template-columns:minmax(0,1fr) 76px 84px 92px 132px 140px 144px}
+.in-cols.in-tr.in-row-main{padding-top:4px;padding-bottom:4px}
+.in-tr .in-chip{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;justify-self:start}
+.in-tr .in-num{white-space:nowrap}
+.in-tr>.in-num[data-t="row-make"]{white-space:normal;overflow-wrap:anywhere}
+.in-tr .in-num[data-dim="1"]{color:var(--in-text-dim)}
+.in-it{display:flex;align-items:center;gap:6px;min-width:0}
+.in-it .in-name{min-width:0;flex:0 1 auto}
+.in-it .in-item .in-name{white-space:normal;line-height:1.25}
+.in-ind{flex:none;width:0}
+[data-depth="1"] .in-ind{width:14px}
+[data-depth="2"] .in-ind{width:28px}
+[data-depth="3"] .in-ind{width:42px}
+[data-depth="4"] .in-ind{width:56px}
+[data-depth="5"] .in-ind{width:70px}
+[data-depth="6"] .in-ind{width:84px}
+.in-tg{all:unset;cursor:pointer;display:grid;place-items:center;width:20px;height:20px;flex:none;border-radius:var(--in-radius);color:var(--in-text-muted)}
+.in-tg:hover{background:var(--in-raised);color:var(--in-text)}
+.in-tg[aria-expanded="true"] .in-ico{transform:rotate(90deg)}
+.in-cnt{font:500 11px/1 var(--in-font-mono);color:var(--in-text-dim);white-space:nowrap}
+.in-hint{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;border-bottom:1px solid var(--in-line);background:var(--in-surface);font-size:12px;border-left:2px solid var(--in-warn)}
+.in-hint span{flex:1 1 240px}
+.in-tree[data-stale="1"] .in-num{opacity:.55}
+@container (max-width:880px){
+.in-cols.in-tr{display:flex;flex-wrap:wrap;gap:2px 12px;padding-top:6px;padding-bottom:6px}
+.in-cols.in-tr>*{flex:0 0 auto}
+.in-cols.in-tr>:first-child{flex:1 0 100%}
+.in-cols.in-tr>[data-l]:not(:first-child)::before{content:attr(data-l) ": ";color:var(--in-text-dim)}
+.in-cols.in-tr.in-head{display:none}
+}
+.in-sec{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 12px;border-bottom:1px solid var(--in-line);background:var(--in-surface)}
+.in-sec h3{margin:0;font:500 14px/1.3 var(--in-font-display)}
+.in-sec .in-sub{flex:1 1 200px}
+.in-cols.in-mt{grid-template-columns:minmax(0,1fr) 120px 92px 124px 120px 100px}
+.in-mt .in-chip,.in-mst .in-chip,.in-ht .in-chip{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;justify-self:start}
+.in-num[data-dim="1"]{color:var(--in-text-dim)}
+.in-tot{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;gap:4px 16px;padding:10px 12px;border-top:1px solid var(--in-line);font-size:12px;color:var(--in-text-muted)}
+.in-tot b{font:500 15px/1.2 var(--in-font-display);color:var(--in-text);font-variant-numeric:tabular-nums}
+@container (max-width:480px){
+.in-cols.in-mt,.in-cols.in-mst,.in-cols.in-mr,.in-cols.in-mv,.in-cols.in-bb,.in-cols.in-ht,.in-cols.in-sp{display:flex;flex-wrap:wrap;gap:2px 12px;padding-top:6px;padding-bottom:6px}
+.in-cols.in-mt>*,.in-cols.in-mst>*,.in-cols.in-mr>*,.in-cols.in-mv>*,.in-cols.in-bb>*,.in-cols.in-ht>*,.in-cols.in-sp>*{flex:0 0 auto}
+.in-cols.in-mt>:first-child,.in-cols.in-mst>:first-child,.in-cols.in-mr>:first-child,.in-cols.in-mv>:first-child,.in-cols.in-bb>:first-child,.in-cols.in-ht>:first-child,.in-cols.in-sp>:first-child{flex:1 0 100%}
+.in-cols.in-mt>[data-l]:not(:first-child)::before,.in-cols.in-mst>[data-l]:not(:first-child)::before,.in-cols.in-mr>[data-l]:not(:first-child)::before,.in-cols.in-mv>[data-l]:not(:first-child)::before,.in-cols.in-bb>[data-l]:not(:first-child)::before,.in-cols.in-ht>[data-l]:not(:first-child)::before,.in-cols.in-sp>[data-l]:not(:first-child)::before{content:attr(data-l) ": ";color:var(--in-text-dim)}
+.in-cols.in-mt.in-head,.in-cols.in-mst.in-head,.in-cols.in-mr.in-head,.in-cols.in-mv.in-head,.in-cols.in-bb.in-head,.in-cols.in-ht.in-head,.in-cols.in-sp.in-head{display:none}
+.in-tot{justify-content:flex-start}
+}
+@container (max-width:762px){
+.in-cols.in-mt{display:flex;flex-wrap:wrap;gap:2px 12px;padding-top:6px;padding-bottom:6px}
+.in-cols.in-mt>*{flex:0 0 auto}
+.in-cols.in-mt>:first-child{flex:1 0 100%}
+.in-cols.in-mt>[data-l]:not(:first-child)::before{content:attr(data-l) ": ";color:var(--in-text-dim)}
+.in-cols.in-mt.in-head{display:none}
+}
+.in-mmstate[data-s="reading"],.in-mmstate[data-s="no-scope"]{border-color:var(--in-own)}
+.in-mmstate[data-s="in-space"],.in-mmstate[data-s="name-unreadable"],.in-mmstate[data-s="no-token-scope"],.in-mmstate[data-s="declined"],.in-mmstate[data-s="failed"],.in-mmstate[data-s="ask-failed"]{border-color:var(--in-warn);color:var(--in-warn-ink)}
+.in-prod+.in-mmstate,.in-mmstate+.in-mmstate{margin-top:6px}
+.in-docked{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.in-ask2[data-k="ok"]{border-color:var(--in-own)}
+.in-cols.in-w12{grid-template-columns:minmax(0,1fr) 150px 190px 130px}
+.in-pilot-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.in-pilot-head h3{margin:0;flex:1 1 auto}
+.in-pilot-order{margin:4px 0 8px}
+.in-pilots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:8px}
+.in-m1 .in-pilots .in-pick{border:1px solid var(--in-line);border-radius:var(--in-radius);padding:8px 10px;background:var(--in-surface)}
+.in-m1 .in-pilots .in-pick:first-of-type{border-top:1px solid var(--in-line)}
+.in-bbfin{display:block;color:var(--in-warn-ink)}
+.in-mkt{display:block;font-size:10.5px;line-height:1.25;font-family:inherit;opacity:.7;white-space:normal;text-align:right}
+.in-viewbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:8px 0}
+.in-tr.in-tr-bb{grid-template-columns:minmax(0,1.3fr) 84px 92px 84px 96px 128px minmax(0,1.2fr)}
+.in-tr-bb>.in-num{padding-right:0}
+.in-mt.in-mt-bb{grid-template-columns:minmax(0,1.5fr) 110px 110px 110px 100px 140px}
+.in-cols.in-w13{grid-template-columns:minmax(0,1.1fr) 92px 78px 78px 78px 104px 84px minmax(0,1.3fr)}
+.in-cols.in-w13.in-head>:nth-child(n+2):nth-child(-n+7){text-align:right}
+.in-cols.in-w13>:nth-child(n+2):nth-child(-n+7){justify-content:flex-end;text-align:right}
+.in-cols.in-w13 .in-mono{white-space:nowrap}
+.in-bbhint{font-size:12px;color:var(--in-text-dim)}
+.in-bbhint[data-k="build"],.in-bbhint[data-k="buy"]{color:var(--in-text)}
+.in-bbhint[data-k="close"]{color:var(--in-warn-ink)}
+@container (max-width:480px){
+.in-cols.in-w13{display:flex;flex-wrap:wrap;gap:2px 12px;padding-top:6px;padding-bottom:6px}
+.in-cols.in-w13.in-head{display:none}
+}
+@container (max-width:480px){
+.in-cols.in-w12{display:flex;flex-wrap:wrap;gap:2px 12px;padding-top:6px;padding-bottom:6px}
+}
+.bd-sec{margin:12px 0 0;font:500 18px/1.3 var(--f-display);color:var(--c-fg)}
+.bd-secnote{margin:0;color:var(--c-fg-muted);font-size:13px}
+.bd-pane .in-fgrid{grid-template-columns:minmax(0,1fr)}
+</style>
+</head>
+<body>
+<svg class="in-sprite" aria-hidden="true"><symbol id="in-i-retry" viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.3-5.7"/><path d="M20 4v5h-5"/></symbol><symbol id="in-i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol><symbol id="bd-item" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></symbol></svg>
+<div class="bd-wrap">
+<header>
+<h1>Industry: IND-DOCKED</h1>
+<p class="bd-intro">Industry 0.7.2: the structure a pilot is docked in as a market and as a facility, a price for the product itself, and two wizard steps that waste less room. Only the new parts are drawn; the rest of each page is unchanged.</p><span class="bd-sample">Sample data: invented amounts, real SDE item names</span></header>
+<div class="bd-list">
+<h2 class="bd-sec">Prices · My market · the structure I'm docked in</h2>
+<p class="bd-secnote">New choice at the top of the Other structure group. Choosing it shows a Read button (and a character select when two or more characters are signed in) and one status line under the row. Everything else on the page is unchanged.</p>
+<section class="bd-board">
+<h2>1 · Picker open</h2>
+<p>The list has one new line, "The structure I'm docked in", first in Other structure. "Enter a structure ID…" stays.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market" size="14">
+<optgroup label="Trade hubs">
+<option>Jita IV - Moon 4 - Caldari Navy Assembly Plant</option>
+<option>Amarr VIII (Oris) - Emperor Family Academy</option>
+<option>Dodixie IX - Moon 20 - Federation Navy Assembly Plant</option>
+<option>Rens VI - Moon 8 - Brutor Tribe Treasury</option>
+<option>Hek VIII - Moon 12 - Boundless Creation Factory</option></optgroup>
+<optgroup label="My facilities">
+<option selected>Sotiyo Home Forge</option>
+<option>Azbel Home Alpha</option>
+<option>Structure 1000000000001</option></optgroup>
+<optgroup label="Other station">
+<option>Pick a system, then a station…</option></optgroup>
+<optgroup label="Other structure">
+<option>The structure I'm docked in</option>
+<option>Example Keepstar</option>
+<option>Enter a structure ID…</option></optgroup></select></label></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>2 · Idle</h2>
+<p>Chosen, nothing read yet. My market keeps its last value until a read succeeds.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option selected>The structure I'm docked in</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="idle"><span>Dock at the structure, then press Read. My market stays on Sotiyo Home Forge until then.</span></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>3 · Reading</h2>
+<p>The button is disabled while ESI answers.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option selected>The structure I'm docked in</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read" disabled>Reading…</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="reading"><span>Reading where you are docked…</span></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>4 · Docked in a structure</h2>
+<p>Name, type and system came through the existing structure read. The name is now the market; it is stored like an ID typed by hand.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option>The structure I'm docked in</option>
+<option selected>Example Keepstar</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="structure"><span>Docked in Example Keepstar. It is now your market.</span></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>5 · Docked in an NPC station</h2>
+<p>The structure picker is not used: offer the station instead. Use this station fills the Other station choice.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option selected>The structure I'm docked in</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="station"><span>You are docked in an NPC station: Jita IV - Moon 4 - Caldari Navy Assembly Plant.</span><button class="in-btn" data-t="mm-docked-use" data-pri="1">Use this station</button></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>6 · Not docked (in space)</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option selected>The structure I'm docked in</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="in-space"><span>You are not docked. Dock at the structure, then pick this again.</span></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>7 · Structure name unreadable (403)</h2>
+<p>The ID is kept as "Structure &lt;id&gt;"; nothing else is lost.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option>The structure I'm docked in</option>
+<option selected>Structure 1000000000001</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="name-unreadable"><span>The structure ID is saved. Its name could not be read: you may not have docking access.</span></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>8 · Structure name unreadable (permission missing)</h2>
+<p>Industry does not hold the read-structures permission yet. Allow asks for it with one press.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option>The structure I'm docked in</option>
+<option selected>Structure 1000000000001</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="no-scope"><span>The structure ID is saved. Industry does not have the read-structures permission: press Allow.</span><button class="in-btn" data-t="mm-docked-allow" data-pri="1">Allow</button></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>9 · Character login without the location permission</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option selected>The structure I'm docked in</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="no-token-scope"><span>This character's login does not carry the location permission yet: sign the character in again in Settings &gt; Characters.</span></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>10 · Permission declined</h2>
+<p>My market stays on its last value.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="My facilities">
+<option selected>Sotiyo Home Forge</option></optgroup>
+<optgroup label="Other structure">
+<option>The structure I'm docked in</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="declined"><span>Reading where you are docked was not allowed. My market stays Sotiyo Home Forge.</span></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>11 · Read failed</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option selected>The structure I'm docked in</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="failed"><span>Could not read where you are docked from ESI.</span></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>12 · Permission request failed</h2>
+<p>The request itself could not be made (it needs a fresh button press).</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option selected>The structure I'm docked in</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="ask-failed"><span>Could not ask for the permission. Press the button again.</span></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>13 · Docked, market not readable (permission)</h2>
+<p>The dock read worked; the structure market needs the structure-markets permission. This is the existing state line, unchanged.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option>The structure I'm docked in</option>
+<option selected>Example Keepstar</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="structure"><span>Docked in Example Keepstar. It is now your market.</span></div>
+<div class="in-mmstate" role="status" data-t="mm-state" data-s="no_scope"><span>Reading this structure market needs your permission.</span><button type="button" class="in-btn" data-t="mm-allow">Allow structure markets</button></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>14 · Docked, market not readable (no market access)</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option>The structure I'm docked in</option>
+<option selected>Example Keepstar</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="structure"><span>Docked in Example Keepstar. It is now your market.</span></div>
+<div class="in-mmstate" role="status" data-t="mm-state" data-s="no_access"><span>No market access at this structure for Pilot A (403).</span></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>15 · Two characters signed in</h2>
+<p>A character select appears next to the button. With one character it is absent.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option selected>The structure I'm docked in</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick">
+<select class="in-input" data-t="mm-docked-character" aria-label="Character">
+<option>Pilot A</option>
+<option>Pilot B</option></select><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="idle"><span>Dock at the structure, then press Read. My market stays on Sotiyo Home Forge until then.</span></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>16 · Light theme, docked in a structure</h2>
+<div class="bd-pane" data-bd-theme="light" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="light">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option>The structure I'm docked in</option>
+<option selected>Example Keepstar</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="structure"><span>Docked in Example Keepstar. It is now your market.</span></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>17 · Narrow, docked in an NPC station</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:420px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Other structure">
+<option selected>The structure I'm docked in</option>
+<option>Enter a structure ID…</option></optgroup></select></label><span class="in-mm" data-t="mm-docked-pick"><button class="in-btn" data-t="mm-docked-read">Read where I'm docked</button></span></div>
+<div class="in-mmstate" role="status" data-t="mm-docked-state" data-s="station"><span>You are docked in an NPC station: Jita IV - Moon 4 - Caldari Navy Assembly Plant.</span><button class="in-btn" data-t="mm-docked-use" data-pri="1">Use this station</button></div></div></div></div>
+</section>
+<h2 class="bd-sec">Facilities · profile editor · the structure I'm docked in</h2>
+<p class="bd-secnote">A button under the Structure ID field of a structure profile, and one under the Station choice of an NPC station profile. The rest of the editor is unchanged and is drawn once per state because the editor is one page.</p>
+<section class="bd-board">
+<h2>18 · Structure profile · button</h2>
+<p>Idle. Under the Structure ID field.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-fsplit">
+<div class="in-fed" data-t="editor" data-id="f1">
+<div class="in-wchips">
+<h3>Sotiyo Home Forge</h3></div>
+<p class="in-age" data-t="age-esi">Structures read 6 min ago</p>
+<div class="in-fgrid">
+<div class="in-field" data-t="field" data-id="structure">
+<label class="in-lab" for="in-f-sid">Structure ID<span class="in-chip" data-t="field-source" data-s="manual">Manual</span></label><input class="in-input" id="in-f-sid" type="text" inputmode="numeric" data-t="structure-id" aria-describedby="in-f-sid-help" value="1000000000001">
+<p class="in-note" id="in-f-sid-help" data-t="structure-id-help">Optional. With it, Refresh from ESI reads the structure and fills its type and system, but not a field you set yourself. That needs the optional read-structures access and a place on the structure's access list.</p>
+<div class="in-docked" data-t="docked-block">
+<div class="in-wchips"><button class="in-btn" data-t="structure-docked">Use the structure I'm docked in</button></div></div></div></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>19 · Structure profile · reading</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-fsplit">
+<div class="in-fed" data-t="editor" data-id="f1">
+<div class="in-wchips">
+<h3>Sotiyo Home Forge</h3></div>
+<p class="in-age" data-t="age-esi">Structures read 6 min ago</p>
+<div class="in-fgrid">
+<div class="in-field" data-t="field" data-id="structure">
+<label class="in-lab" for="in-f-sid">Structure ID<span class="in-chip" data-t="field-source" data-s="manual">Manual</span></label><input class="in-input" id="in-f-sid" type="text" inputmode="numeric" data-t="structure-id" aria-describedby="in-f-sid-help" value="1000000000001">
+<p class="in-note" id="in-f-sid-help" data-t="structure-id-help">Optional. With it, Refresh from ESI reads the structure and fills its type and system, but not a field you set yourself. That needs the optional read-structures access and a place on the structure's access list.</p>
+<div class="in-docked" data-t="docked-block">
+<div class="in-wchips"><button class="in-btn" data-t="structure-docked" disabled>Reading…</button></div></div></div></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>20 · Structure profile · filled</h2>
+<p>The ID, type and system were read; the existing "read from ESI" note follows.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-fsplit">
+<div class="in-fed" data-t="editor" data-id="f1">
+<div class="in-wchips">
+<h3>Sotiyo Home Forge</h3></div>
+<p class="in-age" data-t="age-esi">Structures read 6 min ago</p>
+<p class="in-note" data-t="prefill-note">Example Keepstar: Structure type and system were read from ESI. The structure name is shown live and never stored.</p>
+<div class="in-fgrid">
+<div class="in-field" data-t="field" data-id="structure">
+<label class="in-lab" for="in-f-sid">Structure ID<span class="in-chip" data-t="field-source" data-s="manual">Manual</span></label><input class="in-input" id="in-f-sid" type="text" inputmode="numeric" data-t="structure-id" aria-describedby="in-f-sid-help" value="1000000000001">
+<p class="in-note" id="in-f-sid-help" data-t="structure-id-help">Optional. With it, Refresh from ESI reads the structure and fills its type and system, but not a field you set yourself. That needs the optional read-structures access and a place on the structure's access list.</p>
+<div class="in-docked" data-t="docked-block">
+<div class="in-wchips"><button class="in-btn" data-t="structure-docked">Use the structure I'm docked in</button></div>
+<div class="in-ask2" data-t="structure-docked-note" data-k="ok"><b>Filled from where you are docked</b><span>Docked in Example Keepstar. The structure ID, type and system are now in this profile. Nothing is saved until you press Save.</span></div></div></div></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>21 · Structure profile · not docked</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-fsplit">
+<div class="in-fed" data-t="editor" data-id="f1">
+<div class="in-wchips">
+<h3>Sotiyo Home Forge</h3></div>
+<p class="in-age" data-t="age-esi">Structures read 6 min ago</p>
+<div class="in-fgrid">
+<div class="in-field" data-t="field" data-id="structure">
+<label class="in-lab" for="in-f-sid">Structure ID<span class="in-chip" data-t="field-source" data-s="manual">Manual</span></label><input class="in-input" id="in-f-sid" type="text" inputmode="numeric" data-t="structure-id" aria-describedby="in-f-sid-help" value="1000000000001">
+<p class="in-note" id="in-f-sid-help" data-t="structure-id-help">Optional. With it, Refresh from ESI reads the structure and fills its type and system, but not a field you set yourself. That needs the optional read-structures access and a place on the structure's access list.</p>
+<div class="in-docked" data-t="docked-block">
+<div class="in-wchips"><button class="in-btn" data-t="structure-docked">Use the structure I'm docked in</button></div>
+<div class="in-ask2" data-t="structure-docked-note" data-k="warn"><b>Not docked</b><span>You are not docked. Dock at the structure, then press the button again.</span></div></div></div></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>22 · Structure profile · docked in an NPC station</h2>
+<p>The profile is a structure but the pilot is in a station: say so and keep the profile.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-fsplit">
+<div class="in-fed" data-t="editor" data-id="f1">
+<div class="in-wchips">
+<h3>Sotiyo Home Forge</h3></div>
+<p class="in-age" data-t="age-esi">Structures read 6 min ago</p>
+<div class="in-fgrid">
+<div class="in-field" data-t="field" data-id="structure">
+<label class="in-lab" for="in-f-sid">Structure ID<span class="in-chip" data-t="field-source" data-s="manual">Manual</span></label><input class="in-input" id="in-f-sid" type="text" inputmode="numeric" data-t="structure-id" aria-describedby="in-f-sid-help" value="1000000000001">
+<p class="in-note" id="in-f-sid-help" data-t="structure-id-help">Optional. With it, Refresh from ESI reads the structure and fills its type and system, but not a field you set yourself. That needs the optional read-structures access and a place on the structure's access list.</p>
+<div class="in-docked" data-t="docked-block">
+<div class="in-wchips"><button class="in-btn" data-t="structure-docked">Use the structure I'm docked in</button></div>
+<div class="in-ask2" data-t="structure-docked-note" data-k="warn"><b>You are docked in an NPC station</b><span>This profile is a structure. To use Jita IV - Moon 4 - Caldari Navy Assembly Plant, add a profile of kind NPC station.</span></div></div></div></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>23 · Structure profile · name unreadable (403)</h2>
+<p>The ID is kept, the type and system stay for you to choose.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-fsplit">
+<div class="in-fed" data-t="editor" data-id="f1">
+<div class="in-wchips">
+<h3>Sotiyo Home Forge</h3></div>
+<p class="in-age" data-t="age-esi">Structures read 6 min ago</p>
+<p class="in-note" data-t="prefill-note" data-k="warn">ESI forbade reading this structure (you are not on its access list), or you declined the extra permission. Choose the structure type and system yourself; nothing else changes.</p>
+<div class="in-fgrid">
+<div class="in-field" data-t="field" data-id="structure">
+<label class="in-lab" for="in-f-sid">Structure ID<span class="in-chip" data-t="field-source" data-s="manual">Manual</span></label><input class="in-input" id="in-f-sid" type="text" inputmode="numeric" data-t="structure-id" aria-describedby="in-f-sid-help" value="1000000000001">
+<p class="in-note" id="in-f-sid-help" data-t="structure-id-help">Optional. With it, Refresh from ESI reads the structure and fills its type and system, but not a field you set yourself. That needs the optional read-structures access and a place on the structure's access list.</p>
+<div class="in-docked" data-t="docked-block">
+<div class="in-wchips"><button class="in-btn" data-t="structure-docked">Use the structure I'm docked in</button></div>
+<div class="in-ask2" data-t="structure-docked-note" data-k="warn"><b>The structure ID is saved</b><span>Its name could not be read: you may not have docking access. Choose the structure type and system yourself.</span></div></div></div></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>24 · Structure profile · login without the location permission</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-fsplit">
+<div class="in-fed" data-t="editor" data-id="f1">
+<div class="in-wchips">
+<h3>Sotiyo Home Forge</h3></div>
+<p class="in-age" data-t="age-esi">Structures read 6 min ago</p>
+<div class="in-fgrid">
+<div class="in-field" data-t="field" data-id="structure">
+<label class="in-lab" for="in-f-sid">Structure ID<span class="in-chip" data-t="field-source" data-s="manual">Manual</span></label><input class="in-input" id="in-f-sid" type="text" inputmode="numeric" data-t="structure-id" aria-describedby="in-f-sid-help" value="1000000000001">
+<p class="in-note" id="in-f-sid-help" data-t="structure-id-help">Optional. With it, Refresh from ESI reads the structure and fills its type and system, but not a field you set yourself. That needs the optional read-structures access and a place on the structure's access list.</p>
+<div class="in-docked" data-t="docked-block">
+<div class="in-wchips"><button class="in-btn" data-t="structure-docked">Use the structure I'm docked in</button></div>
+<div class="in-ask2" data-t="structure-docked-note" data-k="warn"><b>Permission missing</b><span>This character's login does not carry the location permission yet: sign the character in again in Settings &gt; Characters.</span></div></div></div></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>25 · Structure profile · unsaved edits, first press</h2>
+<p>The first press asks for the permissions, which reloads Industry: the hint says to save first.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-fsplit">
+<div class="in-fed" data-t="editor" data-id="f1">
+<div class="in-wchips">
+<h3>Sotiyo Home Forge</h3><span class="in-chip" data-t="unsaved-chip" data-s="warn">Unsaved change</span></div>
+<p class="in-age" data-t="age-esi">Structures read 6 min ago</p>
+<div class="in-fgrid">
+<div class="in-field" data-t="field" data-id="structure">
+<label class="in-lab" for="in-f-sid">Structure ID<span class="in-chip" data-t="field-source" data-s="manual">Manual</span></label><input class="in-input" id="in-f-sid" type="text" inputmode="numeric" data-t="structure-id" aria-describedby="in-f-sid-help" value="1000000000001">
+<p class="in-note" id="in-f-sid-help" data-t="structure-id-help">Optional. With it, Refresh from ESI reads the structure and fills its type and system, but not a field you set yourself. That needs the optional read-structures access and a place on the structure's access list.</p>
+<div class="in-docked" data-t="docked-block">
+<div class="in-wchips"><button class="in-btn" data-t="structure-docked">Use the structure I'm docked in</button></div>
+<div class="in-ask2" data-t="structure-docked-note" data-k="warn"><b>Allow reloads Industry</b><span>Reading where you are docked needs the location permission, and the host reloads Industry when you allow it. Your unsaved edits are lost; save them first.</span>
+<div class="in-wchips"><button class="in-btn" data-t="docked-allow" data-pri="1">Allow</button><button class="in-btn" data-t="docked-cancel">Not now</button></div></div></div></div></div></div>
+<div class="in-fsave"><span class="in-dim">1 unsaved change</span><span class="in-grow"></span><button class="in-btn" data-t="delete-profile" data-bad="1">Delete profile</button><button class="in-btn" data-t="export-profile">Export</button><button class="in-btn" data-t="discard">Discard</button><button class="in-btn" data-t="save" data-pri="1">Save</button></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>26 · Structure profile · two characters</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-fsplit">
+<div class="in-fed" data-t="editor" data-id="f1">
+<div class="in-wchips">
+<h3>Sotiyo Home Forge</h3></div>
+<p class="in-age" data-t="age-esi">Structures read 6 min ago</p>
+<div class="in-fgrid">
+<div class="in-field" data-t="field" data-id="structure">
+<label class="in-lab" for="in-f-sid">Structure ID<span class="in-chip" data-t="field-source" data-s="manual">Manual</span></label><input class="in-input" id="in-f-sid" type="text" inputmode="numeric" data-t="structure-id" aria-describedby="in-f-sid-help" value="1000000000001">
+<p class="in-note" id="in-f-sid-help" data-t="structure-id-help">Optional. With it, Refresh from ESI reads the structure and fills its type and system, but not a field you set yourself. That needs the optional read-structures access and a place on the structure's access list.</p>
+<div class="in-docked" data-t="docked-block">
+<div class="in-wchips">
+<select class="in-input" data-t="docked-character" aria-label="Character">
+<option>Pilot A</option>
+<option>Pilot B</option></select><button class="in-btn" data-t="structure-docked">Use the structure I'm docked in</button></div></div></div></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>27 · New profile · no type chosen yet</h2>
+<p>A new structure profile can start from the button: the type and system come from the read.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-fsplit">
+<div class="in-fed" data-t="editor" data-id="new">
+<div class="in-wchips">
+<h3>New profile</h3></div>
+<div class="in-fgrid">
+<div class="in-field" data-t="field" data-id="structure">
+<label class="in-lab" for="in-f-sid">Structure ID<span class="in-chip" data-t="field-source" data-s="manual">Manual</span></label><input class="in-input" id="in-f-sid" type="text" inputmode="numeric" data-t="structure-id" aria-describedby="in-f-sid-help" value="">
+<p class="in-note" id="in-f-sid-help" data-t="structure-id-help">Optional. With it, Refresh from ESI reads the structure and fills its type and system, but not a field you set yourself. That needs the optional read-structures access and a place on the structure's access list.</p>
+<div class="in-docked" data-t="docked-block">
+<div class="in-wchips"><button class="in-btn" data-t="structure-docked">Use the structure I'm docked in</button></div></div></div></div>
+<p class="in-note" data-t="tax-assumed">Tax: not from ESI, 0% assumed.</p></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>28 · NPC station profile · button</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-fsplit">
+<div class="in-fed" data-t="editor" data-id="f4">
+<div class="in-wchips">
+<h3>Jita 4-4 station</h3></div>
+<div class="in-fgrid">
+<div class="in-field" data-t="field" data-id="station">
+<label class="in-lab" for="in-f-station">Station<span class="in-chip" data-t="field-source" data-s="manual">Manual</span></label>
+<select class="in-input" id="in-f-station" data-t="station-select">
+<option>Choose a station</option>
+<option selected>Jita IV - Moon 4 - Caldari Navy Assembly Plant</option></select>
+<div class="in-docked" data-t="docked-block">
+<div class="in-wchips"><button class="in-btn" data-t="station-docked">Use the station I'm docked in</button></div></div></div></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>29 · NPC station profile · filled</h2>
+<p>The station choice is set to the station the pilot is docked in.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-fsplit">
+<div class="in-fed" data-t="editor" data-id="f4">
+<div class="in-wchips">
+<h3>Jita 4-4 station</h3></div>
+<div class="in-fgrid">
+<div class="in-field" data-t="field" data-id="station">
+<label class="in-lab" for="in-f-station">Station<span class="in-chip" data-t="field-source" data-s="manual">Manual</span></label>
+<select class="in-input" id="in-f-station" data-t="station-select">
+<option>Choose a station</option>
+<option selected>Jita IV - Moon 4 - Caldari Navy Assembly Plant</option></select>
+<div class="in-docked" data-t="docked-block">
+<div class="in-wchips"><button class="in-btn" data-t="station-docked">Use the station I'm docked in</button></div>
+<div class="in-ask2" data-t="station-docked-note" data-k="ok"><b>Filled from where you are docked</b><span>Docked in Jita IV - Moon 4 - Caldari Navy Assembly Plant. The station is now chosen. Nothing is saved until you press Save.</span></div></div></div></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>30 · NPC station profile · docked in a structure</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-fsplit">
+<div class="in-fed" data-t="editor" data-id="f4">
+<div class="in-wchips">
+<h3>Jita 4-4 station</h3></div>
+<div class="in-fgrid">
+<div class="in-field" data-t="field" data-id="station">
+<label class="in-lab" for="in-f-station">Station<span class="in-chip" data-t="field-source" data-s="manual">Manual</span></label>
+<select class="in-input" id="in-f-station" data-t="station-select">
+<option>Choose a station</option>
+<option selected>Jita IV - Moon 4 - Caldari Navy Assembly Plant</option></select>
+<div class="in-docked" data-t="docked-block">
+<div class="in-wchips"><button class="in-btn" data-t="station-docked">Use the station I'm docked in</button></div>
+<div class="in-ask2" data-t="station-docked-note" data-k="warn"><b>You are docked in a structure</b><span>This profile is an NPC station. Add a structure profile to use Example Keepstar.</span></div></div></div></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>31 · Structure profile · button, light</h2>
+<div class="bd-pane" data-bd-theme="light" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="light">
+<div class="in-fsplit">
+<div class="in-fed" data-t="editor" data-id="f1">
+<div class="in-wchips">
+<h3>Sotiyo Home Forge</h3></div>
+<p class="in-age" data-t="age-esi">Structures read 6 min ago</p>
+<div class="in-fgrid">
+<div class="in-field" data-t="field" data-id="structure">
+<label class="in-lab" for="in-f-sid">Structure ID<span class="in-chip" data-t="field-source" data-s="manual">Manual</span></label><input class="in-input" id="in-f-sid" type="text" inputmode="numeric" data-t="structure-id" aria-describedby="in-f-sid-help" value="1000000000001">
+<p class="in-note" id="in-f-sid-help" data-t="structure-id-help">Optional. With it, Refresh from ESI reads the structure and fills its type and system, but not a field you set yourself. That needs the optional read-structures access and a place on the structure's access list.</p>
+<div class="in-docked" data-t="docked-block">
+<div class="in-wchips"><button class="in-btn" data-t="structure-docked">Use the structure I'm docked in</button></div></div></div></div></div></div></div></div>
+</section>
+<h2 class="bd-sec">Prices · the product has its own price</h2>
+<p class="bd-secnote">A Product row above the materials with the same S / B / M line as a material row, and one plain-words line comparing the materials total with the product price. "Recipe: N material types" is unchanged; the product is not counted in it or in the Recipe materials total.</p>
+<section class="bd-board">
+<h2>32 · Product row · product dearer than its materials</h2>
+<p>All depth prices read. The line says what the two totals are, in plain words.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span>
+<h3 data-t="product-name">Hurricane</h3></span><span class="in-sub">Recipe: 7 material types · prices from Jita 4-4</span>
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Trade hubs">
+<option selected>Amarr VIII (Oris) - Emperor Family Academy</option></optgroup>
+<optgroup label="Other structure">
+<option>The structure I'm docked in</option>
+<option>Enter a structure ID…</option></optgroup></select></label><button type="button" class="in-btn" data-t="price-refresh" title="Asks again only for values past expiry">Refresh</button></div>
+<div class="in-pline" data-t="price-line" data-k="settled" role="status"><span>All 7 types have depth prices.</span>
+<div class="in-prog" data-t="price-progress" data-ok="1"><i style="width:100%"></i></div></div>
+<div class="in-rows" data-t="product-rows">
+<div class="in-cols in-head in-prp"><span>Product</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-row">
+<div class="in-cols in-prp" data-t="product-row" data-id="24702" data-s="depth"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="prod-name">Hurricane</span></span><span class="in-num" data-t="prod-qty">1</span><span class="in-num" data-t="prod-unit">51 094 847.52</span><span class="in-num" data-t="prod-total">51 094 847.52</span><span class="in-pr-state"><span class="in-chip" data-t="prod-state" data-s="depth">Depth</span><span class="in-dim" data-t="prod-source">market depth</span><span class="in-agechip" data-t="prod-age">1 min ago</span></span></div>
+<div class="in-pxline"><span class="in-pxw"><button type="button" class="in-px" data-t="px" aria-describedby="in-px-tip-1271"><span class="in-px-v" data-t="px-sell" title="Jita sell, read 6 min ago"><b>S</b>51.09M</span><span class="in-px-v" data-t="px-buy" title="Jita buy, read 6 min ago"><b>B</b>49.36M</span><span class="in-px-v" data-t="px-mine" title="My market, read 2 min ago"><b>M</b>50.33M ×1</span></button><span class="in-px-tip" role="tooltip" id="in-px-tip-1271" data-t="px-tip"><span class="in-lvl"><span>S · Jita sell 51.09M</span><span class="in-agechip" data-t="px-age">6 min</span></span><span class="in-lvl"><span>B · Jita buy 49.36M</span><span class="in-agechip" data-t="px-age">6 min</span></span><span class="in-lvl"><span>M · Amarr VIII (Oris) - Emperor Family Academy</span><span class="in-agechip" data-t="px-age">2 min</span></span><span class="in-lvlh">Cheapest levels: price, quantity</span><span class="in-lvl" data-t="px-level"><span>50.33M</span><span>1</span></span><span class="in-lvl" data-t="px-level"><span>50.53M</span><span>1</span></span><span class="in-lvl" data-t="px-level"><span>50.73M</span><span>1</span></span><span class="in-need" data-t="px-need">Needs 1 · covered within 1 level</span></span></span></div></div></div>
+<div class="in-rows" data-t="materials">
+<div class="in-cols in-head in-prp"><span>Material</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-row">
+<div class="in-cols in-prp" data-t="material-row" data-id="34" data-s="depth"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="mat-name">Tritanium</span></span><span class="in-num" data-t="mat-qty">2 760 000</span><span class="in-num" data-t="mat-unit">4.18</span><span class="in-num" data-t="mat-total">11 536 800.00</span><span class="in-pr-state"><span class="in-chip" data-t="mat-state" data-s="depth">Depth</span><span class="in-dim" data-t="mat-source">market depth</span><span class="in-agechip" data-t="mat-age">1 min ago</span></span></div></div>
+<div class="in-cols in-prp in-pr-tot" data-t="materials-total"><span>Recipe materials</span><span></span><span></span><span class="in-num" data-t="total-amount">47 310 044.00 ISK</span><span></span></div></div>
+<p class="in-note" data-t="product-compare">Materials 47.31M, buy the Hurricane 51.09M.</p></div></div></div>
+</section>
+<section class="bd-board">
+<h2>33 · Product row · product cheaper than its materials</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span>
+<h3 data-t="product-name">Hurricane</h3></span><span class="in-sub">Recipe: 7 material types · prices from Jita 4-4</span></div>
+<div class="in-pline" data-t="price-line" data-k="settled" role="status"><span>All 7 types have depth prices.</span>
+<div class="in-prog" data-t="price-progress" data-ok="1"><i style="width:100%"></i></div></div>
+<div class="in-rows" data-t="product-rows">
+<div class="in-cols in-head in-prp"><span>Product</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-row">
+<div class="in-cols in-prp" data-t="product-row" data-id="24702" data-s="depth"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="prod-name">Hurricane</span></span><span class="in-num" data-t="prod-qty">1</span><span class="in-num" data-t="prod-unit">43 525 240.48</span><span class="in-num" data-t="prod-total">43 525 240.48</span><span class="in-pr-state"><span class="in-chip" data-t="prod-state" data-s="depth">Depth</span><span class="in-dim" data-t="prod-source">market depth</span><span class="in-agechip" data-t="prod-age">1 min ago</span></span></div>
+<div class="in-pxline"><span class="in-pxw"><button type="button" class="in-px" data-t="px" aria-describedby="in-px-tip-1278"><span class="in-px-v" data-t="px-sell" title="Jita sell, read 6 min ago"><b>S</b>43.53M</span><span class="in-px-v" data-t="px-buy" title="Jita buy, read 6 min ago"><b>B</b>42.05M</span><span class="in-px-v" data-t="px-mine" title="My market, read 2 min ago"><b>M</b>42.87M ×1</span></button><span class="in-px-tip" role="tooltip" id="in-px-tip-1278" data-t="px-tip"><span class="in-lvl"><span>S · Jita sell 43.53M</span><span class="in-agechip" data-t="px-age">6 min</span></span><span class="in-lvl"><span>B · Jita buy 42.05M</span><span class="in-agechip" data-t="px-age">6 min</span></span><span class="in-lvl"><span>M · Amarr VIII (Oris) - Emperor Family Academy</span><span class="in-agechip" data-t="px-age">2 min</span></span><span class="in-lvlh">Cheapest levels: price, quantity</span><span class="in-lvl" data-t="px-level"><span>42.87M</span><span>1</span></span><span class="in-lvl" data-t="px-level"><span>43.04M</span><span>1</span></span><span class="in-lvl" data-t="px-level"><span>43.22M</span><span>1</span></span><span class="in-need" data-t="px-need">Needs 1 · covered within 1 level</span></span></span></div></div></div>
+<div class="in-rows" data-t="materials">
+<div class="in-cols in-head in-prp"><span>Material</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-row">
+<div class="in-cols in-prp" data-t="material-row" data-id="34" data-s="depth"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="mat-name">Tritanium</span></span><span class="in-num" data-t="mat-qty">2 760 000</span><span class="in-num" data-t="mat-unit">4.18</span><span class="in-num" data-t="mat-total">11 536 800.00</span><span class="in-pr-state"><span class="in-chip" data-t="mat-state" data-s="depth">Depth</span><span class="in-dim" data-t="mat-source">market depth</span><span class="in-agechip" data-t="mat-age">1 min ago</span></span></div></div>
+<div class="in-cols in-prp in-pr-tot" data-t="materials-total"><span>Recipe materials</span><span></span><span></span><span class="in-num" data-t="total-amount">47 310 044.00 ISK</span><span></span></div></div>
+<p class="in-note" data-t="product-compare">Buying the Hurricane (43.53M) costs less than its materials (47.31M).</p></div></div></div>
+</section>
+<section class="bd-board">
+<h2>34 · Product row · materials still loading</h2>
+<p>Partial materials: the line says "so far" and "(partial)". The total note under the materials is unchanged.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span>
+<h3 data-t="product-name">Hurricane</h3></span><span class="in-sub">Recipe: 7 material types · prices from Jita 4-4</span></div>
+<div class="in-pline" data-t="price-line" data-k="fill" role="status"><span>Estimates first, depth fills in. 2 of 7 types have depth prices.</span>
+<div class="in-prog" data-t="price-progress"><i style="width:22%"></i></div></div>
+<div class="in-rows" data-t="product-rows">
+<div class="in-cols in-head in-prp"><span>Product</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-row">
+<div class="in-cols in-prp" data-t="product-row" data-id="24702" data-s="depth"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="prod-name">Hurricane</span></span><span class="in-num" data-t="prod-qty">1</span><span class="in-num" data-t="prod-unit">51 094 847.52</span><span class="in-num" data-t="prod-total">51 094 847.52</span><span class="in-pr-state"><span class="in-chip" data-t="prod-state" data-s="depth">Depth</span><span class="in-dim" data-t="prod-source">market depth</span><span class="in-agechip" data-t="prod-age">1 min ago</span></span></div>
+<div class="in-pxline"><span class="in-pxw"><button type="button" class="in-px" data-t="px" aria-describedby="in-px-tip-1285"><span class="in-px-v" data-t="px-sell" title="Jita sell, read 6 min ago"><b>S</b>51.09M</span><span class="in-px-v" data-t="px-buy" title="Jita buy, read 6 min ago"><b>B</b>49.36M</span><span class="in-px-v" data-t="px-mine" title="My market, read 2 min ago"><b>M</b>50.33M ×1</span></button><span class="in-px-tip" role="tooltip" id="in-px-tip-1285" data-t="px-tip"><span class="in-lvl"><span>S · Jita sell 51.09M</span><span class="in-agechip" data-t="px-age">6 min</span></span><span class="in-lvl"><span>B · Jita buy 49.36M</span><span class="in-agechip" data-t="px-age">6 min</span></span><span class="in-lvl"><span>M · Amarr VIII (Oris) - Emperor Family Academy</span><span class="in-agechip" data-t="px-age">2 min</span></span><span class="in-lvlh">Cheapest levels: price, quantity</span><span class="in-lvl" data-t="px-level"><span>50.33M</span><span>1</span></span><span class="in-lvl" data-t="px-level"><span>50.53M</span><span>1</span></span><span class="in-lvl" data-t="px-level"><span>50.73M</span><span>1</span></span><span class="in-need" data-t="px-need">Needs 1 · covered within 1 level</span></span></span></div></div></div>
+<div class="in-rows" data-t="materials">
+<div class="in-cols in-head in-prp"><span>Material</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-row">
+<div class="in-cols in-prp" data-t="material-row" data-id="34" data-s="depth"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="mat-name">Tritanium</span></span><span class="in-num" data-t="mat-qty">2 760 000</span><span class="in-num" data-t="mat-unit">4.18</span><span class="in-num" data-t="mat-total">11 536 800.00</span><span class="in-pr-state"><span class="in-chip" data-t="mat-state" data-s="depth">Depth</span><span class="in-dim" data-t="mat-source">market depth</span><span class="in-agechip" data-t="mat-age">1 min ago</span></span></div></div>
+<div class="in-cols in-prp in-pr-tot" data-t="materials-total"><span>Recipe materials</span><span></span><span></span><span class="in-num" data-t="total-amount">46 493 200.00 ISK</span><span></span>
+<p class="in-pr-note" data-t="total-note" data-k="warn">1 of 7 types have no price yet; the total is partial.</p></div></div>
+<p class="in-note" data-t="product-compare">Materials so far 46.49M (partial), buy the Hurricane 51.09M.</p></div></div></div>
+</section>
+<section class="bd-board">
+<h2>35 · Product row · product price not read yet</h2>
+<p>Queued like a material: no figure, no compare line.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span>
+<h3 data-t="product-name">Hurricane</h3></span><span class="in-sub">Recipe: 7 material types · prices from Jita 4-4</span></div>
+<div class="in-pline" data-t="price-line" data-k="fill" role="status"><span>Estimates first, depth fills in. 2 of 7 types have depth prices.</span>
+<div class="in-prog" data-t="price-progress"><i style="width:22%"></i></div></div>
+<div class="in-rows" data-t="product-rows">
+<div class="in-cols in-head in-prp"><span>Product</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-row">
+<div class="in-cols in-prp" data-t="product-row" data-id="24702" data-s="queued"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="prod-name">Hurricane</span></span><span class="in-num" data-t="prod-qty">1</span><span class="in-num" data-t="prod-unit">—</span><span class="in-num" data-t="prod-total">—</span><span class="in-pr-state"><span class="in-chip" data-t="prod-state" data-s="queued">Queued</span></span></div></div></div>
+<div class="in-rows" data-t="materials">
+<div class="in-cols in-head in-prp"><span>Material</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-row">
+<div class="in-cols in-prp" data-t="material-row" data-id="34" data-s="depth"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="mat-name">Tritanium</span></span><span class="in-num" data-t="mat-qty">2 760 000</span><span class="in-num" data-t="mat-unit">4.18</span><span class="in-num" data-t="mat-total">11 536 800.00</span><span class="in-pr-state"><span class="in-chip" data-t="mat-state" data-s="depth">Depth</span><span class="in-dim" data-t="mat-source">market depth</span><span class="in-agechip" data-t="mat-age">1 min ago</span></span></div></div>
+<div class="in-cols in-prp in-pr-tot" data-t="materials-total"><span>Recipe materials</span><span></span><span></span><span class="in-num" data-t="total-amount">47 310 044.00 ISK</span><span></span></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>36 · Product row · product price failed</h2>
+<p>Same Retry as a material row; the compare line is absent.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span>
+<h3 data-t="product-name">Hurricane</h3></span><span class="in-sub">Recipe: 7 material types · prices from Jita 4-4</span></div>
+<div class="in-pline" data-t="price-line" data-k="settled" role="status"><span>All 7 types have depth prices.</span>
+<div class="in-prog" data-t="price-progress" data-ok="1"><i style="width:100%"></i></div></div>
+<div class="in-rows" data-t="product-rows">
+<div class="in-cols in-head in-prp"><span>Product</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-row">
+<div class="in-cols in-prp" data-t="product-row" data-id="24702" data-s="failed"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="prod-name">Hurricane</span></span><span class="in-num" data-t="prod-qty">1</span><span class="in-num" data-t="prod-unit">11 800 000.00</span><span class="in-num" data-t="prod-total">11 800 000.00</span><span class="in-pr-state"><span class="in-chip" data-t="prod-state" data-s="failed">Failed</span><span class="in-dim" data-t="prod-source">hub estimate</span><span class="in-agechip" data-t="prod-age">1 min ago</span><button class="in-btn" data-t="price-retry" data-id="24702"><svg class="in-ico" aria-hidden="true"><use href="#in-i-retry"/></svg>Retry</button></span>
+<p class="in-pr-note" data-t="prod-error" data-k="bad">ESI refused the request (esi_error). The estimate is kept.</p></div>
+<div class="in-pxline"><span class="in-pxw"><button type="button" class="in-px" data-t="px" aria-describedby="in-px-tip-1298"><span class="in-px-v" data-t="px-sell" title="Jita sell, read 6 min ago"><b>S</b>11.80M</span><span class="in-px-v" data-t="px-buy" title="Jita buy, read 6 min ago"><b>B</b>11.40M</span><span class="in-px-v" data-t="px-mine" data-s="estimate" title="Estimate, order depth not read yet"><b>M</b>11.62M</span></button><span class="in-px-tip" role="tooltip" id="in-px-tip-1298" data-t="px-tip"><span class="in-lvl"><span>S · Jita sell 11.80M</span><span class="in-agechip" data-t="px-age">6 min</span></span><span class="in-lvl"><span>B · Jita buy 11.40M</span><span class="in-agechip" data-t="px-age">6 min</span></span><span class="in-lvl"><span>M · Amarr VIII (Oris) - Emperor Family Academy</span><span class="in-agechip" data-t="px-age">estimate</span></span></span></span></div></div></div>
+<div class="in-rows" data-t="materials">
+<div class="in-cols in-head in-prp"><span>Material</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-row">
+<div class="in-cols in-prp" data-t="material-row" data-id="34" data-s="depth"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="mat-name">Tritanium</span></span><span class="in-num" data-t="mat-qty">2 760 000</span><span class="in-num" data-t="mat-unit">4.18</span><span class="in-num" data-t="mat-total">11 536 800.00</span><span class="in-pr-state"><span class="in-chip" data-t="mat-state" data-s="depth">Depth</span><span class="in-dim" data-t="mat-source">market depth</span><span class="in-agechip" data-t="mat-age">1 min ago</span></span></div></div>
+<div class="in-cols in-prp in-pr-tot" data-t="materials-total"><span>Recipe materials</span><span></span><span></span><span class="in-num" data-t="total-amount">47 310 044.00 ISK</span><span></span></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>37 · Product row · My market with no sell orders</h2>
+<p>The product has no sell order at my market: M says so, the other two values stay. No compare line from a missing price.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span>
+<h3 data-t="product-name">Hurricane</h3></span><span class="in-sub">Recipe: 7 material types · prices from Jita 4-4</span>
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Trade hubs">
+<option selected>Amarr VIII (Oris) - Emperor Family Academy</option></optgroup>
+<optgroup label="Other structure">
+<option>The structure I'm docked in</option>
+<option>Enter a structure ID…</option></optgroup></select></label><button type="button" class="in-btn" data-t="price-refresh" title="Asks again only for values past expiry">Refresh</button></div>
+<div class="in-pline" data-t="price-line" data-k="settled" role="status"><span>All 7 types have depth prices.</span>
+<div class="in-prog" data-t="price-progress" data-ok="1"><i style="width:100%"></i></div></div>
+<div class="in-rows" data-t="product-rows">
+<div class="in-cols in-head in-prp"><span>Product</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-row">
+<div class="in-cols in-prp" data-t="product-row" data-id="24702" data-s="depth"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="prod-name">Hurricane</span></span><span class="in-num" data-t="prod-qty">1</span><span class="in-num" data-t="prod-unit">51 094 847.52</span><span class="in-num" data-t="prod-total">51 094 847.52</span><span class="in-pr-state"><span class="in-chip" data-t="prod-state" data-s="depth">Depth</span><span class="in-dim" data-t="prod-source">market depth</span><span class="in-agechip" data-t="prod-age">1 min ago</span></span></div>
+<div class="in-pxline"><span class="in-pxw"><button type="button" class="in-px" data-t="px" aria-describedby="in-px-tip-1305"><span class="in-px-v" data-t="px-sell" title="Jita sell, read 6 min ago"><b>S</b>51.09M</span><span class="in-px-v" data-t="px-buy" title="Jita buy, read 6 min ago"><b>B</b>49.36M</span><span class="in-px-v" data-t="px-mine" data-s="empty"><b>M</b>No sell orders at Amarr VIII (Oris) - Emperor Family Academy</span></button><span class="in-px-tip" role="tooltip" id="in-px-tip-1305" data-t="px-tip"><span class="in-lvl"><span>S · Jita sell 51.09M</span><span class="in-agechip" data-t="px-age">6 min</span></span><span class="in-lvl"><span>B · Jita buy 49.36M</span><span class="in-agechip" data-t="px-age">6 min</span></span><span class="in-lvl"><span>M · Amarr VIII (Oris) - Emperor Family Academy</span><span class="in-agechip" data-t="px-age">2 min</span></span><span class="in-need" data-t="px-need" data-s="empty">Needs 1 · No sell orders at Amarr VIII (Oris) - Emperor Family Academy</span></span></span></div></div></div>
+<div class="in-rows" data-t="materials">
+<div class="in-cols in-head in-prp"><span>Material</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-row">
+<div class="in-cols in-prp" data-t="material-row" data-id="34" data-s="depth"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="mat-name">Tritanium</span></span><span class="in-num" data-t="mat-qty">2 760 000</span><span class="in-num" data-t="mat-unit">4.18</span><span class="in-num" data-t="mat-total">11 536 800.00</span><span class="in-pr-state"><span class="in-chip" data-t="mat-state" data-s="depth">Depth</span><span class="in-dim" data-t="mat-source">market depth</span><span class="in-agechip" data-t="mat-age">1 min ago</span></span></div></div>
+<div class="in-cols in-prp in-pr-tot" data-t="materials-total"><span>Recipe materials</span><span></span><span></span><span class="in-num" data-t="total-amount">47 310 044.00 ISK</span><span></span></div></div>
+<p class="in-note" data-t="product-compare">Materials 47.31M, buy the Hurricane 51.09M.</p></div></div></div>
+</section>
+<section class="bd-board">
+<h2>38 · Product row · light theme</h2>
+<div class="bd-pane" data-bd-theme="light" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="light">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span>
+<h3 data-t="product-name">Hurricane</h3></span><span class="in-sub">Recipe: 7 material types · prices from Jita 4-4</span></div>
+<div class="in-pline" data-t="price-line" data-k="settled" role="status"><span>All 7 types have depth prices.</span>
+<div class="in-prog" data-t="price-progress" data-ok="1"><i style="width:100%"></i></div></div>
+<div class="in-rows" data-t="product-rows">
+<div class="in-cols in-head in-prp"><span>Product</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-row">
+<div class="in-cols in-prp" data-t="product-row" data-id="24702" data-s="depth"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="prod-name">Hurricane</span></span><span class="in-num" data-t="prod-qty">1</span><span class="in-num" data-t="prod-unit">43 525 240.48</span><span class="in-num" data-t="prod-total">43 525 240.48</span><span class="in-pr-state"><span class="in-chip" data-t="prod-state" data-s="depth">Depth</span><span class="in-dim" data-t="prod-source">market depth</span><span class="in-agechip" data-t="prod-age">1 min ago</span></span></div></div></div>
+<div class="in-rows" data-t="materials">
+<div class="in-cols in-head in-prp"><span>Material</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-cols in-prp in-pr-tot" data-t="materials-total"><span>Recipe materials</span><span></span><span></span><span class="in-num" data-t="total-amount">47 310 044.00 ISK</span><span></span></div></div>
+<p class="in-note" data-t="product-compare">Buying the Hurricane (43.53M) costs less than its materials (47.31M).</p></div></div></div>
+</section>
+<section class="bd-board">
+<h2>39 · Product row · narrow</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:420px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-body" data-t="prices-panel">
+<div class="in-prod" data-t="product"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span>
+<h3 data-t="product-name">Hurricane</h3></span><span class="in-sub">Recipe: 7 material types · prices from Jita 4-4</span></div>
+<div class="in-pline" data-t="price-line" data-k="settled" role="status"><span>All 7 types have depth prices.</span>
+<div class="in-prog" data-t="price-progress" data-ok="1"><i style="width:100%"></i></div></div>
+<div class="in-rows" data-t="product-rows">
+<div class="in-cols in-head in-prp"><span>Product</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-row">
+<div class="in-cols in-prp" data-t="product-row" data-id="24702" data-s="depth"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="prod-name">Hurricane</span></span><span class="in-num" data-t="prod-qty">1</span><span class="in-num" data-t="prod-unit">51 094 847.52</span><span class="in-num" data-t="prod-total">51 094 847.52</span><span class="in-pr-state"><span class="in-chip" data-t="prod-state" data-s="depth">Depth</span><span class="in-dim" data-t="prod-source">market depth</span><span class="in-agechip" data-t="prod-age">1 min ago</span></span></div></div></div>
+<div class="in-rows" data-t="materials">
+<div class="in-cols in-head in-prp"><span>Material</span><span class="in-num">Quantity</span><span class="in-num">Unit (ISK)</span><span class="in-num">Line total (ISK)</span><span class="in-num">Price</span></div>
+<div class="in-cols in-prp in-pr-tot" data-t="materials-total"><span>Recipe materials</span><span></span><span></span><span class="in-num" data-t="total-amount">47 310 044.00 ISK</span><span></span></div></div>
+<p class="in-note" data-t="product-compare">Materials 47.31M, buy the Hurricane 51.09M.</p></div></div></div>
+</section>
+<h2 class="bd-sec">Wizard · step 3 Blueprints · one table, one note</h2>
+<p class="bd-secnote">Missing blueprints and formulas are rows of the same table instead of one big message each. Source shows "Not in your assets", ME / TE shows the assumed levels (a dash for a formula), and Build / Buy sits in the row. The same decision keys and behaviour as today.</p>
+<section class="bd-board">
+<h2>40 · Five missing: blueprints and formulas</h2>
+<p>Owned rows keep ME and TE as read. "Buy all missing" is one line under the note. The note says what assumed means once.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="3">
+<h3>Blueprints</h3>
+<div class="in-rows">
+<div class="in-cols in-w12 in-head"><span>Blueprint</span><span>Source</span><span>ME / TE</span><span>Build or buy</span></div>
+<div class="in-cols in-w12 in-row" data-t="bp-row" data-id="b0"><span data-l="Blueprint" class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="bp" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Avatar Blueprint</span></span><span data-l="Source" data-t="bp-source" data-s="owned">Owned</span><span data-l="ME / TE" class="in-mono"><span data-t="bp-me">10</span> / <span data-t="bp-te">20</span></span><span data-l="Build or buy" class="in-dim" data-t="bp-owned">—</span></div>
+<div class="in-cols in-w12 in-row" data-t="bp-row" data-id="b1"><span data-l="Blueprint" class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="bp" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Capital Armor Plates Blueprint</span></span><span data-l="Source" data-t="bp-source" data-s="missing"><span class="in-chip" data-t="assumed-chip" data-s="warn">Not in your assets</span></span><span data-l="ME / TE" class="in-mono"><input class="in-input" data-t="bp-me" value="10" size="2" aria-label="Assumed ME"> / <input class="in-input" data-t="bp-te" value="20" size="2" aria-label="Assumed TE"> <span class="in-dim">assumed</span></span><span data-l="Build or buy" class="in-toggle" data-t="decision-toggle" data-id="b1"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></div>
+<div class="in-cols in-w12 in-row" data-t="bp-row" data-id="b4"><span data-l="Blueprint" class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="bp" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Capital Cargo Bay Formula</span></span><span data-l="Source" data-t="bp-source" data-s="missing"><span class="in-chip" data-t="assumed-chip" data-s="warn">Not in your assets</span></span><span data-l="ME / TE" class="in-mono in-dim" data-t="bp-none" aria-label="A formula has no ME or TE">—</span><span data-l="Build or buy" class="in-toggle" data-t="decision-toggle" data-id="b4"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></div></div>
+<p class="in-note" data-t="bp-missing-note" data-k="warn">5 blueprints are not in your assets. Industry plans a blueprint at ME 10 and TE 20 unless you enter other levels (marked assumed); a formula has no ME or TE. Choose Buy to buy the item instead of building it.</p>
+<div class="in-wchips"><button class="in-btn" data-t="buy-all-missing">Buy all missing</button></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>41 · Same step, no bulk button</h2>
+<p>If the bulk button is left out, the note stays alone above the table.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="3">
+<h3>Blueprints</h3>
+<p class="in-note" data-t="bp-missing-note" data-k="warn">5 blueprints are not in your assets. Industry plans a blueprint at ME 10 and TE 20 unless you enter other levels (marked assumed); a formula has no ME or TE. Choose Buy to buy the item instead of building it.</p>
+<div class="in-rows">
+<div class="in-cols in-w12 in-head"><span>Blueprint</span><span>Source</span><span>ME / TE</span><span>Build or buy</span></div>
+<div class="in-cols in-w12 in-row" data-t="bp-row" data-id="b1"><span data-l="Blueprint" class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="bp" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Capital Armor Plates Blueprint</span></span><span data-l="Source" data-t="bp-source" data-s="missing"><span class="in-chip" data-t="assumed-chip" data-s="warn">Not in your assets</span></span><span data-l="ME / TE" class="in-mono"><input class="in-input" data-t="bp-me" value="10" size="2" aria-label="Assumed ME"> / <input class="in-input" data-t="bp-te" value="20" size="2" aria-label="Assumed TE"> <span class="in-dim">assumed</span></span><span data-l="Build or buy" class="in-toggle" data-t="decision-toggle" data-id="b1"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></div>
+<div class="in-cols in-w12 in-row" data-t="bp-row" data-id="b4"><span data-l="Blueprint" class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="bp" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Capital Cargo Bay Formula</span></span><span data-l="Source" data-t="bp-source" data-s="missing"><span class="in-chip" data-t="assumed-chip" data-s="warn">Not in your assets</span></span><span data-l="ME / TE" class="in-mono in-dim" data-t="bp-none" aria-label="A formula has no ME or TE">—</span><span data-l="Build or buy" class="in-toggle" data-t="decision-toggle" data-id="b4"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>42 · Nothing missing</h2>
+<p>Every blueprint is owned: no note, no Build or buy column content.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="3">
+<h3>Blueprints</h3>
+<div class="in-rows">
+<div class="in-cols in-w12 in-head"><span>Blueprint</span><span>Source</span><span>ME / TE</span><span>Build or buy</span></div>
+<div class="in-cols in-w12 in-row" data-t="bp-row" data-id="b0"><span data-l="Blueprint" class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="bp" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Avatar Blueprint</span></span><span data-l="Source" data-t="bp-source" data-s="owned">Owned</span><span data-l="ME / TE" class="in-mono"><span data-t="bp-me">10</span> / <span data-t="bp-te">20</span></span><span data-l="Build or buy" class="in-dim" data-t="bp-owned">—</span></div>
+<div class="in-cols in-w12 in-row" data-t="bp-row" data-id="b1"><span data-l="Blueprint" class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="bp" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Capital Shield Emitter Blueprint</span></span><span data-l="Source" data-t="bp-source" data-s="owned">Owned</span><span data-l="ME / TE" class="in-mono"><span data-t="bp-me">8</span> / <span data-t="bp-te">16</span></span><span data-l="Build or buy" class="in-dim" data-t="bp-owned">—</span></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>43 · Light theme</h2>
+<div class="bd-pane" data-bd-theme="light" style="--bd-w:960px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="light">
+<div class="in-wiz" data-t="step-body" data-id="3">
+<h3>Blueprints</h3>
+<div class="in-rows">
+<div class="in-cols in-w12 in-head"><span>Blueprint</span><span>Source</span><span>ME / TE</span><span>Build or buy</span></div>
+<div class="in-cols in-w12 in-row" data-t="bp-row" data-id="b1"><span data-l="Blueprint" class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="bp" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Capital Armor Plates Blueprint</span></span><span data-l="Source" data-t="bp-source" data-s="missing"><span class="in-chip" data-t="assumed-chip" data-s="warn">Not in your assets</span></span><span data-l="ME / TE" class="in-mono"><input class="in-input" data-t="bp-me" value="10" size="2" aria-label="Assumed ME"> / <input class="in-input" data-t="bp-te" value="20" size="2" aria-label="Assumed TE"> <span class="in-dim">assumed</span></span><span data-l="Build or buy" class="in-toggle" data-t="decision-toggle" data-id="b1"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></div>
+<div class="in-cols in-w12 in-row" data-t="bp-row" data-id="b4"><span data-l="Blueprint" class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="bp" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Capital Cargo Bay Formula</span></span><span data-l="Source" data-t="bp-source" data-s="missing"><span class="in-chip" data-t="assumed-chip" data-s="warn">Not in your assets</span></span><span data-l="ME / TE" class="in-mono in-dim" data-t="bp-none" aria-label="A formula has no ME or TE">—</span><span data-l="Build or buy" class="in-toggle" data-t="decision-toggle" data-id="b4"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></div></div>
+<p class="in-note" data-t="bp-missing-note" data-k="warn">5 blueprints are not in your assets. Industry plans a blueprint at ME 10 and TE 20 unless you enter other levels (marked assumed); a formula has no ME or TE. Choose Buy to buy the item instead of building it.</p>
+<div class="in-wchips"><button class="in-btn" data-t="buy-all-missing">Buy all missing</button></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>44 · Narrow</h2>
+<p>Below 480 px the table falls back to a wrapped row with labels; Build / Buy stays in the row.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:420px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="3">
+<h3>Blueprints</h3>
+<div class="in-rows">
+<div class="in-cols in-w12 in-head"><span>Blueprint</span><span>Source</span><span>ME / TE</span><span>Build or buy</span></div>
+<div class="in-cols in-w12 in-row" data-t="bp-row" data-id="b1"><span data-l="Blueprint" class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="bp" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Capital Armor Plates Blueprint</span></span><span data-l="Source" data-t="bp-source" data-s="missing"><span class="in-chip" data-t="assumed-chip" data-s="warn">Not in your assets</span></span><span data-l="ME / TE" class="in-mono"><input class="in-input" data-t="bp-me" value="10" size="2" aria-label="Assumed ME"> / <input class="in-input" data-t="bp-te" value="20" size="2" aria-label="Assumed TE"> <span class="in-dim">assumed</span></span><span data-l="Build or buy" class="in-toggle" data-t="decision-toggle" data-id="b1"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></div>
+<div class="in-cols in-w12 in-row" data-t="bp-row" data-id="b4"><span data-l="Blueprint" class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="bp" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Capital Cargo Bay Formula</span></span><span data-l="Source" data-t="bp-source" data-s="missing"><span class="in-chip" data-t="assumed-chip" data-s="warn">Not in your assets</span></span><span data-l="ME / TE" class="in-mono in-dim" data-t="bp-none" aria-label="A formula has no ME or TE">—</span><span data-l="Build or buy" class="in-toggle" data-t="decision-toggle" data-id="b4"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></div></div>
+<p class="in-note" data-t="bp-missing-note" data-k="warn">5 blueprints are not in your assets. Industry plans a blueprint at ME 10 and TE 20 unless you enter other levels (marked assumed); a formula has no ME or TE. Choose Buy to buy the item instead of building it.</p>
+<div class="in-wchips"><button class="in-btn" data-t="buy-all-missing">Buy all missing</button></div></div></div></div>
+</section>
+<h2 class="bd-sec">Wizard · step 5 Who builds · grid, order, select all / none</h2>
+<p class="bd-secnote">Pilot cards sit in a responsive grid (about 4 per row on a 2400 px window, 1 on a narrow one). Pilots with the most slots come first, ties by name. Select all and Select none sit in the step header next to the count.</p>
+<section class="bd-board">
+<h2>45 · Wide window (2400 px) · 13 of 15 selected</h2>
+<p>Four cards per row; the pilots with the most slots lead.</p>
+<div class="bd-pane" data-bd-theme="dark" data-bd-fix="1" style="--bd-w:2400px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="5">
+<h3>Who builds?</h3>
+<div class="in-m1" data-w="m">
+<div class="in-setup">
+<section class="in-card">
+<div class="in-pilot-head">
+<h3><span class="in-lab">1 · Who</span> builds</h3><span class="in-tl" data-t="pilot-count">13 of 15 selected</span><span class="in-wchips"><button class="in-btn" data-t="pilot-select-all">Select all</button><button class="in-btn" data-t="pilot-select-none">Select none</button></span></div>
+<p class="in-tl in-pilot-order" data-t="pilot-order">Pilots with the most slots come first.</p>
+<div class="in-pilots" data-t="pilots">
+<label class="in-pick"><input type="checkbox" data-t="pilot-pick" data-v="A" checked><span><b>Pilot A</b><span class="in-tl">Manufacturing 11/11 · Reactions 11/11 · Science 9/11</span><span class="in-tl">11 reaction slots · 11 manufacturing · 11 science</span></span></label>
+<label class="in-pick"><input type="checkbox" data-t="pilot-pick" data-v="B" checked><span><b>Pilot B</b><span class="in-tl">Manufacturing 11/11 · Reactions 10/11 · Science 11/11</span><span class="in-tl">11 reaction slots · 11 manufacturing · 11 science</span></span></label>
+<label class="in-pick"><input type="checkbox" data-t="pilot-pick" data-v="C" checked><span><b>Pilot C</b><span class="in-tl">Manufacturing 5/11 · Reactions 0/11 · Science 3/11</span><span class="in-tl">11 reaction slots · 11 manufacturing · 11 science</span></span></label></div>
+<p class="in-tl" style="margin:6px 0 0" data-t="pilot-total">Together: <b class="in-n">102</b> reaction slots, <b class="in-n">108</b> manufacturing slots.</p>
+</section></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>46 · Medium window (1280 px)</h2>
+<p>Two per row.</p>
+<div class="bd-pane" data-bd-theme="dark" data-bd-fix="1" style="--bd-w:1280px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="5">
+<h3>Who builds?</h3>
+<div class="in-m1" data-w="m">
+<div class="in-setup">
+<section class="in-card">
+<div class="in-pilot-head">
+<h3><span class="in-lab">1 · Who</span> builds</h3><span class="in-tl" data-t="pilot-count">13 of 15 selected</span><span class="in-wchips"><button class="in-btn" data-t="pilot-select-all">Select all</button><button class="in-btn" data-t="pilot-select-none">Select none</button></span></div>
+<p class="in-tl in-pilot-order" data-t="pilot-order">Pilots with the most slots come first.</p>
+<div class="in-pilots" data-t="pilots">
+<label class="in-pick"><input type="checkbox" data-t="pilot-pick" data-v="A" checked><span><b>Pilot A</b><span class="in-tl">Manufacturing 11/11 · Reactions 11/11 · Science 9/11</span><span class="in-tl">11 reaction slots · 11 manufacturing · 11 science</span></span></label>
+<label class="in-pick"><input type="checkbox" data-t="pilot-pick" data-v="B" checked><span><b>Pilot B</b><span class="in-tl">Manufacturing 11/11 · Reactions 10/11 · Science 11/11</span><span class="in-tl">11 reaction slots · 11 manufacturing · 11 science</span></span></label></div>
+<p class="in-tl" style="margin:6px 0 0" data-t="pilot-total">Together: <b class="in-n">102</b> reaction slots, <b class="in-n">108</b> manufacturing slots.</p>
+</section></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>47 · Narrow window (420 px)</h2>
+<p>One per row; the buttons wrap under the count.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:420px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="5">
+<h3>Who builds?</h3>
+<div class="in-m1" data-w="s">
+<div class="in-setup">
+<section class="in-card">
+<div class="in-pilot-head">
+<h3><span class="in-lab">1 · Who</span> builds</h3><span class="in-tl" data-t="pilot-count">5 of 15 selected</span><span class="in-wchips"><button class="in-btn" data-t="pilot-select-all">Select all</button><button class="in-btn" data-t="pilot-select-none">Select none</button></span></div>
+<p class="in-tl in-pilot-order" data-t="pilot-order">Pilots with the most slots come first.</p>
+<div class="in-pilots" data-t="pilots">
+<label class="in-pick"><input type="checkbox" data-t="pilot-pick" data-v="A" checked><span><b>Pilot A</b><span class="in-tl">Manufacturing 11/11 · Reactions 11/11 · Science 9/11</span><span class="in-tl">11 reaction slots · 11 manufacturing · 11 science</span></span></label>
+<label class="in-pick"><input type="checkbox" data-t="pilot-pick" data-v="B" checked><span><b>Pilot B</b><span class="in-tl">Manufacturing 11/11 · Reactions 10/11 · Science 11/11</span><span class="in-tl">11 reaction slots · 11 manufacturing · 11 science</span></span></label></div>
+<p class="in-tl" style="margin:6px 0 0" data-t="pilot-total">Together: <b class="in-n">53</b> reaction slots, <b class="in-n">53</b> manufacturing slots.</p>
+</section></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>48 · Select all pressed</h2>
+<p>All ticked, count and total follow, exactly as if each box was clicked.</p>
+<div class="bd-pane" data-bd-theme="dark" data-bd-fix="1" style="--bd-w:1280px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="5">
+<h3>Who builds?</h3>
+<div class="in-m1" data-w="m">
+<div class="in-setup">
+<section class="in-card">
+<div class="in-pilot-head">
+<h3><span class="in-lab">1 · Who</span> builds</h3><span class="in-tl" data-t="pilot-count">15 of 15 selected</span><span class="in-wchips"><button class="in-btn" data-t="pilot-select-all">Select all</button><button class="in-btn" data-t="pilot-select-none">Select none</button></span></div>
+<p class="in-tl in-pilot-order" data-t="pilot-order">Pilots with the most slots come first.</p>
+<div class="in-pilots" data-t="pilots">
+<label class="in-pick"><input type="checkbox" data-t="pilot-pick" data-v="A" checked><span><b>Pilot A</b><span class="in-tl">Manufacturing 11/11 · Reactions 11/11 · Science 9/11</span><span class="in-tl">11 reaction slots · 11 manufacturing · 11 science</span></span></label>
+<label class="in-pick"><input type="checkbox" data-t="pilot-pick" data-v="B" checked><span><b>Pilot B</b><span class="in-tl">Manufacturing 11/11 · Reactions 10/11 · Science 11/11</span><span class="in-tl">11 reaction slots · 11 manufacturing · 11 science</span></span></label></div>
+<p class="in-tl" style="margin:6px 0 0" data-t="pilot-total">Together: <b class="in-n">106</b> reaction slots, <b class="in-n">112</b> manufacturing slots.</p>
+</section></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>49 · Select none pressed</h2>
+<p>All ticks off; the Who note asks for at least one pilot, as it does today when the last tick is removed.</p>
+<div class="bd-pane" data-bd-theme="dark" data-bd-fix="1" style="--bd-w:1280px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="5">
+<h3>Who builds?</h3>
+<div class="in-m1" data-w="m">
+<div class="in-setup">
+<section class="in-card">
+<div class="in-pilot-head">
+<h3><span class="in-lab">1 · Who</span> builds</h3><span class="in-tl" data-t="pilot-count">0 of 15 selected</span><span class="in-wchips"><button class="in-btn" data-t="pilot-select-all">Select all</button><button class="in-btn" data-t="pilot-select-none">Select none</button></span></div>
+<p class="in-tl in-pilot-order" data-t="pilot-order">Pilots with the most slots come first.</p>
+<div class="in-pilots" data-t="pilots">
+<label class="in-pick"><input type="checkbox" data-t="pilot-pick" data-v="A"><span><b>Pilot A</b><span class="in-tl">Manufacturing 11/11 · Reactions 11/11 · Science 9/11</span><span class="in-tl">11 reaction slots · 11 manufacturing · 11 science</span></span></label>
+<label class="in-pick"><input type="checkbox" data-t="pilot-pick" data-v="B"><span><b>Pilot B</b><span class="in-tl">Manufacturing 11/11 · Reactions 10/11 · Science 11/11</span><span class="in-tl">11 reaction slots · 11 manufacturing · 11 science</span></span></label></div>
+<p class="in-tl" style="margin:6px 0 0" data-t="pilot-total">No pilot is selected. Select at least one pilot to plan the build.</p>
+</section></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>50 · Light theme</h2>
+<div class="bd-pane" data-bd-theme="light" data-bd-fix="1" style="--bd-w:1280px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="light">
+<div class="in-wiz" data-t="step-body" data-id="5">
+<h3>Who builds?</h3>
+<div class="in-m1" data-w="m">
+<div class="in-setup">
+<section class="in-card">
+<div class="in-pilot-head">
+<h3><span class="in-lab">1 · Who</span> builds</h3><span class="in-tl" data-t="pilot-count">13 of 15 selected</span><span class="in-wchips"><button class="in-btn" data-t="pilot-select-all">Select all</button><button class="in-btn" data-t="pilot-select-none">Select none</button></span></div>
+<p class="in-tl in-pilot-order" data-t="pilot-order">Pilots with the most slots come first.</p>
+<div class="in-pilots" data-t="pilots">
+<label class="in-pick"><input type="checkbox" data-t="pilot-pick" data-v="A" checked><span><b>Pilot A</b><span class="in-tl">Manufacturing 11/11 · Reactions 11/11 · Science 9/11</span><span class="in-tl">11 reaction slots · 11 manufacturing · 11 science</span></span></label>
+<label class="in-pick"><input type="checkbox" data-t="pilot-pick" data-v="B" checked><span><b>Pilot B</b><span class="in-tl">Manufacturing 11/11 · Reactions 10/11 · Science 11/11</span><span class="in-tl">11 reaction slots · 11 manufacturing · 11 science</span></span></label></div>
+<p class="in-tl" style="margin:6px 0 0" data-t="pilot-total">Together: <b class="in-n">102</b> reaction slots, <b class="in-n">108</b> manufacturing slots.</p>
+</section></div></div></div></div></div>
+</section>
+<h2 class="bd-sec">Wizard · step 6 Build or buy · one line per row, days that mean something, a hint per row</h2>
+<p class="bd-secnote">Every row is one line: Build cost is the sum (hover: Jobs and Materials), S, B and M are three right-aligned number columns, Build time is the row's own time with the slots it gets, and the last column says which choice is cheaper and, only where it is not zero, what it does to the finish date. Where the bought units come from (Home, the hub) is a quiet line under the row, as today. A hint never changes a decision.</p>
+<section class="bd-board">
+<h2>51 · By stage · groups collapsed</h2>
+<p>Build cost is the sum of the group's jobs and materials; S, B and M are number columns. Build time is the longest chain of the stage on the slots you have. Finish shows only a non-zero effect: "Finish +1.2 d if built" (building delays the finish), or "Finish −6.0 d if bought" (buying is faster). Hover Build cost: "Jobs 210.0 M · Materials 2.69 B".</p>
+<div class="bd-pane" data-bd-theme="dark" data-bd-fix="1" style="--bd-w:1180px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="6">
+<h3>Build or buy</h3>
+<div class="in-wchips">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Trade hubs">
+<option selected>Amarr VIII (Oris) - Emperor Family Academy</option></optgroup></select></label>
+<p class="in-age" data-t="price-age">Prices read 4 min ago</p></div>
+<div class="in-viewbar" data-t="view-bar"><span class="in-seg" data-t="build-view"><button data-t="view-chip" data-id="stage" aria-pressed="true">By stage</button><button data-t="view-chip" data-id="tree" aria-pressed="false">Tree</button><button data-t="view-chip" data-id="raw" aria-pressed="false">Raw materials</button></span><span class="in-sub" data-t="view-note">Same decisions in all three views.</span></div>
+<p class="in-note" data-t="hint-note">Hints compare Build cost with the plan's price basis (here Jita sell, the Buy S column). They are advice only: Build and Buy stay as you set them. A difference under 5 % is a close call. Build time is the row's own time on the slots it gets; "Finish" is shown only where building or buying moves the finish date.</p>
+<div class="in-rows">
+<div class="in-cols in-w13 in-head"><span>Group</span><span>Build cost</span><span>Buy S</span><span>Buy B</span><span>Buy M</span><span>From stock</span><span>Build time</span><span>Hint</span></div>
+<div class="in-cols in-w13 in-row" data-t="decision-row" data-id="g0"><span data-l="Group" class="in-wchips"><button class="in-btn in-xp" data-t="group-expand" data-id="g0" aria-expanded="false" aria-label="Show items of Reactions">▸</button><span class="in-name">Reactions</span><span class="in-toggle" data-t="decision-toggle" data-id="g0"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 210.0 M · Materials 2.69 B">2.9 B</span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell">3.1 B</span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">3.0 B</span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="My market">3.2 B</span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="none">—</span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="Longest chain of the stage: 1.8 d on the slots you have">1.8 d</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="build">Build saves 200 M ISK</span></div>
+<div class="in-cols in-w13 in-row" data-t="decision-row" data-id="g1"><span data-l="Group" class="in-wchips"><button class="in-btn in-xp" data-t="group-expand" data-id="g1" aria-expanded="false" aria-label="Show items of Components">▸</button><span class="in-name">Components</span><span class="in-toggle" data-t="decision-toggle" data-id="g1"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 380.0 M · Materials 3.92 B">4.3 B</span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell">4.9 B</span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">4.9 B</span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="My market">5.0 B</span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="none">—</span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="Longest chain of the stage: 2.6 d on the slots you have">2.6 d</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="build">Build saves 600 M ISK<span class="in-bbfin" data-t="finish-effect">Finish +1.2 d if built</span></span></div></div>
+<div class="in-tot" data-t="buy-totals">
+<p data-t="total-buy">Buy total at Jita sell <b class="in-mono">8.0 B</b> (the plan's prices)</p></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>52 · By stage · Reactions open</h2>
+<p>Item rows show their own time with the slots ("2.3 d", hover "40 runs on 2 slots"), never a bare "+0 d". A stock-covered item counts as 0 ISK and shows its market value in brackets at the plan's price basis, e.g. "0 (market 4.2 M ISK)"; a partly covered row shows the market value of the stock part only, in the From stock cell. Where the bought units come from (Home, the hub) is a quiet line under the row, as today.</p>
+<div class="bd-pane" data-bd-theme="dark" data-bd-fix="1" style="--bd-w:1180px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="6">
+<h3>Build or buy</h3>
+<div class="in-rows">
+<div class="in-cols in-w13 in-head"><span>Group</span><span>Build cost</span><span>Buy S</span><span>Buy B</span><span>Buy M</span><span>From stock</span><span>Build time</span><span>Hint</span></div>
+<div class="in-cols in-w13 in-row" data-t="decision-row" data-id="g0"><span data-l="Group" class="in-wchips"><button class="in-btn in-xp" data-t="group-expand" data-id="g0" aria-expanded="true" aria-label="Hide items of Reactions">▾</button><span class="in-name">Reactions</span><span class="in-toggle" data-t="decision-toggle" data-id="g0"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 210.0 M · Materials 2.69 B">2.9 B</span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell">3.1 B</span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">3.0 B</span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="My market">3.2 B</span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="none">—</span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="Longest chain of the stage: 1.8 d on the slots you have">1.8 d</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="build">Build saves 200 M ISK</span></div>
+<div class="in-cols in-w13 in-row in-itemrow" data-t="decision-item" data-id="i0" data-key="Fermionic Condensates"><span data-l="Group" class="in-wchips"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Fermionic Condensates</span></span><span class="in-toggle" data-t="decision-toggle" data-id="i0"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 31.0 M · Materials 381.3 M">412.3 M</span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell">498.1 M</span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">471.0 M</span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="My market">502.0 M</span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="none">—</span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="40 runs on 2 slots">2.3 d</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="build">Build saves 85.8 M ISK</span></div>
+<div class="in-cols in-w13 in-row in-itemrow" data-t="decision-item" data-id="i1" data-key="Caesarium Cadmide"><span data-l="Group" class="in-wchips"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Caesarium Cadmide</span></span><span class="in-toggle" data-t="decision-toggle" data-id="i1"><button aria-pressed="false">Build</button><button aria-pressed="true">Buy</button></span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 120.0 M · Materials 0.92 B">1.04 B</span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell">933.0 M</span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">901.0 M</span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="My market">940.0 M</span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="none">—</span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="12 runs on 1 slot">1.2 d</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="buy">Buy saves 107 M ISK<span class="in-bbfin" data-t="finish-effect">Finish −1.2 d if bought</span></span></div>
+<div class="in-cols in-w13 in-row in-itemrow" data-t="decision-item" data-id="i2" data-key="Ferrofluid"><span data-l="Group" class="in-wchips"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Ferrofluid</span></span><span class="in-chip" data-t="from-stock-chip" data-s="manual">From stock</span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 0 · Materials 0 · Stock used 0 ISK (market 4.2 M ISK)">0<span class="in-mkt" data-t="stock-market">(market 4.2 M ISK)</span></span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell">0<span class="in-mkt" data-t="stock-market">(market 4.2 M ISK)</span></span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">0<span class="in-mkt" data-t="stock-market">(market 4.0 M ISK)</span></span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="My market">0<span class="in-mkt" data-t="stock-market">(market 4.3 M ISK)</span></span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="full">From stock</span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="Covered by stock: nothing to build">—</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="none">Covered by stock</span></div>
+<p class="in-note in-subline" data-t="buy-source">Bought at: Home 8 · Jita 36,336</p>
+<div class="in-cols in-w13 in-row in-itemrow" data-t="decision-item" data-id="i3" data-key="Hypersynaptic Fibers"><span data-l="Group" class="in-wchips"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Hypersynaptic Fibers</span></span><span class="in-toggle" data-t="decision-toggle" data-id="i3"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 52.0 M · Materials 636.5 M · Stock used 0 ISK (market 230.0 M ISK)">688.5 M</span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell">690.0 M</span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">660.0 M</span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="My market">702.0 M</span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="part">3,000 of 9,000<span class="in-mkt" data-t="stock-market">(market 230.0 M ISK)</span></span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="6 runs on 2 slots">0.4 d</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="close">Close call · Build saves 1.5 M ISK (0.2 %)</span></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>53 · By stage · no market set</h2>
+<p>With no market the M column shows a dash; the other columns do not move.</p>
+<div class="bd-pane" data-bd-theme="dark" data-bd-fix="1" style="--bd-w:1180px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="6">
+<h3>Build or buy</h3>
+<div class="in-wchips">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Trade hubs">
+<option selected>Jita IV - Moon 4 - Caldari Navy Assembly Plant</option></optgroup></select></label>
+<p class="in-age" data-t="price-age">Prices read 4 min ago</p></div>
+<div class="in-viewbar" data-t="view-bar"><span class="in-seg" data-t="build-view"><button data-t="view-chip" data-id="stage" aria-pressed="true">By stage</button><button data-t="view-chip" data-id="tree" aria-pressed="false">Tree</button><button data-t="view-chip" data-id="raw" aria-pressed="false">Raw materials</button></span><span class="in-sub" data-t="view-note">Same decisions in all three views.</span></div>
+<p class="in-note" data-t="hint-note">Hints compare Build cost with the plan's price basis (here Jita sell, the Buy S column). They are advice only: Build and Buy stay as you set them. A difference under 5 % is a close call. Build time is the row's own time on the slots it gets; "Finish" is shown only where building or buying moves the finish date.</p>
+<div class="in-rows">
+<div class="in-cols in-w13 in-head"><span>Group</span><span>Build cost</span><span>Buy S</span><span>Buy B</span><span>Buy M</span><span>From stock</span><span>Build time</span><span>Hint</span></div>
+<div class="in-cols in-w13 in-row" data-t="decision-row" data-id="g0"><span data-l="Group" class="in-wchips"><button class="in-btn in-xp" data-t="group-expand" data-id="g0" aria-expanded="false" aria-label="Show items of Reactions">▸</button><span class="in-name">Reactions</span><span class="in-toggle" data-t="decision-toggle" data-id="g0"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 210.0 M · Materials 2.69 B">2.9 B</span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell">3.1 B</span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">3.0 B</span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="No market is set">—</span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="none">—</span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="Longest chain of the stage: 1.8 d on the slots you have">1.8 d</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="build">Build saves 200 M ISK</span></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>54 · By stage · a row without a price</h2>
+<p>No Buy S to compare: the hint says so and offers nothing.</p>
+<div class="bd-pane" data-bd-theme="dark" data-bd-fix="1" style="--bd-w:1180px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="6">
+<h3>Build or buy</h3>
+<div class="in-rows">
+<div class="in-cols in-w13 in-head"><span>Group</span><span>Build cost</span><span>Buy S</span><span>Buy B</span><span>Buy M</span><span>From stock</span><span>Build time</span><span>Hint</span></div>
+<div class="in-cols in-w13 in-row" data-t="decision-row" data-id="g0"><span data-l="Group" class="in-wchips"><button class="in-btn in-xp" data-t="group-expand" data-id="g0" aria-expanded="false" aria-label="Show items of Reactions">▸</button><span class="in-name">Reactions</span><span class="in-toggle" data-t="decision-toggle" data-id="g0"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 210.0 M · Materials 2.69 B">2.9 B</span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell: no price yet">—</span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">3.0 B</span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="My market">3.2 B</span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="none">—</span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="Longest chain of the stage: 1.8 d on the slots you have">1.8 d</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="none">No price to compare</span></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>55 · By stage · light theme</h2>
+<div class="bd-pane" data-bd-theme="light" data-bd-fix="1" style="--bd-w:1180px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="light">
+<div class="in-wiz" data-t="step-body" data-id="6">
+<h3>Build or buy</h3>
+<div class="in-rows">
+<div class="in-cols in-w13 in-head"><span>Group</span><span>Build cost</span><span>Buy S</span><span>Buy B</span><span>Buy M</span><span>From stock</span><span>Build time</span><span>Hint</span></div>
+<div class="in-cols in-w13 in-row" data-t="decision-row" data-id="g0"><span data-l="Group" class="in-wchips"><button class="in-btn in-xp" data-t="group-expand" data-id="g0" aria-expanded="true" aria-label="Hide items of Reactions">▾</button><span class="in-name">Reactions</span><span class="in-toggle" data-t="decision-toggle" data-id="g0"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 210.0 M · Materials 2.69 B">2.9 B</span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell">3.1 B</span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">3.0 B</span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="My market">3.2 B</span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="none">—</span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="Longest chain of the stage: 1.8 d on the slots you have">1.8 d</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="build">Build saves 200 M ISK</span></div>
+<div class="in-cols in-w13 in-row in-itemrow" data-t="decision-item" data-id="i0" data-key="Fermionic Condensates"><span data-l="Group" class="in-wchips"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Fermionic Condensates</span></span><span class="in-toggle" data-t="decision-toggle" data-id="i0"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 31.0 M · Materials 381.3 M">412.3 M</span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell">498.1 M</span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">471.0 M</span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="My market">502.0 M</span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="none">—</span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="40 runs on 2 slots">2.3 d</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="build">Build saves 85.8 M ISK</span></div>
+<div class="in-cols in-w13 in-row in-itemrow" data-t="decision-item" data-id="i1" data-key="Caesarium Cadmide"><span data-l="Group" class="in-wchips"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Caesarium Cadmide</span></span><span class="in-toggle" data-t="decision-toggle" data-id="i1"><button aria-pressed="false">Build</button><button aria-pressed="true">Buy</button></span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 120.0 M · Materials 0.92 B">1.04 B</span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell">933.0 M</span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">901.0 M</span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="My market">940.0 M</span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="none">—</span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="12 runs on 1 slot">1.2 d</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="buy">Buy saves 107 M ISK<span class="in-bbfin" data-t="finish-effect">Finish −1.2 d if bought</span></span></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>56 · By stage · narrow</h2>
+<p>Below 480 px each row wraps with its labels; the hint stays last.</p>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:420px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="6">
+<h3>Build or buy</h3>
+<div class="in-rows">
+<div class="in-cols in-w13 in-head"><span>Group</span><span>Build cost</span><span>Buy S</span><span>Buy B</span><span>Buy M</span><span>From stock</span><span>Build time</span><span>Hint</span></div>
+<div class="in-cols in-w13 in-row" data-t="decision-row" data-id="g0"><span data-l="Group" class="in-wchips"><button class="in-btn in-xp" data-t="group-expand" data-id="g0" aria-expanded="true" aria-label="Hide items of Reactions">▾</button><span class="in-name">Reactions</span><span class="in-toggle" data-t="decision-toggle" data-id="g0"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 210.0 M · Materials 2.69 B">2.9 B</span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell">3.1 B</span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">3.0 B</span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="My market">3.2 B</span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="none">—</span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="Longest chain of the stage: 1.8 d on the slots you have">1.8 d</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="build">Build saves 200 M ISK</span></div>
+<div class="in-cols in-w13 in-row in-itemrow" data-t="decision-item" data-id="i0" data-key="Fermionic Condensates"><span data-l="Group" class="in-wchips"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Fermionic Condensates</span></span><span class="in-toggle" data-t="decision-toggle" data-id="i0"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 31.0 M · Materials 381.3 M">412.3 M</span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell">498.1 M</span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">471.0 M</span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="My market">502.0 M</span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="none">—</span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="40 runs on 2 slots">2.3 d</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="build">Build saves 85.8 M ISK</span></div>
+<div class="in-cols in-w13 in-row in-itemrow" data-t="decision-item" data-id="i1" data-key="Caesarium Cadmide"><span data-l="Group" class="in-wchips"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name">Caesarium Cadmide</span></span><span class="in-toggle" data-t="decision-toggle" data-id="i1"><button aria-pressed="false">Build</button><button aria-pressed="true">Buy</button></span></span><span data-l="Build cost" class="in-mono in-num" data-t="cost-build" title="Jobs 120.0 M · Materials 0.92 B">1.04 B</span><span data-l="Buy S" class="in-mono in-num" data-t="cost-buy" title="Jita sell">933.0 M</span><span data-l="Buy B" class="in-mono in-num" data-t="cost-buy-b" title="Jita buy">901.0 M</span><span data-l="Buy M" class="in-mono in-num" data-t="cost-buy-m" title="My market">940.0 M</span><span data-l="From stock" class="in-mono in-num" data-t="stock-cover" data-s="none">—</span><span data-l="Build time" class="in-mono in-num" data-t="days-added" title="12 runs on 1 slot">1.2 d</span><span data-l="Hint" class="in-bbhint" data-t="build-hint" data-k="buy">Buy saves 107 M ISK<span class="in-bbfin" data-t="finish-effect">Finish −1.2 d if bought</span></span></div></div></div></div></div>
+</section>
+<section class="bd-board">
+<h2>57 · Tree view</h2>
+<p>Each built item has its inputs nested under it (expand and collapse as on the saved-project Tree page, same classes). Every node shows need, Build cost, Buy S, its build time, the Build/Buy buttons and the hint. A raw material (leaf) can only be bought. Changing a button here changes the same decision as By stage.</p>
+<div class="bd-pane" data-bd-theme="dark" data-bd-fix="1" style="--bd-w:1180px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="6">
+<h3>Build or buy</h3>
+<div class="in-wchips">
+<label class="in-mymarket">My market 
+<select class="in-input" data-t="my-market" aria-label="My market">
+<optgroup label="Trade hubs">
+<option selected>Amarr VIII (Oris) - Emperor Family Academy</option></optgroup></select></label>
+<p class="in-age" data-t="price-age">Prices read 4 min ago</p></div>
+<div class="in-viewbar" data-t="view-bar"><span class="in-seg" data-t="build-view"><button data-t="view-chip" data-id="stage" aria-pressed="false">By stage</button><button data-t="view-chip" data-id="tree" aria-pressed="true">Tree</button><button data-t="view-chip" data-id="raw" aria-pressed="false">Raw materials</button></span><span class="in-sub" data-t="view-note">Same decisions in all three views.</span></div>
+<div class="in-rows in-tree" data-t="tree-list">
+<div class="in-cols in-tr in-tr-bb in-head" data-t="tree-header"><span>Item</span><span class="in-num">Need</span><span class="in-num">Build cost</span><span class="in-num">Buy S</span><span class="in-num">Build time</span><span>Decision</span><span>Hint</span></div>
+<div class="in-row" data-t="tree-row" data-id="t0" data-depth="0">
+<div class="in-cols in-tr in-tr-bb in-row-main"><span class="in-it"><span class="in-ind"></span><button class="in-tg" data-t="row-toggle" data-id="t0" aria-expanded="true" aria-label="Collapse Capital Armor Plate"><svg class="in-ico" aria-hidden="true"><use href="#in-i-chev"/></svg></button><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" title="Capital Armor Plate">Capital Armor Plate</span></span><span class="in-cnt" data-t="row-below" title="4 nodes below">+4</span></span><span class="in-num" data-t="row-need" data-l="Need">40</span><span class="in-num" data-t="cost-build" data-l="Build cost" title="Jobs 140.0 M · Materials 1.70 B">1.84 B</span><span class="in-num" data-t="cost-buy" data-l="Buy S">2.31 B</span><span class="in-num" data-t="days-added" data-l="Build time" title="40 runs on 2 slots">3.1 d</span><span data-l="Decision" class="in-toggle" data-t="decision" data-id="t0"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span><span class="in-bbhint" data-t="build-hint" data-l="Hint" data-k="build">Build saves 470 M ISK<span class="in-bbfin" data-t="finish-effect">Finish +1.2 d if built</span></span></div></div>
+<div class="in-row" data-t="tree-row" data-id="t1" data-depth="1">
+<div class="in-cols in-tr in-tr-bb in-row-main"><span class="in-it"><span class="in-ind"></span><button class="in-tg" data-t="row-toggle" data-id="t1" aria-expanded="true" aria-label="Collapse Fullerene Composite"><svg class="in-ico" aria-hidden="true"><use href="#in-i-chev"/></svg></button><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" title="Fullerene Composite">Fullerene Composite</span></span><span class="in-cnt" data-t="row-below" title="2 nodes below">+2</span></span><span class="in-num" data-t="row-need" data-l="Need">1,200</span><span class="in-num" data-t="cost-build" data-l="Build cost" title="Jobs 48.0 M · Materials 562.0 M">610.0 M</span><span class="in-num" data-t="cost-buy" data-l="Buy S">702.0 M</span><span class="in-num" data-t="days-added" data-l="Build time" title="12 runs on 1 slot">1.4 d</span><span data-l="Decision" class="in-toggle" data-t="decision" data-id="t1"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span><span class="in-bbhint" data-t="build-hint" data-l="Hint" data-k="build">Build saves 92 M ISK</span></div></div></div>
+<p class="in-note in-subline" data-t="tree-note">A built item shows its inputs under it. The Build and Buy buttons are the same decisions as By stage. A raw material can only be bought.</p></div></div></div>
+</section>
+<section class="bd-board">
+<h2>58 · Tree view · collapsed to the top level</h2>
+<div class="bd-pane" data-bd-theme="dark" data-bd-fix="1" style="--bd-w:1180px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="6">
+<h3>Build or buy</h3>
+<div class="in-rows in-tree" data-t="tree-list">
+<div class="in-cols in-tr in-tr-bb in-head" data-t="tree-header"><span>Item</span><span class="in-num">Need</span><span class="in-num">Build cost</span><span class="in-num">Buy S</span><span class="in-num">Build time</span><span>Decision</span><span>Hint</span></div>
+<div class="in-row" data-t="tree-row" data-id="t0" data-depth="0">
+<div class="in-cols in-tr in-tr-bb in-row-main"><span class="in-it"><span class="in-ind"></span><button class="in-tg" data-t="row-toggle" data-id="t0" aria-expanded="false" aria-label="Expand Capital Armor Plate"><svg class="in-ico" aria-hidden="true"><use href="#in-i-chev"/></svg></button><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" title="Capital Armor Plate">Capital Armor Plate</span></span><span class="in-cnt" data-t="row-below" title="4 nodes below">+4</span></span><span class="in-num" data-t="row-need" data-l="Need">40</span><span class="in-num" data-t="cost-build" data-l="Build cost" title="Jobs 140.0 M · Materials 1.70 B">1.84 B</span><span class="in-num" data-t="cost-buy" data-l="Buy S">2.31 B</span><span class="in-num" data-t="days-added" data-l="Build time" title="40 runs on 2 slots">3.1 d</span><span data-l="Decision" class="in-toggle" data-t="decision" data-id="t0"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span><span class="in-bbhint" data-t="build-hint" data-l="Hint" data-k="build">Build saves 470 M ISK<span class="in-bbfin" data-t="finish-effect">Finish +1.2 d if built</span></span></div></div></div>
+<p class="in-note in-subline" data-t="tree-note">A built item shows its inputs under it. The Build and Buy buttons are the same decisions as By stage. A raw material can only be bought.</p></div></div></div>
+</section>
+<section class="bd-board">
+<h2>59 · Tree view · light theme</h2>
+<div class="bd-pane" data-bd-theme="light" data-bd-fix="1" style="--bd-w:1180px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="light">
+<div class="in-wiz" data-t="step-body" data-id="6">
+<h3>Build or buy</h3>
+<div class="in-rows in-tree" data-t="tree-list">
+<div class="in-cols in-tr in-tr-bb in-head" data-t="tree-header"><span>Item</span><span class="in-num">Need</span><span class="in-num">Build cost</span><span class="in-num">Buy S</span><span class="in-num">Build time</span><span>Decision</span><span>Hint</span></div>
+<div class="in-row" data-t="tree-row" data-id="t0" data-depth="0">
+<div class="in-cols in-tr in-tr-bb in-row-main"><span class="in-it"><span class="in-ind"></span><button class="in-tg" data-t="row-toggle" data-id="t0" aria-expanded="true" aria-label="Collapse Capital Armor Plate"><svg class="in-ico" aria-hidden="true"><use href="#in-i-chev"/></svg></button><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" title="Capital Armor Plate">Capital Armor Plate</span></span><span class="in-cnt" data-t="row-below" title="4 nodes below">+4</span></span><span class="in-num" data-t="row-need" data-l="Need">40</span><span class="in-num" data-t="cost-build" data-l="Build cost" title="Jobs 140.0 M · Materials 1.70 B">1.84 B</span><span class="in-num" data-t="cost-buy" data-l="Buy S">2.31 B</span><span class="in-num" data-t="days-added" data-l="Build time" title="40 runs on 2 slots">3.1 d</span><span data-l="Decision" class="in-toggle" data-t="decision" data-id="t0"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span><span class="in-bbhint" data-t="build-hint" data-l="Hint" data-k="build">Build saves 470 M ISK<span class="in-bbfin" data-t="finish-effect">Finish +1.2 d if built</span></span></div></div></div>
+<p class="in-note in-subline" data-t="tree-note">A built item shows its inputs under it. The Build and Buy buttons are the same decisions as By stage. A raw material can only be bought.</p></div></div></div>
+</section>
+<section class="bd-board">
+<h2>60 · Tree view · narrow</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:420px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="6">
+<h3>Build or buy</h3>
+<div class="in-rows in-tree" data-t="tree-list">
+<div class="in-cols in-tr in-tr-bb in-head" data-t="tree-header"><span>Item</span><span class="in-num">Need</span><span class="in-num">Build cost</span><span class="in-num">Buy S</span><span class="in-num">Build time</span><span>Decision</span><span>Hint</span></div>
+<div class="in-row" data-t="tree-row" data-id="t0" data-depth="0">
+<div class="in-cols in-tr in-tr-bb in-row-main"><span class="in-it"><span class="in-ind"></span><button class="in-tg" data-t="row-toggle" data-id="t0" aria-expanded="true" aria-label="Collapse Capital Armor Plate"><svg class="in-ico" aria-hidden="true"><use href="#in-i-chev"/></svg></button><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" title="Capital Armor Plate">Capital Armor Plate</span></span><span class="in-cnt" data-t="row-below" title="4 nodes below">+4</span></span><span class="in-num" data-t="row-need" data-l="Need">40</span><span class="in-num" data-t="cost-build" data-l="Build cost" title="Jobs 140.0 M · Materials 1.70 B">1.84 B</span><span class="in-num" data-t="cost-buy" data-l="Buy S">2.31 B</span><span class="in-num" data-t="days-added" data-l="Build time" title="40 runs on 2 slots">3.1 d</span><span data-l="Decision" class="in-toggle" data-t="decision" data-id="t0"><button aria-pressed="true">Build</button><button aria-pressed="false">Buy</button></span><span class="in-bbhint" data-t="build-hint" data-l="Hint" data-k="build">Build saves 470 M ISK<span class="in-bbfin" data-t="finish-effect">Finish +1.2 d if built</span></span></div></div></div>
+<p class="in-note in-subline" data-t="tree-note">A built item shows its inputs under it. The Build and Buy buttons are the same decisions as By stage. A raw material can only be bought.</p></div></div></div>
+</section>
+<section class="bd-board">
+<h2>61 · Raw materials view</h2>
+<p>One flat list of the leaf materials to buy: needed, from stock, to buy, unit price and line cost, with the total. Same row markup as the saved-project Materials page.</p>
+<div class="bd-pane" data-bd-theme="dark" data-bd-fix="1" style="--bd-w:1180px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="6">
+<h3>Build or buy</h3>
+<div class="in-viewbar" data-t="view-bar"><span class="in-seg" data-t="build-view"><button data-t="view-chip" data-id="stage" aria-pressed="false">By stage</button><button data-t="view-chip" data-id="tree" aria-pressed="false">Tree</button><button data-t="view-chip" data-id="raw" aria-pressed="true">Raw materials</button></span><span class="in-sub" data-t="view-note">Same decisions in all three views.</span></div>
+<div class="in-sec">
+<h3>Raw materials</h3><span class="in-sub" data-t="mat-count">6 leaf materials, at Jita sell</span></div>
+<div class="in-rows">
+<div class="in-cols in-mt in-mt-bb in-head" data-t="mat-header"><span>Item</span><span class="in-num">Needed</span><span class="in-num">From stock</span><span class="in-num">To buy</span><span class="in-num">Unit price</span><span class="in-num">Line cost</span></div>
+<div class="in-row" data-t="mat-row" data-id="Tritanium">
+<div class="in-cols in-mt in-mt-bb in-row-main"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="mat-name">Tritanium</span></span><span class="in-num" data-t="mat-need" data-l="Needed">2,400,000</span><span class="in-num" data-t="mat-stock" data-l="From stock">1,800,000<span class="in-mkt" data-t="stock-market">(market 8.9 M ISK)</span></span><span class="in-num" data-t="mat-qty" data-l="To buy">600,000</span><span class="in-num" data-t="mat-price" data-l="Unit price">4.92</span><span class="in-num" data-t="mat-total" data-l="Line cost">2,952,000</span></div></div>
+<div class="in-row" data-t="mat-row" data-id="Pyerite">
+<div class="in-cols in-mt in-mt-bb in-row-main"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="mat-name">Pyerite</span></span><span class="in-num" data-t="mat-need" data-l="Needed">640,000</span><span class="in-num" data-t="mat-stock" data-l="From stock">—</span><span class="in-num" data-t="mat-qty" data-l="To buy">640,000</span><span class="in-num" data-t="mat-price" data-l="Unit price">7.18</span><span class="in-num" data-t="mat-total" data-l="Line cost">4,595,200</span></div></div></div>
+<div class="in-tot" data-t="cost-total"><span>Still to buy, at Jita sell</span><b>0.34 B ISK</b></div>
+<p class="in-note in-subline" data-t="raw-note">Stock counts as 0 ISK in every cost and total; its market value at Jita sell is shown in brackets. Only what you buy is listed: the leaves of the tree. Built items and their inputs are not repeated here.</p></div></div></div>
+</section>
+<section class="bd-board">
+<h2>62 · Raw materials view · light theme</h2>
+<div class="bd-pane" data-bd-theme="light" data-bd-fix="1" style="--bd-w:1180px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="light">
+<div class="in-wiz" data-t="step-body" data-id="6">
+<h3>Build or buy</h3>
+<div class="in-sec">
+<h3>Raw materials</h3><span class="in-sub" data-t="mat-count">6 leaf materials, at Jita sell</span></div>
+<div class="in-rows">
+<div class="in-cols in-mt in-mt-bb in-head" data-t="mat-header"><span>Item</span><span class="in-num">Needed</span><span class="in-num">From stock</span><span class="in-num">To buy</span><span class="in-num">Unit price</span><span class="in-num">Line cost</span></div>
+<div class="in-row" data-t="mat-row" data-id="Tritanium">
+<div class="in-cols in-mt in-mt-bb in-row-main"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="mat-name">Tritanium</span></span><span class="in-num" data-t="mat-need" data-l="Needed">2,400,000</span><span class="in-num" data-t="mat-stock" data-l="From stock">1,800,000<span class="in-mkt" data-t="stock-market">(market 8.9 M ISK)</span></span><span class="in-num" data-t="mat-qty" data-l="To buy">600,000</span><span class="in-num" data-t="mat-price" data-l="Unit price">4.92</span><span class="in-num" data-t="mat-total" data-l="Line cost">2,952,000</span></div></div></div>
+<div class="in-tot" data-t="cost-total"><span>Still to buy, at Jita sell</span><b>0.34 B ISK</b></div>
+<p class="in-note in-subline" data-t="raw-note">Stock counts as 0 ISK in every cost and total; its market value at Jita sell is shown in brackets. Only what you buy is listed: the leaves of the tree. Built items and their inputs are not repeated here.</p></div></div></div>
+</section>
+<section class="bd-board">
+<h2>63 · Raw materials view · narrow</h2>
+<div class="bd-pane" data-bd-theme="dark" style="--bd-w:420px;--bd-h:auto">
+<div class="in" data-t="in" data-scheme="dark">
+<div class="in-wiz" data-t="step-body" data-id="6">
+<h3>Build or buy</h3>
+<div class="in-sec">
+<h3>Raw materials</h3><span class="in-sub" data-t="mat-count">6 leaf materials, at Jita sell</span></div>
+<div class="in-rows">
+<div class="in-cols in-mt in-mt-bb in-head" data-t="mat-header"><span>Item</span><span class="in-num">Needed</span><span class="in-num">From stock</span><span class="in-num">To buy</span><span class="in-num">Unit price</span><span class="in-num">Line cost</span></div>
+<div class="in-row" data-t="mat-row" data-id="Tritanium">
+<div class="in-cols in-mt in-mt-bb in-row-main"><span class="in-item" data-t="item"><span class="in-thumb" data-t="item-ico" data-s="ready" data-v="icon" aria-hidden="true"><svg class="in-ico bd-item" aria-hidden="true"><use href="#bd-item"/></svg></span><span class="in-name" data-t="mat-name">Tritanium</span></span><span class="in-num" data-t="mat-need" data-l="Needed">2,400,000</span><span class="in-num" data-t="mat-stock" data-l="From stock">1,800,000<span class="in-mkt" data-t="stock-market">(market 8.9 M ISK)</span></span><span class="in-num" data-t="mat-qty" data-l="To buy">600,000</span><span class="in-num" data-t="mat-price" data-l="Unit price">4.92</span><span class="in-num" data-t="mat-total" data-l="Line cost">2,952,000</span></div></div></div>
+<div class="in-tot" data-t="cost-total"><span>Still to buy, at Jita sell</span><b>0.34 B ISK</b></div>
+<p class="in-note in-subline" data-t="raw-note">Stock counts as 0 ISK in every cost and total; its market value at Jita sell is shown in brackets. Only what you buy is listed: the leaves of the tree. Built items and their inputs are not repeated here.</p></div></div></div>
+</section></div></div>
+</body></html>

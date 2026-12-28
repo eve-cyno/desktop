@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.thera, the "Thera and Turnur connections" page (main.html of the plugin pane). M1-M3; the Route proposals settings (M4/M5) added 2026-12-19. All systems, signatures and numbers are sample data.
+Everything under "plugin CSS" is ported byte for byte; it reads only --th-* theme variables (plugins get no host CSS).
+Theme variables (1:1 with ThemeInfo, set on :root from eveCyno.theme): --th-window=colors.window --th-bg=colors.background --th-surface=colors.surface --th-raised=colors.raised --th-line=colors.line
+  --th-text=colors.text --th-text-muted=colors.textMuted --th-text-dim=colors.textDim --th-ok=colors.ok --th-warn=colors.warn --th-bad=colors.bad --th-own=colors.own
+  --th-radius=radius (written with its unit) --th-font-display=fonts.display --th-font-body=fonts.body --th-font-mono=fonts.mono. The plugin sets data-scheme="dark|light" on .th-root.
+Size: .th-root fills its parent and is a size container. At 640px wide and below the table becomes a list of two-line rows (hub and system on the first line, the rest on the second).
+Order on the page: the status band (data age, row count, refresh), the filters, the table (it takes the free height and scrolls), the footer (credit, donation, Fenris Creations line, always last).
+Data: the plugin reads the data service's Thera tool (hub all, limit 50). It never reads EVE-Scout itself. Refresh on open and every 5 minutes while the page is visible; a copy older than 30 minutes is stale.
+Status band, data-state: ok (age in minutes), stale (older than 30 min: the rows stay, marked), unavailable (the service has no list now: the last copy stays as stale, or the empty state names the reason), quota (names the wait), key (key_required or key_rejected: says where to set the key), loading.
+Filters: Hub (All, Thera, Turnur), Space (All, High-sec, Low-sec, Null-sec, Wormhole), "Fits my ship" checkbox; there is no ship size select on the page. The label shows the saved Ship size (setting shipSize, set in the Route proposals settings: Small, Medium, Large, Extra large, Capital; default Large), e.g. "Fits my ship (Large)", and the table filter follows that size. When the saved size changes the label and the table update. A filter that hides everything shows its own empty line, not the service empty state.
+Table columns: Hub, Space, System and region, Jumps, Exit sig, Type and size, Hub sig, Lifetime, Updated. No pilot column: scout names are never read.
+  Jumps: from the location when the optional location permission is on (one Map route per K-space exit, shortest first); blank for a wormhole exit; "n/a" with a note when the location is off. When the location is off the page offers "Type a system" (a text input with up to 5 suggestions, nothing leaves the machine).
+  Lifetime: hours left, and "End of life" under 4 hours (a word and a colour, not a colour alone). An exit past its end is dropped.
+  Exit sig and Hub sig are buttons: a click copies the signature, the button reads "Copied" for two seconds.
+  Rows cut: when the service had more than 50 connections the page says "N rows cut" under the table.
+  Map button in the band: "Show on map" pushes the exit markers (evecyno.map layer, kind, label "Thera · XL", expiry at the earlier of the connection end and 30 minutes). Off when the Map plugin is missing: the page says so and everything else keeps working.
+Footer (always last child of the view root, plain copyable text):
+  Credit: "Thera and Turnur data: EvE-Scout / Signal Cartel, https://www.eve-scout.com/"
+  Donation: "Their scouts scan these connections. To support them, send ISK in game to the corporation EvE-Scout (see https://www.eve-scout.com/#/about, Donations). EVE-Cyno takes no money for them."
+  FC: "EVE Online and all related materials are the property of Fenris Creations. EVE-Cyno is not affiliated with Fenris Creations."
+Classes used (th-*): th-root th-sprite th-ico th-band th-band-item th-lab th-val th-sub th-btn th-link th-tools th-select th-check th-input th-count th-wrap th-table th-row th-hub th-sp th-sys th-reg th-jumps th-sig th-type th-life th-upd th-note th-msg th-cut th-foot th-credit th-donate th-fc th-sug
+data-t hooks (tests select these): thera band band-age band-count band-refresh band-map filter-hub filter-space filter-fits table row row-hub row-space row-system row-jumps row-exit-sig row-type row-hub-sig row-life row-updated cut-note state-empty state-filtered state-error loc-note loc-type loc-input loc-suggest foot foot-credit foot-donate foot-fc
+data-state values (settings section: ok old nopermission): ok stale unavailable quota key loading
+Other data attributes: data-space (high low null wh) data-eol (1 on a row under 4 hours) data-scheme (dark light) data-motion (full reduced off on .th-root)
+Route proposals settings (Thera 0.2.0, own section of the settings pane, below the filters it adds nothing to the table page):
+  A section with the heading "Route proposals" and one line: the proposal appears in the Map route panel ("Via Thera: 9 jumps instead of 27 ..."). Rows, one control each, no chips, no hotkeys:
+  Propose routes (switch, on) / Minimum saving (number, jumps, 1-50, default 5) / Allow end of life (switch, off; a connection under 4 hours may be proposed) /
+  Ship size (the one place the size is set; the "Fits my ship" label and filter on the table page follow it, Small .. Capital in size order, default Large). Only these four are shown.
+  Fixed defaults, no rows, still sent in the policy: penalty per wormhole 1 jump, minutes per jump 1, buffer 30 min (the last two only feed the lifetime check). Their classes and hooks stay defined, unused.
+  States: data-state "ok" (all controls live), "old" (Map 1.2: the section says "Update EVE-Cyno to get route proposals.", every control is drawn disabled: dashed switch with a dash, no thumb on the right, markers keep working), "nopermission" (optional esi-location.read_online.v1 not granted: no note in the settings section, the controls stay live; the location only matters for the Jumps column, which says so on the table page).
+  Classes (th-*, new): th-set th-set-h th-set-lead th-set-list th-set-row th-set-name th-set-help th-set-unit th-switch th-num th-set-note
+  data-t hooks (new): settings set-propose set-min-saving set-penalty set-allow-eol set-ship set-minutes set-buffer set-where set-map-old set-perm-note set-perm-grant
+Board only (not ported): classes bd-*, [data-bd-theme] blocks, the board script (it builds the markup the plugin emits).
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thera and Turnur plugin</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===== plugin CSS (ported byte for byte): reads only --th-* ===== */
+html,body{margin:0;height:100%;background:var(--th-bg)}
+.th-root{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;box-sizing:border-box;container-type:inline-size;background:var(--th-bg);color:var(--th-text);font:13px/1.4 var(--th-font-body)}
+.th-root *,.th-root *::before,.th-root *::after{box-sizing:border-box}
+.th-root button,.th-root input,.th-root select{font:inherit;color:inherit}
+.th-root button{cursor:pointer}
+.th-root :focus-visible{outline:2px solid var(--th-own);outline-offset:1px}
+.th-sprite{position:absolute;width:0;height:0}
+.th-ico{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.th-band{display:flex;flex:none;background:var(--th-surface);border-bottom:1px solid var(--th-line)}
+.th-band-item{display:flex;flex:1 1 0;flex-direction:column;gap:3px;min-width:0;padding:8px 12px;border-right:1px solid var(--th-line)}
+.th-band-item:last-child{border-right:0}
+.th-lab{font:500 11px/1.2 var(--th-font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--th-text-dim)}
+.th-val{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600}
+.th-val::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--th-dot,var(--th-text-dim))}
+.th-band-item[data-state="ok"]{--th-dot:var(--th-ok)}
+.th-band-item[data-state="stale"],.th-band-item[data-state="unavailable"],.th-band-item[data-state="quota"],.th-band-item[data-state="key"]{--th-dot:var(--th-warn)}
+.th-band-item[data-state="stale"] .th-val,.th-band-item[data-state="unavailable"] .th-val,.th-band-item[data-state="quota"] .th-val,.th-band-item[data-state="key"] .th-val{color:var(--th-warn)}
+.th-band-item[data-state="loading"]{--th-dot:var(--th-text-muted)}
+.th-sub{font-size:12px;line-height:1.3;color:var(--th-text-muted);overflow-wrap:anywhere}
+.th-btn{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:6px;min-height:28px;padding:0 12px;border:1px solid var(--th-line);border-radius:var(--th-radius);background:var(--th-bg);color:var(--th-text-muted)}
+.th-btn:hover{color:var(--th-text);border-color:var(--th-text-dim)}
+.th-btn:disabled{opacity:.45;cursor:default}
+.th-link{align-self:flex-start;padding:0;border:0;background:none;color:var(--th-own);font-size:12px;text-decoration:underline}
+.th-tools{display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--th-line)}
+.th-select{height:28px;padding:0 6px;background:var(--th-bg);border:1px solid var(--th-line);border-radius:var(--th-radius);color:var(--th-text-muted)}
+.th-check{display:inline-flex;align-items:center;gap:6px;color:var(--th-text-muted)}
+.th-count{margin-left:auto;font:400 12px/1 var(--th-font-mono);color:var(--th-text-muted);font-variant-numeric:tabular-nums}
+.th-input{min-width:0;height:28px;padding:0 8px;background:var(--th-bg);border:1px solid var(--th-line);border-radius:var(--th-radius);font:400 12px/1.4 var(--th-font-mono)}
+.th-input::placeholder{color:var(--th-text-dim)}
+.th-note{margin:0;padding:6px 12px;font-size:12px;color:var(--th-text-muted);border-bottom:1px solid var(--th-line);background:var(--th-surface)}
+.th-note .th-input{margin:0 6px;width:150px}
+.th-sug{display:inline-flex;flex-wrap:wrap;gap:4px}
+.th-wrap{flex:1 1 0;min-height:0;overflow:auto}
+.th-table{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
+.th-row{display:grid;grid-template-columns:64px 52px minmax(0,1.6fr) 56px 76px minmax(0,1fr) 76px 92px 56px;align-items:center;gap:8px;min-height:36px;padding:4px 12px;border-bottom:1px solid var(--th-line)}
+.th-row.th-head{position:sticky;top:0;z-index:1;min-height:28px;background:var(--th-surface)}
+.th-row.th-head>span{font:500 11px/1.2 var(--th-font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--th-text-dim)}
+.th-hub{font:600 13px/1.2 var(--th-font-display)}
+.th-sp{font:500 12px/1 var(--th-font-mono)}
+.th-row[data-space="high"] .th-sp{color:var(--th-ok)}
+.th-row[data-space="low"] .th-sp{color:var(--th-warn)}
+.th-row[data-space="null"] .th-sp{color:var(--th-bad)}
+.th-row[data-space="wh"] .th-sp{color:var(--th-own)}
+.th-sys{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 14px/1.2 var(--th-font-display)}
+.th-reg{font:400 12px/1.2 var(--th-font-body);color:var(--th-text-muted)}
+.th-jumps{font:600 14px/1 var(--th-font-mono);font-variant-numeric:tabular-nums;text-align:right}
+.th-jumps[data-blank]{color:var(--th-text-dim);font-weight:400}
+.th-root .th-sig{justify-self:start;height:24px;padding:0 6px;border:1px solid var(--th-line);border-radius:var(--th-radius);background:var(--th-bg);color:var(--th-text);font:500 12px/1 var(--th-font-mono)}
+.th-root .th-sig{white-space:nowrap}
+.th-root .th-sig:hover{border-color:var(--th-own)}
+.th-type{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 12px/1.2 var(--th-font-mono);color:var(--th-text-muted)}
+.th-life{font:400 12px/1.2 var(--th-font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.th-row[data-eol="1"] .th-life{color:var(--th-bad);font-weight:600}
+.th-upd{font:400 12px/1 var(--th-font-mono);color:var(--th-text-dim);font-variant-numeric:tabular-nums}
+.th-wrap[data-stale] .th-row:not(.th-head){opacity:.62}
+.th-msg{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 24px;text-align:center;color:var(--th-text-muted)}
+.th-msg b{font:600 15px/1.3 var(--th-font-display);color:var(--th-text)}
+.th-cut{margin:0;padding:6px 12px;font-size:12px;color:var(--th-text-muted)}
+.th-foot{display:flex;flex:none;flex-direction:column;gap:3px;padding:8px 12px;background:var(--th-surface);border-top:1px solid var(--th-line);font-size:11px;line-height:1.4;color:var(--th-text-dim);overflow-wrap:anywhere;user-select:text}
+.th-foot p{margin:0}
+.th-credit{color:var(--th-text-muted)}
+.th-set{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:auto}
+.th-set-h{margin:0;padding:12px 12px 2px;font:600 15px/1.3 var(--th-font-display);color:var(--th-text)}
+.th-set-lead{margin:0;padding:0 12px 8px;font-size:12px;color:var(--th-text-muted)}
+.th-set-list{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border-top:1px solid var(--th-line)}
+.th-set-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;min-height:44px;padding:6px 12px;border-bottom:1px solid var(--th-line)}
+.th-set-name{font-weight:600}
+.th-set-help{grid-column:1;font-size:12px;color:var(--th-text-muted)}
+.th-set-unit{display:inline-flex;align-items:center;gap:6px;font:400 12px/1 var(--th-font-mono);color:var(--th-text-dim)}
+.th-num{width:72px;text-align:right;font-variant-numeric:tabular-nums}
+.th-root .th-switch{position:relative;width:36px;height:20px;padding:0;border:1px solid var(--th-line);border-radius:10px;background:var(--th-bg)}
+.th-switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--th-text-dim)}
+.th-switch[aria-checked="true"]{border-color:var(--th-own);background:var(--th-surface)}
+.th-switch[aria-checked="true"]::after{left:18px;background:var(--th-own)}
+.th-switch:disabled{opacity:.7;cursor:default;border-style:dashed;background:transparent}
+.th-switch:disabled::after{left:11px;top:8px;width:12px;height:2px;border-radius:1px;background:var(--th-text-dim)}
+.th-set[data-state="old"] .th-set-list{opacity:.55}
+.th-set-note{margin:0;padding:8px 12px;font-size:12px;color:var(--th-text-muted);border-bottom:1px solid var(--th-line);background:var(--th-surface)}
+.th-set-note b{color:var(--th-warn)}
+.th-set-note .th-btn{margin-left:8px}
+@container (max-width:640px){
+  .th-set-row{grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:640px){
+  .th-band{flex-direction:column}
+  .th-band-item{border-right:0;border-bottom:1px solid var(--th-line)}
+  .th-band-item:last-child{border-bottom:0}
+  .th-row{grid-template-columns:64px minmax(0,1fr) 56px 76px;row-gap:4px}
+  .th-row.th-head{display:none}
+  .th-row>.th-sp{grid-column:1;grid-row:2}
+  .th-row>.th-reg{grid-column:2;grid-row:2}
+  .th-row>.th-sys{grid-column:2;grid-row:1}
+  .th-row>.th-hub{grid-column:1;grid-row:1}
+  .th-row>.th-jumps{grid-column:3;grid-row:1}
+  .th-row>.th-sig{grid-column:4;grid-row:1}
+  .th-row>.th-type{grid-column:2;grid-row:3}
+  .th-row>.th-life{grid-column:3;grid-row:3}
+  .th-row>.th-upd{grid-column:4;grid-row:3;text-align:right}
+  .th-row>.th-sig[data-t="row-hub-sig"]{grid-column:1;grid-row:3}
+}
+
+/* ===== board scaffolding only (bd-*): not ported ===== */
+:root{--c-void:#06080c;--c-fg:#e8eef7;--c-fg-muted:#8595b0;--c-line:#2a3a55;--f-display:"Space Grotesk",system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace}
+html,body{height:auto;background:var(--c-void)}
+body{margin:0;color:var(--c-fg);font:15px/1.5 var(--f-display)}
+.bd-wrap{max-width:1100px;margin:0 auto;padding:28px;display:flex;flex-direction:column;gap:32px}
+.bd-wrap h1{margin:0;font:500 28px/1.2 var(--f-display);letter-spacing:-.02em}
+.bd-intro{margin:6px 0 0;color:var(--c-fg-muted);max-width:70ch}
+.bd-board{display:flex;flex-direction:column;gap:8px}
+.bd-board h2{margin:0;font:500 11px/1.2 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--c-fg-muted)}
+.bd-board>p{margin:0;color:var(--c-fg-muted);font-size:13px}
+.bd-board{width:100%;min-width:0}
+.bd-pane{align-self:stretch;min-width:min(100%,320px);width:var(--bd-w,100%);max-width:100%;height:var(--bd-h,520px);border:1px solid var(--c-line)}
+[data-bd-theme="dark"]{--th-window:#080b11;--th-bg:#0b0f17;--th-surface:#121a28;--th-raised:#1b2638;--th-line:#2a3a55;--th-text:#e8eef7;--th-text-muted:#8595b0;--th-text-dim:#7e8da9;--th-ok:#6ed878;--th-warn:#ffb84d;--th-bad:#ff5b6a;--th-own:#7d8bff;--th-radius:2px;--th-font-display:"Space Grotesk",system-ui,sans-serif;--th-font-body:"Space Grotesk",system-ui,sans-serif;--th-font-mono:"JetBrains Mono",ui-monospace,monospace}
+[data-bd-theme="light"]{--th-window:#eff1f5;--th-bg:#ffffff;--th-surface:#f4f5f9;--th-raised:#e6e9ef;--th-line:#ccd0da;--th-text:#1f2330;--th-text-muted:#4c5266;--th-text-dim:#5c6378;--th-ok:#1a7f2e;--th-warn:#8f5b00;--th-bad:#c4182c;--th-own:#3a4bd6;--th-radius:2px;--th-font-display:"Space Grotesk",system-ui,sans-serif;--th-font-body:"Space Grotesk",system-ui,sans-serif;--th-font-mono:"JetBrains Mono",ui-monospace,monospace}
+</style></head>
+<body>
+<svg class="th-sprite" aria-hidden="true" focusable="false"><defs>
+<symbol id="th-i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></symbol>
+<symbol id="th-i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></symbol>
+</defs></svg>
+<div class="bd-wrap">
+<header><h1>Thera and Turnur connections</h1><p class="bd-intro">The page of plugin dev.evecyno.thera. Sample data only. It lists the wormhole connections that EvE-Scout scouts keep open from Thera and Turnur, read through the EVE-Cyno data service, with the jumps from where you are and exit markers on the map.</p></header>
+<div id="boards" class="bd-wrap" style="padding:0"></div>
+</div>
+<script>
+/* ===== board script (board only): builds the markup the plugin emits ===== */
+function ic(n){return '<svg class="th-ico" aria-hidden="true"><use href="#th-i-'+n+'"/></svg>'}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+var CREDIT='Thera and Turnur data: EvE-Scout / Signal Cartel, https://www.eve-scout.com/';
+var DONATE='Their scouts scan these connections. To support them, send ISK in game to the corporation EvE-Scout (see https://www.eve-scout.com/#/about, Donations). EVE-Cyno takes no money for them.';
+var FC='EVE Online and all related materials are the property of Fenris Creations. EVE-Cyno is not affiliated with Fenris Creations.';
+function item(t,state,lab,val,sub,extra){return '<div class="th-band-item" data-t="'+t+'" data-state="'+state+'"><span class="th-lab">'+lab+'</span><span class="th-val">'+val+'</span>'+(sub?'<span class="th-sub">'+sub+'</span>':'')+(extra||'')+'</div>'}
+function band(o){var s=o.st||['ok','Updated 2 min ago','Next refresh in 3 min'];
+ var h='<div class="th-band" data-t="band">'+item('band-age',s[0],'Data',s[1],s[2],o.fix||'');
+ h+=item('band-count','ok','Connections',o.cnt||'31 open',o.cntSub||'Thera 19, Turnur 12');
+ h+='<div class="th-band-item" data-t="band-actions" style="flex:0 0 auto;flex-direction:row;align-items:center;gap:8px"><button class="th-btn" type="button" data-t="band-refresh"'+(o.busy?' disabled':'')+'>'+ic('refresh')+'Refresh</button><button class="th-btn" type="button" data-t="band-map"'+(o.nomap?' disabled':'')+'>'+ic('map')+'Show on map</button></div>';
+ return h+'</div>'}
+function tools(o){return '<div class="th-tools"><select class="th-select" data-t="filter-hub" aria-label="Hub"><option>'+(o.hub||'All hubs')+'</option><option>Thera</option><option>Turnur</option></select>'
+ +'<select class="th-select" data-t="filter-space" aria-label="Space"><option>'+(o.space||'All space')+'</option><option>High-sec</option><option>Low-sec</option><option>Null-sec</option><option>Wormhole</option></select>'
+ +'<label class="th-check"><input type="checkbox" data-t="filter-fits"'+(o.fits?' checked':'')+'> Fits my ship ('+(o.size||'Large')+')</label>'
+ +'<span class="th-count" data-t="shown-count">'+(o.shown||'Showing 31 of 31')+'</span></div>'}
+function locnote(o){if(o.loc==='off')return '<p class="th-note" data-t="loc-note">Jumps need your location, and the location permission is off. It is optional and stays on this machine. Or type a system: <input class="th-input" data-t="loc-input" aria-label="From system" placeholder="From system" value="'+(o.from||'')+'"><span class="th-sug" data-t="loc-suggest">'+(o.sug||'')+'</span></p>';
+ if(o.loc==='typed')return '<p class="th-note" data-t="loc-note">Jumps counted from Jita (typed). <button class="th-link" type="button" data-t="loc-type">Change</button></p>';
+ return ''}
+function row(r){return '<li class="th-row" data-t="row" data-space="'+r.sp+'"'+(r.eol?' data-eol="1"':'')+'>'
+ +'<span class="th-hub" data-t="row-hub">'+r.hub+'</span><span class="th-sp" data-t="row-space">'+r.cls+'</span>'
+ +'<span class="th-sys" data-t="row-system" title="'+esc(r.sys)+', '+esc(r.reg)+'">'+esc(r.sys)+' <span class="th-reg">'+esc(r.reg)+'</span></span>'
+ +'<span class="th-jumps" data-t="row-jumps"'+(r.j==null?' data-blank="1"':'')+'>'+(r.j==null?(r.noj||'-'):r.j)+'</span>'
+ +'<button class="th-sig" type="button" data-t="row-exit-sig" aria-label="Copy exit signature '+r.es+'">'+(r.copied?'Copied':r.es)+'</button>'
+ +'<span class="th-type" data-t="row-type">'+r.ty+'</span>'
+ +'<button class="th-sig" type="button" data-t="row-hub-sig" aria-label="Copy hub signature '+r.hs+'">'+r.hs+'</button>'
+ +'<span class="th-life" data-t="row-life">'+r.life+'</span><span class="th-upd" data-t="row-updated">'+r.up+'</span></li>'}
+var HEAD='<li class="th-row th-head" aria-hidden="true"><span>Hub</span><span>Space</span><span>System</span><span style="text-align:right">Jumps</span><span>Exit</span><span>Type</span><span>Hub sig</span><span>Lifetime</span><span>Updated</span></li>';
+var R=[
+ {hub:'Thera',sp:'high',cls:'HS 0.9',sys:'Perimeter',reg:'The Forge',j:2,es:'KQP-138',ty:'K162 · XL',hs:'ABC-123',life:'18 h left',up:'2m'},
+ {hub:'Turnur',sp:'high',cls:'HS 0.6',sys:'Sirppala',reg:'Heimatar',j:5,es:'TNB-902',ty:'K162 · L',hs:'XDR-451',life:'9 h left',up:'6m'},
+ {hub:'Thera',sp:'low',cls:'LS 0.3',sys:'Tama',reg:'The Citadel',j:7,es:'HLM-441',ty:'K162 · XL',hs:'QWE-770',life:'3 h left',up:'12m',eol:1},
+ {hub:'Thera',sp:'null',cls:'NS -0.4',sys:'1DQ1-A',reg:'Delve',j:14,es:'PRF-660',ty:'K162 · XL',hs:'LMN-082',life:'22 h left',up:'4m'},
+ {hub:'Turnur',sp:'wh',cls:'C5',sys:'J115422',reg:'Wormhole space',j:null,noj:'-',es:'ZUY-215',ty:'K162 · M',hs:'GHJ-390',life:'14 h left',up:'9m'},
+ {hub:'Thera',sp:'wh',cls:'C3',sys:'J164710',reg:'Wormhole space',j:null,noj:'-',es:'BVC-018',ty:'K162 · L',hs:'FDS-845',life:'2 h left',up:'20m',eol:1}
+];
+var RN=R.map(function(r){return Object.assign({},r,{j:null,noj:'n/a'})});
+function view(o){var rows=o.rows||R,h='<div class="th-root" data-scheme="'+(o.theme||'dark')+'" data-t="thera">'+band(o)+tools(o)+locnote(o);
+ if(o.msg)h+='<div class="th-wrap"><div class="th-msg" data-t="'+(o.msgT||'state-empty')+'"><b>'+o.msg[0]+'</b><span>'+o.msg[1]+'</span>'+(o.msgBtn?'<button class="th-btn" type="button">'+o.msgBtn+'</button>':'')+'</div></div>';
+ else h+='<div class="th-wrap"'+(o.stale?' data-stale="1"':'')+'><ul class="th-table" data-t="table">'+HEAD+rows.map(row).join('')+'</ul>'+(o.cut?'<p class="th-cut" data-t="cut-note">'+o.cut+' rows cut: the service lists the 50 shortest-lived connections.</p>':'')+'</div>';
+ h+='<div class="th-foot" data-t="foot"><p class="th-credit" data-t="foot-credit">'+esc(CREDIT)+'</p><p data-t="foot-donate">'+esc(DONATE)+'</p><p data-t="foot-fc">'+esc(FC)+'</p></div>';
+ return h+'</div>'}
+function srow(name,help,ctl,t){return '<li class="th-set-row" data-t="'+t+'"><span class="th-set-name">'+name+'</span>'+ctl+(help?'<span class="th-set-help">'+help+'</span>':'')+'</li>'}
+function sw(t,on,dis,lab){return '<button class="th-switch" type="button" role="switch" aria-checked="'+(on?'true':'false')+'" aria-label="'+lab+'" data-t="'+t+'"'+(dis?' disabled':'')+'></button>'}
+function num(t,v,u,dis,lab,step){return '<span class="th-set-unit"><input class="th-input th-num" type="number" step="'+(step||1)+'" value="'+v+'" aria-label="'+lab+'" data-t="'+t+'"'+(dis?' disabled':'')+'>'+u+'</span>'}
+function settings(o){var st=o.state||'ok',d=st==='old',h='<div class="th-root" data-scheme="'+(o.theme||'dark')+'" data-t="thera"><section class="th-set" data-t="settings" data-state="'+st+'"><h3 class="th-set-h">Route proposals</h3>'
+ +'<p class="th-set-lead" data-t="set-where">The proposal appears in the Map route panel, next to the route you plan.</p>';
+ if(d)h+='<p class="th-set-note" data-t="set-map-old"><b>Update EVE-Cyno to get route proposals.</b> The exit markers on the map keep working.</p>';
+ h+='<ul class="th-set-list">'
+ +srow('Propose routes','Offer a faster route through Thera or Turnur when there is one.',sw('set-propose',!d&&o.propose!==false,d,'Propose routes'),'set-propose-row')
+ +srow('Minimum saving','Propose only when the route is at least this many jumps shorter. Each wormhole counts as one extra jump.',num('set-min-saving',5,'jumps',d,'Minimum saving, jumps'),'set-min-saving-row')
+ +srow('Allow end of life','A connection under 4 hours left may be proposed.',sw('set-allow-eol',false,d,'Allow end of life'),'set-allow-eol-row')
+ +srow('Ship size','The largest ship the wormholes must let through. The same setting as Fits my ship.','<select class="th-select" data-t="set-ship" aria-label="Ship size"'+(d?' disabled':'')+'><option>Small</option><option>Medium</option><option selected>Large</option><option>Extra large</option><option>Capital</option></select>','set-ship-row')
+ +'</ul></section>';
+ h+='<div class="th-foot" data-t="foot"><p class="th-credit" data-t="foot-credit">'+esc(CREDIT)+'</p><p data-t="foot-donate">'+esc(DONATE)+'</p><p data-t="foot-fc">'+esc(FC)+'</p></div></div>';return h}
+var KEYFIX='<button class="th-link" type="button">Open Settings, Data access</button>';
+var B=[
+ ['Main view, location on','Rows come sorted by jumps from the character, shortest first. A wormhole exit has no jump count. The footer is always the last thing on the page.',{loc:'on',rows:R.slice().sort(function(a,b){return (a.j==null)-(b.j==null)||a.j-b.j}),h:'600px'}],
+ ['End of life and wormhole exits','Under 4 hours the lifetime reads in red and in bold; the words "left" stay, so colour is never the only cue. A wormhole exit has no K-space route, so Jumps stays blank.',{loc:'on',rows:[R[2],R[5],R[4]],cnt:'3 shown',cntSub:'filtered',shown:'Showing 3 of 31',space:'All space',h:'600px'}],
+ ['Signature copied','A click on an exit or hub signature copies it. The button says Copied for two seconds. The page has no link to open: text is plain and copyable.',{loc:'on',rows:[Object.assign({},R[0],{copied:1}),R[1]],h:'420px'}],
+ ['Location off, type a system','The optional location permission is off. Jumps show "n/a" and a line offers a typed system. Nothing leaves the machine. Up to 5 suggestions.',{loc:'off',rows:RN,from:'Jit',sug:'<button class="th-btn" type="button">Jita</button><button class="th-btn" type="button">Jitanie</button>',h:'600px'}],
+ ['Typed system, jumps from there','',{loc:'typed',rows:R,h:'520px'}],
+ ['Fits my ship','There is no size select here: the label shows the saved Ship size (set in Route proposals, default Large) and the box filters on the maximum ship size the wormhole lets through.',{loc:'on',fits:1,rows:[R[0],R[1],R[3]],shown:'Showing 3 of 31',h:'600px'}],
+ ['A filter hides everything','Its own line, not the empty state of the service.',{loc:'on',hub:'Turnur',space:'Low-sec',fits:1,shown:'Showing 0 of 31',msgT:'state-filtered',msg:['No connection matches','Turnur has no low-sec exit that takes a Large ship right now. Widen a filter.'],h:'360px'}],
+ ['Rows cut','The service sends at most 50 rows. The page says how many were cut.',{loc:'on',rows:R,cut:12,cnt:'50 open',cntSub:'12 more not shown',shown:'Showing 50 of 62',h:'600px'}],
+ ['Stale copy','The last copy is older than 30 minutes. The rows stay, dimmed, and the band says so and when the next try runs. Lifetimes still count down.',{st:['stale','Stale: 41 min old','The last try failed. Next try in 4 min.'],loc:'on',stale:1,rows:R,h:'560px'}],
+ ['Service has no list, last copy kept','The data service answered without a list (the source is down). The page keeps the last copy as stale and says so.',{st:['unavailable','Source not available','Showing the copy from 12:05 UTC.'],loc:'on',stale:1,rows:R,h:'560px'}],
+ ['Service has no list, no copy yet','First run with the source down: no table, a plain reason, one button.',{st:['unavailable','Source not available','No copy to show yet.'],cnt:'-',cntSub:'',loc:'on',msgT:'state-error',msg:['No connections to show','The connection list is not available right now. It is tried again every 5 minutes, or press Refresh.'],h:'360px'}],
+ ['Free data calls used up','A normal state: it names the wait, and Refresh works again after it.',{st:['quota','Out of free data calls','Try again in 42 s.'],cnt:'-',cntSub:'',loc:'on',busy:1,msgT:'state-error',msg:['Out of free data calls for now','Try again in 42 s. A free access key lifts the limit.'],h:'360px'}],
+ ['Access key missing or refused','Says where to set the key. No retry loop.',{st:['key','Access key needed','The data service asked for a key.'],fix:KEYFIX,cnt:'-',cntSub:'',loc:'on',msgT:'state-error',msg:['An access key is needed','The data service wants a key for this call. Set one in Settings, Data access.'],h:'380px'}],
+ ['Nothing open','The service answered with no connection at all. It happens, and it is an answer.',{cnt:'0 open',cntSub:'Thera 0, Turnur 0',shown:'Showing 0 of 0',loc:'on',msgT:'state-empty',msg:['No open connections','EvE-Scout lists none right now. The page looks again in 5 minutes.'],h:'360px'}],
+ ['First load','',{st:['loading','Loading','Asking the data service.'],cnt:'-',cntSub:'',loc:'on',busy:1,msgT:'state-empty',msg:['Loading connections','Asking the data service.'],h:'340px'}],
+ ['Map plugin missing','"Show on map" is off and says why. The table and the footer keep working.',{loc:'on',nomap:1,rows:R.slice(0,3),h:'380px',st:['ok','Updated 2 min ago','The Map plugin is not available, so no exit markers.']}],
+ ['Narrow pane','Pane at 360 px: the band stacks and each row becomes three short lines. The columns come back above 640 px.',{w:'360px',h:'900px',loc:'on',rows:R.slice(0,3)}],
+ ['Route proposals settings','Own section of the settings pane. One control per row: two switches, one number and the ship size. The line under the heading says where the proposal shows. No hotkeys.',{set:{},h:'600px'}],
+ ['Route proposals, Map too old','Map 1.2 has no route proposals. The section says so, the controls are off and the exit markers keep working.',{set:{state:'old'},h:'600px'}],
+ ['Route proposals, location not allowed','The optional location permission is off. The settings section shows nothing about it and the controls stay live: proposals do not need the location.',{set:{state:'nopermission'},h:'600px'}],
+ ['Route proposals, light theme','',{set:{theme:'light'},t:'light',h:'600px'}],
+ ['Light theme','',{theme:'light',t:'light',loc:'on',rows:R.slice(0,4),h:'520px'}]
+];
+var out='';B.forEach(function(b,i){var o=b[2];out+='<section class="bd-board"><h2>'+(i+1)+' · '+b[0]+'</h2>'+(b[1]?'<p>'+b[1]+'</p>':'')+'<div class="bd-pane" data-bd-theme="'+(o.t||'dark')+'" style="--bd-w:'+(o.w||'100%')+';--bd-h:'+(o.h||'520px')+'">'+(o.set?settings(o.set):view(o))+'</div></section>'});
+document.getElementById('boards').innerHTML=out;
+</script></body></html>

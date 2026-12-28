@@ -1,0 +1,16 @@
+{
+  "_note": "Synthetic ESI GET /characters/{id}/fittings answer for tests. Field names follow the ESI fitting schema (fitting_id, name, description, ship_type_id, items[type_id, flag, quantity]); ids, names and type ids are made up. No real character id or name. lastModified is epoch ms 2026-11-04T11:58:00Z (the fake esi.get returns it as EsiResult.lastModified; whether the real route sends Last-Modified is NOT verified).",
+  "status": 200,
+  "lastModified": 1793793480000,
+  "body": [
+    { "fitting_id": 700001, "name": "Fixture Alpha", "description": "first synthetic fit", "ship_type_id": 910001,
+      "items": [
+        { "type_id": 920001, "flag": "HiSlot0", "quantity": 1 }, { "type_id": 920002, "flag": "MedSlot0", "quantity": 1 },
+        { "type_id": 920003, "flag": "LoSlot0", "quantity": 1 }, { "type_id": 920004, "flag": "RigSlot0", "quantity": 1 },
+        { "type_id": 930001, "flag": "DroneBay", "quantity": 5 }, { "type_id": 940001, "flag": "Cargo", "quantity": 100 } ] },
+    { "fitting_id": 700002, "name": "Fixture Beta", "description": "", "ship_type_id": 910002,
+      "items": [ { "type_id": 920005, "flag": "HiSlot0", "quantity": 1 }, { "type_id": 920006, "flag": "MedSlot0", "quantity": 1 } ] },
+    { "fitting_id": 700003, "name": "Fixture Gamma", "description": "third synthetic fit", "ship_type_id": 910001,
+      "items": [ { "type_id": 920001, "flag": "HiSlot0", "quantity": 1 }, { "type_id": 920007, "flag": "LoSlot0", "quantity": 1 } ] }
+  ]
+}

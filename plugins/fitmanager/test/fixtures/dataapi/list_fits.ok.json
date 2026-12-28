@@ -1,0 +1,23 @@
+{
+  "_note": "NOT VERIFIED. A synthetic list_fits answer. The DataApiResult envelope (ok, tool, text, data, attribution) is the plugin API's; the content of `data` (fits[] with fit_id, ship_name, name, tags, source, source_url, author, license, attribution{source, source_url, author, license}) is a guess from eve-cyno-data llms-full.txt ('every fit in a result carries an attribution object') and must be replaced by a recorded real answer in T14. Fit three has no author on purpose ('author when known'). All names, ids and URLs are made up (example.invalid).",
+  "result": {
+    "ok": true,
+    "tool": "list_fits",
+    "text": "3 fits (total 3)\n1. Gila - Synthetic Gila Alpha | pve | https://example.invalid/workbench/fx-gila-001\n2. Gila - Synthetic Gila Beta | pve,cheap | https://example.invalid/abyss/fx-gila-002\n3. Vexor - Synthetic Vexor | pvp | https://example.invalid/workbench/fx-vexor-003",
+    "data": {
+      "total": 3,
+      "fits": [
+        { "fit_id": "fx-gila-001", "ship_name": "Gila", "name": "Synthetic Gila Alpha", "tags": ["pve"], "source": "workbench", "source_url": "https://example.invalid/workbench/fx-gila-001", "author": "Fixture Author One", "license": "Test License 1.0",
+          "attribution": { "source": "workbench", "source_url": "https://example.invalid/workbench/fx-gila-001", "author": "Fixture Author One", "license": "Test License 1.0" } },
+        { "fit_id": "fx-gila-002", "ship_name": "Gila", "name": "Synthetic Gila Beta", "tags": ["pve", "cheap"], "source": "abysstracker", "source_url": "https://example.invalid/abyss/fx-gila-002", "author": "Fixture Author Two", "license": "Test License 2.0",
+          "attribution": { "source": "Fixture Abyss Site", "source_url": "https://example.invalid/abyss/fx-gila-002", "author": "Fixture Author Two", "license": "Test License 2.0" } },
+        { "fit_id": "fx-vexor-003", "ship_name": "Vexor", "name": "Synthetic Vexor", "tags": ["pvp"], "source": "workbench", "source_url": "https://example.invalid/workbench/fx-vexor-003", "license": "Test License 1.0",
+          "attribution": { "source": "workbench", "source_url": "https://example.invalid/workbench/fx-vexor-003", "license": "Test License 1.0" } }
+      ]
+    },
+    "attribution": [
+      { "name": "Fixture Workbench", "url": "https://example.invalid/workbench", "license": "Test License 1.0" },
+      { "name": "Fixture Abyss Site", "url": "https://example.invalid/abyss", "license": "Test License 2.0" }
+    ]
+  }
+}

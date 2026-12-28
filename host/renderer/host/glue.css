@@ -1,0 +1,16 @@
+/* Glue the design does not have: the frameless window's drag regions (off while the host moves a pin-layer window), [hidden] and the system cursor map; color-scheme comes from tokens.css (--scheme follows the theme). Only app-region, user-select, pointer-events, cursor, touch-action, one opacity rule and [hidden] belong here; the guard in selftest-parity.ts pins every rule and value. */
+.tb .drag { -webkit-app-region: drag; }
+.tb .tb-b { -webkit-app-region: no-drag; }
+[data-host-drag="1"] .tb .drag { -webkit-app-region: no-drag; }
+[hidden] { display: none !important; }
+/* The cursor map: system cursors only. Later rules win at equal specificity, so the order is default, pointer, grab, grabbing, not-allowed, text. `:root` makes the system arrow the default everywhere else, static text included. */
+:root { cursor: default; }
+.btn, .ib, .qa, .tile:not(.dis):not(.consent), .ri, .chip, .snav .si, .stabs span, .mi, .pal .pr, .lk, .lnk, a[href], .tog, .rad, .opt, [role="button"], [role="checkbox"], [role="radio"], button, .tb .tb-b { cursor: pointer; }
+.tgrip, .ogrip { cursor: grab; }
+/* A touch drag on a character's grip is ours: without this the browser takes the pan and cancels the pointer. Glue, not board CSS. */
+.ogrip { touch-action: none; }
+/* A card's grip stays at the rows' dim opacity instead of hidden until hover (owner-eye; the board's .card .ogrip is opacity 0). Glue, not board CSS. */
+.cards .ogrip { opacity: .55; }
+html[data-tile-drag], html[data-tile-drag] * { cursor: grabbing !important; }
+.btn.dis, .opt.dis, .dis:not(.tile), [disabled], [aria-disabled="true"] { cursor: not-allowed; }
+.inp, input, textarea, [contenteditable]:not([contenteditable="false"]) { cursor: text; }

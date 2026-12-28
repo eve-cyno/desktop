@@ -1,0 +1,220 @@
+<!-- source: claude-design-artifact design-system version 1795032757-8b6a project/eve-cyno/project/board-multiclient-motion.html sha256 76b4a80b591237b8c183fde9d96aa25e2403611f8dac895ef2c2512a3fc3c2e5 -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board, delta: dev.evecyno.multiclient, motion for the overlay pages (proposal M13 of desktop-motion.html, artifact version 1794694839-62ec; Phase 1 board edit B7, drawn 2026-11-18).
+ Not ported. Multi-client's tests pin its own boards; this board does not replace them. The block between "<style>\n" and the "board scaffolding" marker is ported into plugins/multiclient/static/overlay.css as one new group.
+Everything between "<style>\n" and "board scaffolding only (bd-*)" is the delta, in the plugin's own names: tokens on .mc-ov and .mc-ovb, the three levels, two keyframes, the fade rules, the corner badge's transition on the token and the two reduced-motion rules rewritten to the levels. The block <style id="bd-base"> repeats rules of the plugin unchanged, board only, so the demo has something to move.
+Plugin pages get no host CSS: the tokens are the plugin's own copies of --dur-1 of tokens.css (no --mc-motion: nothing here travels); every host name is replaced (mo-in > mc-in, mo-out > mc-out, --dur-1 > --mc-dur-1); the rules are those of lines 236-237 of desktop-motion.html, which read host names there. The hook class mo-leave keeps its name (the plugin sets it on a chip that goes and removes the node after --mc-dur-1 + 30 ms).
+Levels: the plugin reads the resolved level from data-motion="full|reduced|off" on each overlay root, .mc-ov and .mc-ovb (the host's eveCyno.theme value; the plugin writes it). With no data-motion the system setting decides (the @media rules): Reduced.
+  Full: a status chip, segment or badge fades in (120 ms) and out (120 ms); the corner badge's dimming on hover takes 120 ms; the alert frame keeps its 5 stepped pulses (1.2 s each); the active highlight and the frame level change at once, at every level.
+  Reduced: the same fades; the alert frame does not pulse. Off: instant; no pulse.
+Cost class: Compositor (opacity), in the one overlay page whose status changed. Watched by the budget and budget-badges steps and by multiclient-e2e10.
+Demo: one pair of overlays per level (a strip overlay and a badges overlay); each pair has its own buttons; nothing plays by itself. The board's own script builds the markup the plugin emits and plays the steps. All names and statuses are example text.
+Classes used (mc-*): mc-ov mc-ov-frame mc-ov-strip mc-ov-name mc-ov-chip mc-ov-seg mc-ovb mc-ovb-c mc-ovb-badge (rules and demo markup, as the plugin); mo-leave (hook class, new)
+data-t hooks (tests select these): none new (the rules select classes only)
+data-state values: open (on .mc-ov, as the plugin); data-level alert attention; data-chip tackled miningStopped (as the plugin)
+Other data attributes: data-motion (full reduced off) on .mc-ov and .mc-ovb, new
+Renderer: badge.ts:113 (render() empties the root with replaceChildren(), also on hover, :94-96) and overlay.ts render() (:372) rebuild every chip, segment and badge today, so the 120 ms fade would replay on each render. Keying the nodes by chip id (the rules table) is the port requirement, not current behaviour.
+Carry: dark only: the delta adds no colour. Outside M13, not changed here: the settings page's switch knob (main.css:52, .mc-tog::after, transition: left .12s) still runs at Off; it needs the same level token in a later settings board.
+Board only (not ported): classes bd-*, [data-bd-theme] blocks, the block <style id="bd-base">, the board script.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-client motion</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style id="bd-base">
+/* Board only, not ported: the base rules this motion delta sits on. Copied unchanged from plugins/multiclient/static/overlay.css (the groups frame, strip, chips, level rules and badges) as of 2026-11-18, so the demo draws as the plugin does. The two rules the delta rewrites (the alert frame's reduced-motion kill and .mc-ovb-c's opacity .12s) are left out here and written in the delta. */
+.mc-ov{--mc-band:23px;--mc-ov-band-bg:rgba(4,6,10,.92);--mc-ov-band-bg-hover:#000;--mc-ov-muted:#b8c3d6;
+  position:relative;width:100%;height:100%;overflow:hidden;box-sizing:border-box;
+  font:600 var(--mc-label-px,14px)/1.2 var(--mc-label-font,var(--mc-font-body));color:var(--mc-label-color,#fff);
+  user-select:none;-webkit-user-select:none;cursor:pointer}
+.mc-ov *,.mc-ov *::before,.mc-ov *::after{box-sizing:border-box}
+.mc-ov-frame{position:absolute;inset:0;border:var(--mc-hl-width,2px) solid transparent;border-radius:var(--mc-radius);pointer-events:none}
+.mc-ov[data-active="1"] .mc-ov-frame{border-color:var(--mc-hl-color,#4aa3ff)}
+.mc-ov[data-hl="0"][data-active="1"] .mc-ov-frame{border-color:transparent}
+.mc-ov[data-hover="1"]:not([data-active="1"]) .mc-ov-frame{border-color:rgba(255,255,255,.55)}
+.mc-ov-strip{position:absolute;left:var(--mc-hl-width,2px);right:var(--mc-hl-width,2px);height:var(--mc-band);display:flex;align-items:center;gap:6px;padding:0 8px;
+  background:var(--mc-ov-band-bg);pointer-events:none;overflow:hidden;white-space:nowrap}
+.mc-ov[data-density="compact"] .mc-ov-strip{padding:0 6px;gap:4px}
+.mc-ov[data-hover="1"] .mc-ov-strip{background:var(--mc-ov-band-bg-hover)}
+.mc-ov-strip[data-anchor="bl"],.mc-ov-strip[data-anchor="b"],.mc-ov-strip[data-anchor="br"]{bottom:var(--mc-hl-width,2px)}
+.mc-ov-strip[data-anchor="tl"],.mc-ov-strip[data-anchor="t"],.mc-ov-strip[data-anchor="tr"]{top:var(--mc-hl-width,2px)}
+.mc-ov-strip[data-anchor="bl"],.mc-ov-strip[data-anchor="tl"]{justify-content:flex-start}
+.mc-ov-strip[data-anchor="b"],.mc-ov-strip[data-anchor="t"]{justify-content:center}
+.mc-ov-strip[data-anchor="br"],.mc-ov-strip[data-anchor="tr"]{justify-content:flex-end}
+.mc-ov-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mc-ov-skip,.mc-ov-lock{display:inline-flex;align-items:center;justify-content:center;flex:none;width:1.25em;height:1.25em;border-radius:50%}
+.mc-ov-skip{background:var(--mc-warn);color:#000}
+.mc-ov-lock{color:var(--mc-ov-muted)}
+.mc-ov-skip .mc-ico,.mc-ov-lock .mc-ico{width:.85em;height:.85em;stroke-width:2.2}
+.mc-ov-state{display:inline-flex;align-items:center;gap:4px;flex:none;color:var(--mc-ov-muted);font-weight:500;font-size:.85em}
+.mc-ov-state .mc-ico{width:1em;height:1em}
+.mc-ov[data-state="closed"] .mc-ov-name{color:var(--mc-ov-muted)}
+.mc-ov[data-locked="1"]{cursor:default}
+.mc-sprite{position:absolute;width:0;height:0}
+.mc-ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.mc-ov{container-type:inline-size;--mc-st-ink:#05070b;--mc-st-alert:#ff6b78;--mc-st-alert2:#ff9aa4;--mc-st-attn:#ffb84d;--mc-st-ok:#6ed878;--mc-st-rep:#5cc8ff;--mc-st-muted:#b8c3d6;
+  --mc-fr-alert:var(--mc-st-alert);--mc-fr-attn:var(--mc-st-attn)}
+.mc-ov-name{flex:0 1 auto;min-width:0}
+.mc-ov-chip{--c:var(--mc-st-muted);display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;max-width:100%;min-width:0;overflow:hidden;padding:0 6px;border-radius:min(var(--mc-radius),4px);background:var(--c);color:var(--mc-st-ink);
+  font-size:.85em;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums}
+.mc-ov[data-density="compact"] .mc-ov-chip{gap:3px;padding:0 5px}
+.mc-ov-chip .mc-ico{width:1.1em;height:1.1em;stroke-width:2.4;flex:none}
+.mc-ov-chip-w{overflow:hidden;text-overflow:ellipsis}
+.mc-ov-chip-d{flex:none;padding-left:5px;border-left:1px solid rgba(5,7,11,.4);font-weight:500}
+.mc-ov[data-density="compact"] .mc-ov-chip-d{display:none}
+@container (max-width:259px){.mc-ov-chip-d{display:none}}
+.mc-ov-chip[data-chip="tackled"],.mc-ov-chip[data-chip="attack"]{--c:var(--mc-st-alert);background:repeating-linear-gradient(135deg,var(--mc-st-alert) 0 4px,var(--mc-st-alert2) 4px 8px)}
+.mc-ov-chip[data-chip="jammed"],.mc-ov-chip[data-chip="miningStopped"],.mc-ov-chip[data-chip="miningStalled"]{--c:var(--mc-st-attn)}
+.mc-ov-chip[data-chip="repaired"]{--c:var(--mc-st-rep)}
+.mc-ov-chip[data-chip="miningActive"]{--c:var(--mc-st-ok)}
+/* The level rules come after the highlight rules and have the same weight, so they win over the active, highlight-off and hover borders. The ink under-layer (masked to the border ring) shows through the gaps of the dashes and dots. */
+.mc-ov[data-level][data-state] .mc-ov-frame{background:var(--mc-st-ink);mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0)}
+.mc-ov[data-level="alert"][data-state] .mc-ov-frame{border-color:var(--mc-fr-alert);border-style:dashed;animation:mc-fr-pulse 1.2s steps(2,jump-none) 5}
+.mc-ov[data-level="attention"][data-state] .mc-ov-frame{border-color:var(--mc-fr-attn);border-style:dotted}
+@keyframes mc-fr-pulse{50%{border-color:color-mix(in srgb,var(--mc-fr-alert) 35%,transparent)}}
+/* ----- status looks: Strip, the status segment in the one band; Badges, a second click-through overlay ----- */
+.mc-ov-strip{--mc-seg-pad:8px}
+.mc-ov[data-density="compact"] .mc-ov-strip{--mc-seg-pad:6px}
+.mc-ov-seg{--c:var(--mc-st-muted);display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;align-self:stretch;max-width:100%;min-width:0;overflow:hidden;
+  margin:0 calc(-1 * var(--mc-seg-pad)) 0 auto;padding:0 var(--mc-seg-pad);background:var(--c);color:var(--mc-st-ink);
+  font-size:.85em;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums}
+.mc-ov[data-density="compact"] .mc-ov-seg{gap:3px}
+.mc-ov-seg .mc-ico{width:1.1em;height:1.1em;stroke-width:2.4;flex:none}
+.mc-ov-seg-w{overflow:hidden;text-overflow:ellipsis}
+.mc-ov-seg-d{flex:none;padding-left:5px;border-left:1px solid rgba(5,7,11,.4);font-weight:500}
+.mc-ov-seg-n{flex:none;padding:0 4px;border-radius:min(var(--mc-radius),3px);background:rgba(5,7,11,.24)}
+.mc-ov[data-density="compact"] .mc-ov-seg-d{display:none}
+@container (max-width:259px){.mc-ov-seg-d{display:none}}
+.mc-ov-strip[data-anchor="br"] .mc-ov-seg,.mc-ov-strip[data-anchor="tr"] .mc-ov-seg{order:-1;margin:0 auto 0 calc(-1 * var(--mc-seg-pad))}
+.mc-ov-strip[data-anchor="b"]:has(.mc-ov-name):has(.mc-ov-seg) > :first-child,.mc-ov-strip[data-anchor="t"]:has(.mc-ov-name):has(.mc-ov-seg) > :first-child{margin-left:auto}
+.mc-ov-strip:not(:has(.mc-ov-name)) .mc-ov-seg{flex:1 1 auto;justify-content:center}
+.mc-ov-seg:only-child{max-width:none;margin:0 calc(-1 * var(--mc-seg-pad))}
+.mc-ovb{--mc-st-ink:#05070b;--mc-st-alert:#ff6b78;--mc-st-alert2:#ff9aa4;--mc-st-attn:#ffb84d;--mc-st-ok:#6ed878;--mc-st-rep:#5cc8ff;--mc-st-muted:#b8c3d6;
+  --mc-ovb-top:var(--mc-hl-width,2px);--mc-ovb-bot:calc(var(--mc-hl-width,2px) + var(--mc-band,0px));
+  position:relative;width:100%;height:100%;overflow:hidden;box-sizing:border-box;container-type:inline-size;pointer-events:none;
+  user-select:none;-webkit-user-select:none;font:600 13px/1.25 var(--mc-font-body)}
+.mc-ovb[data-anchor="tl"],.mc-ovb[data-anchor="t"],.mc-ovb[data-anchor="tr"]{--mc-ovb-top:calc(var(--mc-hl-width,2px) + var(--mc-band,0px));--mc-ovb-bot:var(--mc-hl-width,2px)}
+.mc-ovb *,.mc-ovb *::before,.mc-ovb *::after{box-sizing:border-box}
+.mc-ovb-c{position:absolute;display:flex;align-items:center;gap:3px;max-width:calc(100% - 2 * var(--mc-hl-width,2px) - 8px);font-size:clamp(11px,calc(7px + 1.5cqw),15px);}
+.mc-ovb-c[data-corner="tl"],.mc-ovb-c[data-corner="tr"]{top:calc(var(--mc-ovb-top) + 4px)}
+.mc-ovb-c[data-corner="bl"],.mc-ovb-c[data-corner="br"]{bottom:calc(var(--mc-ovb-bot) + 4px)}
+.mc-ovb-c[data-corner="tl"],.mc-ovb-c[data-corner="bl"]{left:calc(var(--mc-hl-width,2px) + 4px)}
+.mc-ovb-c[data-corner="tr"],.mc-ovb-c[data-corner="br"]{right:calc(var(--mc-hl-width,2px) + 4px);flex-direction:row-reverse}
+.mc-ovb:has([data-corner="tl"]):has([data-corner="tr"]) [data-corner^="t"],.mc-ovb:has([data-corner="bl"]):has([data-corner="br"]) [data-corner^="b"]{max-width:calc(50% - var(--mc-hl-width,2px) - 6px)}
+.mc-ovb-badge{--c:var(--mc-st-muted);display:inline-flex;align-items:center;gap:.3em;flex:none;min-width:0;height:1.65em;padding:0 .45em;overflow:hidden;
+  border-radius:min(var(--mc-radius,2px),4px);background:var(--c);color:var(--mc-st-ink);white-space:nowrap;font-variant-numeric:tabular-nums;
+  box-shadow:0 0 0 1px rgba(5,7,11,.9),0 1px 4px rgba(0,0,0,.55)}
+.mc-ovb-badge:first-child{flex:0 1 auto}
+.mc-ovb-badge .mc-ico{width:1.15em;height:1.15em;stroke-width:2.4;flex:none}
+.mc-ovb-w{overflow:hidden;text-overflow:ellipsis}
+.mc-ovb-d{flex:none;padding-left:.35em;border-left:1px solid rgba(5,7,11,.4);font-weight:500}
+.mc-ovb-badge + .mc-ovb-badge{padding:0 .3em}
+.mc-ovb-badge + .mc-ovb-badge .mc-ovb-w,.mc-ovb-badge + .mc-ovb-badge .mc-ovb-d{display:none}
+.mc-ovb[data-density="compact"] .mc-ovb-d{display:none}
+@container (max-width:259px){.mc-ovb-d{display:none}}
+@container (max-width:419px){.mc-ovb-badge:not(:only-child) .mc-ovb-d,.mc-ovb:has([data-corner="tl"]):has([data-corner="tr"]) [data-corner^="t"] .mc-ovb-d,
+  .mc-ovb:has([data-corner="bl"]):has([data-corner="br"]) [data-corner^="b"] .mc-ovb-d{display:none}}
+.mc-ovb[data-hover="1"] .mc-ovb-c{opacity:.35}
+.mc-ov-seg[data-chip="tackled"],.mc-ov-seg[data-chip="attack"],.mc-ovb-badge[data-chip="tackled"],.mc-ovb-badge[data-chip="attack"]{--c:var(--mc-st-alert);background:repeating-linear-gradient(135deg,var(--mc-st-alert) 0 4px,var(--mc-st-alert2) 4px 8px)}
+.mc-ov-seg[data-chip="jammed"],.mc-ov-seg[data-chip="miningStopped"],.mc-ov-seg[data-chip="miningStalled"],.mc-ovb-badge[data-chip="jammed"],.mc-ovb-badge[data-chip="miningStopped"],.mc-ovb-badge[data-chip="miningStalled"]{--c:var(--mc-st-attn)}
+.mc-ov-seg[data-chip="repaired"],.mc-ovb-badge[data-chip="repaired"]{--c:var(--mc-st-rep)}
+.mc-ov-seg[data-chip="miningActive"],.mc-ovb-badge[data-chip="miningActive"]{--c:var(--mc-st-ok)}
+</style>
+<style>
+/* ===== plugin CSS (ported byte for byte): reads only --mc-*. Delta of 2026-11-18: motion (a chip, segment or badge fades in and out; the alert frame pulses at Full only; the corner badge's opacity), tokens and levels under the mc- prefix. ===== */
+.mc-ov,.mc-ovb{--mc-dur-1:120ms}
+.mc-ov[data-motion="reduced"],.mc-ovb[data-motion="reduced"]{--mc-dur-1:120ms}
+.mc-ov[data-motion="off"],.mc-ovb[data-motion="off"]{--mc-dur-1:0ms}
+@keyframes mc-in{from{opacity:0}}
+@keyframes mc-out{to{opacity:0}}
+.mc-ov-chip,.mc-ov-seg,.mc-ovb-badge{animation:mc-in var(--mc-dur-1) linear}
+.mc-ov-chip.mo-leave,.mc-ov-seg.mo-leave,.mc-ovb-badge.mo-leave{animation:mc-out var(--mc-dur-1) linear forwards;pointer-events:none}
+.mc-ovb-c{transition:opacity var(--mc-dur-1)}
+/* the alert frame keeps its 5 stepped pulses at Full only. Replaces overlay.css:54 (an unconditional @media kill): the pulse stops at the levels Reduced and Off, and, with no level set, under the system setting. */
+.mc-ov[data-motion="reduced"][data-level="alert"][data-state] .mc-ov-frame,.mc-ov[data-motion="off"][data-level="alert"][data-state] .mc-ov-frame{animation:none}
+@media (prefers-reduced-motion:reduce){.mc-ov:not([data-motion])[data-level="alert"][data-state] .mc-ov-frame{animation:none}}
+/* overlay.css:102 (.mc-ovb-c{transition:none} under the system setting) keeps its effect only while no level is set */
+@media (prefers-reduced-motion:reduce){.mc-ovb:not([data-motion]) .mc-ovb-c{transition:none}}
+
+/* ===== board scaffolding only (bd-*): not ported ===== */
+*{box-sizing:border-box}
+html,body{height:auto}
+html{background:#0d1017}
+body{margin:0;padding:28px 24px 60px;background:#0d1017;color:#c9d3e3;font:14px/1.5 system-ui,sans-serif}
+.bd-head{max-width:1000px;margin:0 auto 24px}
+.bd-head .eb{font:600 11px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:#8ea0bd}
+.bd-head h1{margin:6px 0 6px;font:600 24px/1.2 system-ui,sans-serif;color:#f1f5fb}
+.bd-head p{margin:0;color:#a9b6cc;max-width:760px}
+.bd-board{max-width:1000px;margin:0 auto 36px}
+.bd-cap{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-bottom:8px}
+.bd-cap b{color:#f1f5fb;font-weight:600}
+.bd-cap span{color:#9fb0c9;font-size:13px}
+.bd-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
+.bd-play{height:26px;padding:0 10px;border:1px solid #2a3340;border-radius:6px;background:#141a24;color:#e8eef7;font:500 12px/1 system-ui,sans-serif;cursor:pointer}
+.bd-play:hover{border-color:#8fd3f0}
+.bd-play:focus-visible{outline:2px solid #8fd3f0;outline-offset:2px}
+.bd-lbl{color:#9fb0c9;font-size:12.5px}
+.bd-frame{max-width:100%;border:1px solid #2a3340;border-radius:8px;overflow:hidden}
+.bd-multi{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.bd-cell{min-width:0;max-width:100%}
+.bd-note{margin:0 0 10px;color:#a9b6cc;font-size:13px;max-width:900px}
+.bd-tbl{display:grid;grid-template-columns:130px minmax(0,1fr);border:1px solid #2a3340;border-radius:6px;overflow:hidden;font-size:13px;max-width:1000px}
+.bd-tbl > div{padding:6px 10px;border-top:1px solid #1d2531;min-width:0;overflow-wrap:anywhere}
+.bd-tbl > .bd-th{border-top:0;background:#141a24;color:#9fb0c9;font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+.bd-tbl .bd-m,.bd-mono{font-family:ui-monospace,monospace;font-size:12px;color:#8fd3f0}
+.bd-frame[data-bd-theme="dark"]{--mc-radius:2px;--mc-hl-width:2px;--mc-hl-color:#4aa3ff;--mc-warn:#ffb84d;--mc-font-body:"Space Grotesk", system-ui, sans-serif;--mc-label-px:12px;background:repeating-linear-gradient(135deg,#0a0e15 0 10px,#0c121b 10px 20px);color-scheme:dark}
+.bd-ovs{display:flex;flex-wrap:wrap;gap:16px;padding:16px;justify-content:center}
+.bd-ov{position:relative;width:250px;height:158px;background:#06080c}
+</style></head>
+<body>
+<header class="bd-head"><div class="eb">Plugin delta board &middot; dev.evecyno.multiclient</div><h1>Multi-client: motion (M13)</h1><p>A status chip, segment or badge fades in and out; the alert frame pulses at Full only; the active highlight and the frame level stay instant. One pair of overlays per level. Sample text only.</p></header>
+<section class="bd-board" id="mc-levels"><div class="bd-cap"><b>M13 &middot; overlay statuses, three levels</b><span>press the buttons in each pane; the highlight and the frame level stay instant</span></div>
+<div class="bd-multi">
+<div class="bd-cell"><p class="bd-lbl"><b>Full</b> &middot; chips, segments and badges fade 120 ms each way; the alert frame pulses 5 times</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="in">A status arrives</button><button type="button" class="bd-play" data-play="out">The status clears</button><button type="button" class="bd-play" data-play="alert">Alert</button><button type="button" class="bd-play" data-play="switch">Switch client</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:560px"><div class="bd-ovs">
+<div class="bd-ov"><div class="mc-ov" data-motion="full" data-state="open" data-active="1"><div class="mc-ov-frame"></div><div class="mc-ov-strip" data-anchor="bl"><span class="mc-ov-name">Kara Voss</span></div></div></div>
+<div class="bd-ov"><div class="mc-ovb" data-motion="full" data-anchor="bl"><div class="mc-ovb-c" data-corner="tr"></div></div></div>
+</div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Reduced</b> &middot; the same fades; the alert frame does not pulse</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="in">A status arrives</button><button type="button" class="bd-play" data-play="out">The status clears</button><button type="button" class="bd-play" data-play="alert">Alert</button><button type="button" class="bd-play" data-play="switch">Switch client</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:560px"><div class="bd-ovs">
+<div class="bd-ov"><div class="mc-ov" data-motion="reduced" data-state="open" data-active="1"><div class="mc-ov-frame"></div><div class="mc-ov-strip" data-anchor="bl"><span class="mc-ov-name">Kara Voss</span></div></div></div>
+<div class="bd-ov"><div class="mc-ovb" data-motion="reduced" data-anchor="bl"><div class="mc-ovb-c" data-corner="tr"></div></div></div>
+</div></div></div>
+<div class="bd-cell"><p class="bd-lbl"><b>Off</b> &middot; instant; no pulse</p><div class="bd-ctl"><button type="button" class="bd-play" data-play="in">A status arrives</button><button type="button" class="bd-play" data-play="out">The status clears</button><button type="button" class="bd-play" data-play="alert">Alert</button><button type="button" class="bd-play" data-play="switch">Switch client</button></div>
+<div class="bd-frame" data-bd-theme="dark" style="width:560px"><div class="bd-ovs">
+<div class="bd-ov"><div class="mc-ov" data-motion="off" data-state="open" data-active="1"><div class="mc-ov-frame"></div><div class="mc-ov-strip" data-anchor="bl"><span class="mc-ov-name">Kara Voss</span></div></div></div>
+<div class="bd-ov"><div class="mc-ovb" data-motion="off" data-anchor="bl"><div class="mc-ovb-c" data-corner="tr"></div></div></div>
+</div></div></div>
+</div></section>
+<section class="bd-board" id="mc-rules"><div class="bd-cap"><b>Rules</b><span>what the port adds</span></div>
+<div class="bd-tbl"><div class="bd-th">Rule</div><div class="bd-th">Reads</div>
+<div class="bd-m">.mc-ov-chip, .mc-ov-seg, .mc-ovb-badge</div><div>animation <span class="bd-mono">mc-in</span> over <span class="bd-mono">--mc-dur-1</span>, linear. The plugin keys the nodes by chip id, so a render with the same chips plays nothing.</div>
+<div class="bd-m">.mo-leave</div><div>animation <span class="bd-mono">mc-out</span> over <span class="bd-mono">--mc-dur-1</span>, linear, forwards; the node goes after the delay (0 at Off)</div>
+<div class="bd-m">.mc-ovb-c</div><div><span class="bd-mono">transition: opacity</span> over <span class="bd-mono">--mc-dur-1</span> (was a fixed .12 s)</div>
+<div class="bd-m">Alert frame</div><div>Keeps <span class="bd-mono">mc-fr-pulse</span> (5 stepped pulses) at Full only: off at Reduced and Off, and with no level under the system setting. The active highlight and the frame level never animate.</div>
+<div class="bd-m">Waits</div><div>No motion level changes a wait or a hotkey cycle. A highlight that lags is a defect.</div>
+</div></section>
+<script>
+/* ===== board script (board only): plays the demos ===== */
+(function(){
+'use strict';
+function $(s,r){return (r||document).querySelector(s)}
+function dur(n,el){return parseFloat(getComputedStyle(el).getPropertyValue(n))||0}
+function html(h){var t=document.createElement('template');t.innerHTML=h;return t.content.firstElementChild}
+var CHIP='<span class="mc-ov-chip" data-chip="miningStopped">Mining stopped</span>';
+var BADGE='<span class="mc-ovb-badge" data-chip="miningStopped">Stopped</span>';
+/* a closing chip stays for --mc-dur-1 + 30 ms, then goes */
+function leave(el){if(!el||el.classList.contains('mo-leave'))return;el.classList.add('mo-leave');setTimeout(function(){el.remove()},dur('--mc-dur-1',el)+30)}
+function run(cell,what){
+  var ov=$('.mc-ov',cell),ovb=$('.mc-ovb',cell),strip=$('.mc-ov-strip',ov),corner=$('.mc-ovb-c',ovb);
+  var chip=$('.mc-ov-chip:not(.mo-leave)',strip),badge=$('.mc-ovb-badge:not(.mo-leave)',corner);
+  if(what==='switch'){if(ov.getAttribute('data-active'))ov.removeAttribute('data-active');else ov.setAttribute('data-active','1');return}
+  if(what==='in'){if(!chip){strip.append(html(CHIP));ov.setAttribute('data-level','attention')}if(!badge)corner.append(html(BADGE))}
+  if(what==='out'){ov.removeAttribute('data-level');ov.removeAttribute('data-chip');leave(chip);leave(badge)}
+  if(what==='alert'){ov.setAttribute('data-level','alert');var c=$('.mc-ov-chip:not(.mo-leave)',strip);if(c)c.setAttribute('data-chip','tackled');var f=$('.mc-ov-frame',ov);f.style.animation='none';f.getBoundingClientRect();f.style.animation=''}
+}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-play]');if(!b)return;var c=b.closest('.bd-cell');if(c)run(c,b.getAttribute('data-play'))});
+})();
+</script>
+</body></html>

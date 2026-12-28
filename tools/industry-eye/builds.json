@@ -1,0 +1,74 @@
+{
+  "about": [
+    "Hand-written inputs of the five builds of the industry-builds step. builds-expected.mjs turns them into the expected total, longest time and job count; the step and the tests give the same inputs to the plugin.",
+    "Nothing here is copied from a plugin answer or a screen. A number that differs from the plugin is a finding, never a reason to change this file.",
+    "Rates are in ten-thousandths (E4): taxE4 100 is 1 %. `others` is the level of every id in otherSkills that `levels` does not name."
+  ],
+  "sdeBuild": "3857798_20261217",
+  "facilities": {
+    "sotiyo": { "label": "0-HDC8 - Fixture Sotiyo", "structureTypeId": 35827, "structureId": 1045000000001, "systemId": 30004756, "security": "null", "rigTypeIds": [37180], "taxE4": 100, "sovUpgradeConfirmed": true },
+    "tatara": { "label": "0-HDC8 - Fixture Tatara", "structureTypeId": 35836, "structureId": 1045000000002, "systemId": 30004756, "security": "null", "rigTypeIds": [], "taxE4": 50 },
+    "azbel": { "label": "0-HDC8 - Fixture Azbel", "structureTypeId": 35826, "structureId": 1045000000004, "systemId": 30004756, "security": "null", "rigTypeIds": [43718], "taxE4": 150 },
+    "raitaru": { "label": "0-HDC8 - Fixture Raitaru", "structureTypeId": 35825, "structureId": 1045000000005, "systemId": 30004756, "security": "null", "rigTypeIds": [37154, 37162], "taxE4": 200 }
+  },
+  "slotSkills": { "manufacturing": [3387, 24625], "science": [3406, 24624], "reactions": [45748, 45749] },
+  "otherSkills": [
+    3380, 3388, 3402, 3403, 3409, 45746,
+    3395, 3396, 3397, 3398, 22242, 25538, 81896,
+    11433, 11441, 11442, 11443, 11444, 11445, 11446, 11447, 11448, 11449, 11450, 11451, 11452, 11453, 11454, 11455, 11529, 52307, 81050,
+    21790, 21791, 23087, 23121, 52308, 55025
+  ],
+  "skillSets": {
+    "all5": { "others": 5, "levels": {} },
+    "small": { "others": 4, "levels": { "3388": 3 } },
+    "inventor": { "others": 4, "levels": { "3380": 5 } }
+  },
+  "builds": {
+    "avatar": {
+      "targets": [{ "typeId": 11567, "quantity": 1 }],
+      "manufacturing": "sotiyo", "reactions": "tatara", "longestJobS": 259200,
+      "pilotGroups": [
+        { "count": 4, "skills": "all5", "slotLevels": { "3387": 5, "24625": 2, "45748": 4 }, "slots": { "manufacturing": 8, "science": 1, "reactions": 5 } },
+        { "count": 18, "skills": "all5", "slotLevels": {}, "slots": { "manufacturing": 1, "science": 1, "reactions": 1 } }
+      ]
+    },
+    "revelation": {
+      "targets": [{ "typeId": 19720, "quantity": 1 }],
+      "manufacturing": "azbel", "reactions": "tatara", "longestJobS": 2592000,
+      "pilotGroups": [{ "count": 3, "skills": "all5", "slotLevels": {}, "slots": { "manufacturing": 1, "science": 1, "reactions": 1 } }]
+    },
+    "ishtar": {
+      "targets": [{ "typeId": 12005, "quantity": 1 }],
+      "manufacturing": "raitaru", "reactions": "tatara", "longestJobS": 604800,
+      "invention": { "science1": 4, "science2": 4, "encryption": 4 },
+      "pilotGroups": [{ "count": 1, "skills": "inventor", "slotLevels": { "3387": 2, "3406": 1, "45748": 1 }, "slots": { "manufacturing": 3, "science": 2, "reactions": 2 } }]
+    },
+    "rifter": {
+      "targets": [{ "typeId": 587, "quantity": 40 }],
+      "manufacturing": "raitaru", "longestJobS": 2592000,
+      "stock": [{ "typeId": 34, "quantity": 100000 }, { "typeId": 36, "quantity": 12345 }],
+      "pilotGroups": [{ "count": 1, "skills": "small", "slotLevels": {}, "slots": { "manufacturing": 1, "science": 1, "reactions": 1 } }]
+    },
+    "fermionic": {
+      "targets": [{ "typeId": 17317, "quantity": 20000 }],
+      "reactions": "tatara", "longestJobS": 432000,
+      "buy": ["4247:1", "4312:1"],
+      "pilotGroups": [{ "count": 2, "skills": "all5", "slotLevels": {}, "slots": { "manufacturing": 1, "science": 1, "reactions": 1 } }],
+      "byHand": {
+        "why": [
+          "One run is 10,800 s x 0.80 (Reactions V) x 0.75 (Tatara) = 6,480 s, so 5 days (432,000 s) hold 66 runs.",
+          "20,000 condensates are 100 runs of 200, one job of 66 runs (427,680 s) and one of 34 (220,320 s).",
+          "Each run takes 100 of four materials: 10,000 each, 50 runs of 200, one job of 324,000 s for each material.",
+          "Two pilots with one reaction slot each run the four materials in two rounds, then the two condensate jobs side by side."
+        ],
+        "perRunSeconds": 6480,
+        "rounds": [
+          [{ "typeId": 16663, "runs": 50, "start": 0, "end": 324000 }, { "typeId": 16668, "runs": 50, "start": 0, "end": 324000 }],
+          [{ "typeId": 17769, "runs": 50, "start": 324000, "end": 648000 }, { "typeId": 17960, "runs": 50, "start": 324000, "end": 648000 }],
+          [{ "typeId": 17317, "runs": 66, "start": 648000, "end": 1075680 }, { "typeId": 17317, "runs": 34, "start": 648000, "end": 868320 }]
+        ],
+        "end": 1075680, "jobs": 6
+      }
+    }
+  }
+}

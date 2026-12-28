@@ -1,0 +1,3 @@
+/* The page shell, not part of the design port: the plugin gets no host CSS, so the pane fills the page and [hidden] wins over the board's display rules. */
+html,body{height:100%;margin:0;background:var(--map-window,#030507)}
+[hidden]{display:none !important}

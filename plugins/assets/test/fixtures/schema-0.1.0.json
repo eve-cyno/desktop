@@ -1,0 +1,392 @@
+{
+ "_header": "The Assets store schema v1-v5 exactly as git tag desktop-v0.1.0 ships it (plugins/assets/src/store/schema.ts, migrations()). Extracted once; never edited. Used by migrate-010.test.ts to build a 0.1.0-shaped store.",
+ "migrations": [
+  {
+   "version": 1,
+   "statements": [
+    "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    "CREATE TABLE price_book (id INTEGER PRIMARY KEY CHECK (id = 1), source TEXT NOT NULL, fetched_at INTEGER, data_as_of INTEGER,\n  etag TEXT, entries INTEGER NOT NULL DEFAULT 0, next_due_at INTEGER NOT NULL, last_try_at INTEGER, error_code TEXT, fails INTEGER NOT NULL DEFAULT 0)",
+    "CREATE TABLE price (type_id INTEGER PRIMARY KEY, average REAL, adjusted REAL)",
+    "CREATE TABLE custom_price (type_id INTEGER NOT NULL, variant TEXT NOT NULL CHECK (variant IN ('item','copy')),\n  isk REAL NOT NULL CHECK (isk >= 0), set_at INTEGER NOT NULL, PRIMARY KEY (type_id, variant))",
+    "CREATE TABLE place_name (location_id INTEGER PRIMARY KEY, name TEXT NOT NULL, system_id INTEGER, set_at INTEGER NOT NULL)",
+    "CREATE TABLE saved_filter (id INTEGER PRIMARY KEY, view TEXT NOT NULL, name TEXT NOT NULL, spec TEXT NOT NULL, updated_at INTEGER NOT NULL, UNIQUE (view, name))",
+    "CREATE TABLE saved_scope (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, updated_at INTEGER NOT NULL)",
+    "CREATE TABLE ui_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    "CREATE TABLE sync_state (owner_char_id INTEGER NOT NULL, kind TEXT NOT NULL, subject_id INTEGER NOT NULL,\n  state TEXT NOT NULL,\n  next_due_at INTEGER NOT NULL, last_ok_at INTEGER, last_try_at INTEGER, data_as_of INTEGER, etag TEXT, pages INTEGER,\n  cursor INTEGER, error_code TEXT, error_note TEXT, fails INTEGER NOT NULL DEFAULT 0,\n  PRIMARY KEY (owner_char_id, kind, subject_id)) STRICT",
+    "CREATE TABLE asset (owner_char_id INTEGER NOT NULL, holder_kind TEXT NOT NULL, holder_id INTEGER NOT NULL, item_id INTEGER NOT NULL,\n  type_id INTEGER NOT NULL, quantity INTEGER NOT NULL, location_id INTEGER NOT NULL, location_type TEXT NOT NULL, location_flag TEXT NOT NULL,\n  is_singleton INTEGER NOT NULL, is_copy INTEGER NOT NULL DEFAULT 0,\n  parent_item_id INTEGER, root_id INTEGER NOT NULL, root_type TEXT NOT NULL, depth INTEGER NOT NULL,\n  PRIMARY KEY (owner_char_id, holder_id, item_id)) STRICT",
+    "CREATE INDEX asset_type ON asset (type_id)",
+    "CREATE INDEX asset_root ON asset (root_id)",
+    "CREATE INDEX asset_parent ON asset (holder_id, parent_item_id)",
+    "CREATE TABLE asset_stage (owner_char_id INTEGER NOT NULL, run_id INTEGER NOT NULL, holder_kind TEXT NOT NULL, holder_id INTEGER NOT NULL,\n  item_id INTEGER NOT NULL, type_id INTEGER NOT NULL, quantity INTEGER NOT NULL, location_id INTEGER NOT NULL, location_type TEXT NOT NULL,\n  location_flag TEXT NOT NULL, is_singleton INTEGER NOT NULL, is_copy INTEGER NOT NULL DEFAULT 0,\n  PRIMARY KEY (owner_char_id, run_id, holder_id, item_id)) STRICT",
+    "CREATE INDEX asset_stage_loc ON asset_stage (owner_char_id, run_id, holder_id, location_id)",
+    "CREATE TABLE item_name (owner_char_id INTEGER NOT NULL, holder_id INTEGER NOT NULL, item_id INTEGER NOT NULL, name TEXT,\n  fetched_at INTEGER NOT NULL, PRIMARY KEY (owner_char_id, holder_id, item_id)) STRICT",
+    "CREATE TABLE structure (owner_char_id INTEGER NOT NULL, structure_id INTEGER NOT NULL,\n  state TEXT NOT NULL CHECK (state IN ('ok','forbidden','gone','error')), name TEXT, system_id INTEGER, type_id INTEGER,\n  fetched_at INTEGER NOT NULL, retry_at INTEGER NOT NULL, PRIMARY KEY (owner_char_id, structure_id)) STRICT",
+    "CREATE INDEX structure_sid ON structure (structure_id)",
+    "CREATE TABLE entity_name (owner_char_id INTEGER NOT NULL, entity_id INTEGER NOT NULL, category TEXT NOT NULL, name TEXT NOT NULL,\n  fetched_at INTEGER NOT NULL, PRIMARY KEY (owner_char_id, entity_id)) STRICT",
+    "CREATE TABLE node_total (owner_char_id INTEGER NOT NULL, holder_id INTEGER NOT NULL, node_kind TEXT NOT NULL CHECK (node_kind IN ('root','item')),\n  node_id INTEGER NOT NULL, items INTEGER NOT NULL, value_isk REAL NOT NULL, unpriced INTEGER NOT NULL, volume_m3 REAL NOT NULL,\n  price_as_of INTEGER, PRIMARY KEY (owner_char_id, holder_id, node_kind, node_id)) STRICT",
+    "CREATE TABLE wallet (owner_char_id INTEGER NOT NULL, holder_id INTEGER NOT NULL, division INTEGER NOT NULL, balance REAL NOT NULL,\n  as_of INTEGER NOT NULL, PRIMARY KEY (owner_char_id, holder_id, division)) STRICT",
+    "CREATE TABLE journal (owner_char_id INTEGER NOT NULL, holder_id INTEGER NOT NULL, division INTEGER NOT NULL, id INTEGER NOT NULL,\n  at INTEGER NOT NULL, ref_type TEXT NOT NULL, amount REAL, balance REAL, description TEXT, reason TEXT, context_id INTEGER,\n  context_type TEXT, first_party_id INTEGER, second_party_id INTEGER, tax REAL, tax_receiver_id INTEGER,\n  PRIMARY KEY (owner_char_id, holder_id, division, id)) STRICT",
+    "CREATE INDEX journal_at ON journal (at)",
+    "CREATE TABLE txn (owner_char_id INTEGER NOT NULL, holder_id INTEGER NOT NULL, division INTEGER NOT NULL, id INTEGER NOT NULL,\n  at INTEGER NOT NULL, type_id INTEGER NOT NULL, quantity INTEGER NOT NULL, unit_price REAL NOT NULL, client_id INTEGER,\n  location_id INTEGER, is_buy INTEGER NOT NULL, is_personal INTEGER, journal_ref_id INTEGER,\n  PRIMARY KEY (owner_char_id, holder_id, division, id)) STRICT",
+    "CREATE INDEX txn_at ON txn (at)",
+    "CREATE TABLE market_order (owner_char_id INTEGER NOT NULL, holder_id INTEGER NOT NULL, order_id INTEGER NOT NULL, type_id INTEGER NOT NULL,\n  location_id INTEGER NOT NULL, region_id INTEGER, price REAL NOT NULL, is_buy INTEGER NOT NULL, volume_remain INTEGER NOT NULL,\n  volume_total INTEGER NOT NULL, min_volume INTEGER, order_range TEXT, duration INTEGER, issued_at INTEGER, escrow REAL,\n  state TEXT NOT NULL, first_seen_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL, PRIMARY KEY (owner_char_id, holder_id, order_id)) STRICT",
+    "CREATE INDEX market_order_state ON market_order (state)",
+    "CREATE TABLE industry_job (owner_char_id INTEGER NOT NULL, holder_id INTEGER NOT NULL, job_id INTEGER NOT NULL, activity_id INTEGER NOT NULL,\n  status TEXT NOT NULL, blueprint_id INTEGER, blueprint_type_id INTEGER, blueprint_location_id INTEGER, output_location_id INTEGER,\n  facility_id INTEGER, station_id INTEGER, installer_id INTEGER, runs INTEGER, licensed_runs INTEGER, product_type_id INTEGER,\n  cost REAL, probability REAL, start_at INTEGER, end_at INTEGER, pause_at INTEGER, completed_at INTEGER, successful_runs INTEGER,\n  PRIMARY KEY (owner_char_id, holder_id, job_id)) STRICT",
+    "CREATE INDEX industry_job_status ON industry_job (status)",
+    "CREATE TABLE contract (owner_char_id INTEGER NOT NULL, holder_id INTEGER NOT NULL, contract_id INTEGER NOT NULL, contract_type TEXT NOT NULL,\n  status TEXT NOT NULL, availability TEXT, issuer_id INTEGER, issuer_corporation_id INTEGER, assignee_id INTEGER, acceptor_id INTEGER,\n  for_corporation INTEGER, issued_at INTEGER, expires_at INTEGER, accepted_at INTEGER, completed_at INTEGER, price REAL, reward REAL,\n  collateral REAL, buyout REAL, volume REAL, title TEXT, start_location_id INTEGER, end_location_id INTEGER, days_to_complete INTEGER,\n  items_state TEXT NOT NULL DEFAULT 'none', PRIMARY KEY (owner_char_id, holder_id, contract_id)) STRICT",
+    "CREATE INDEX contract_status ON contract (status)",
+    "CREATE TABLE value_point (owner_char_id INTEGER NOT NULL, holder_kind TEXT NOT NULL, holder_id INTEGER NOT NULL, taken_at INTEGER NOT NULL,\n  tier TEXT NOT NULL CHECK (tier IN ('hour','day')), items_isk REAL NOT NULL, wallet_isk REAL NOT NULL, sell_orders_isk REAL NOT NULL,\n  escrow_isk REAL NOT NULL, contracts_isk REAL NOT NULL, items INTEGER NOT NULL, priced INTEGER NOT NULL, price_as_of INTEGER,\n  PRIMARY KEY (owner_char_id, holder_id, taken_at)) STRICT",
+    "CREATE INDEX value_point_at ON value_point (taken_at)",
+    "CREATE TABLE owner_ref (owner_char_id INTEGER NOT NULL, ref TEXT NOT NULL, holder_kind TEXT NOT NULL, holder_id INTEGER NOT NULL,\n  PRIMARY KEY (owner_char_id, ref, holder_kind, holder_id)) STRICT"
+   ],
+   "owned": [
+    {
+     "table": "sync_state",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "asset",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "asset_stage",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "item_name",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "structure",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "entity_name",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "node_total",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "wallet",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "journal",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "txn",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "market_order",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "industry_job",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "contract",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "value_point",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "owner_ref",
+     "column": "owner_char_id"
+    }
+   ]
+  },
+  {
+   "version": 2,
+   "statements": [
+    "ALTER TABLE market_order ADD COLUMN is_corporation INTEGER NOT NULL DEFAULT 0"
+   ],
+   "owned": [
+    {
+     "table": "sync_state",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "asset",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "asset_stage",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "item_name",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "structure",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "entity_name",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "node_total",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "wallet",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "journal",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "txn",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "market_order",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "industry_job",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "contract",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "value_point",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "owner_ref",
+     "column": "owner_char_id"
+    }
+   ]
+  },
+  {
+   "version": 3,
+   "statements": [
+    "ALTER TABLE value_point ADD COLUMN sell_items INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE value_point ADD COLUMN sell_priced INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE value_point ADD COLUMN null_lines INTEGER NOT NULL DEFAULT 0"
+   ],
+   "owned": [
+    {
+     "table": "sync_state",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "asset",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "asset_stage",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "item_name",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "structure",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "entity_name",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "node_total",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "wallet",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "journal",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "txn",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "market_order",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "industry_job",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "contract",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "value_point",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "owner_ref",
+     "column": "owner_char_id"
+    }
+   ]
+  },
+  {
+   "version": 4,
+   "statements": [
+    "CREATE TABLE price_stage (type_id INTEGER PRIMARY KEY, average REAL, adjusted REAL)"
+   ],
+   "owned": [
+    {
+     "table": "sync_state",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "asset",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "asset_stage",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "item_name",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "structure",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "entity_name",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "node_total",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "wallet",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "journal",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "txn",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "market_order",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "industry_job",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "contract",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "value_point",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "owner_ref",
+     "column": "owner_char_id"
+    }
+   ]
+  },
+  {
+   "version": 5,
+   "statements": [
+    "CREATE TABLE contract_item (owner_char_id INTEGER NOT NULL, holder_id INTEGER NOT NULL, contract_id INTEGER NOT NULL, record_id INTEGER NOT NULL,\n  type_id INTEGER NOT NULL, quantity INTEGER NOT NULL, raw_quantity INTEGER, is_included INTEGER NOT NULL, is_singleton INTEGER,\n  PRIMARY KEY (owner_char_id, holder_id, contract_id, record_id)) STRICT",
+    "CREATE INDEX contract_item_cid ON contract_item (contract_id)",
+    "ALTER TABLE contract ADD COLUMN items_tried_at INTEGER",
+    "ALTER TABLE contract ADD COLUMN items_retry_at INTEGER",
+    "ALTER TABLE contract ADD COLUMN items_note TEXT",
+    "ALTER TABLE value_point ADD COLUMN contract_items INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE value_point ADD COLUMN contract_priced INTEGER NOT NULL DEFAULT 0",
+    "CREATE TABLE stockpile (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, multiplier REAL NOT NULL DEFAULT 1, near_pct INTEGER NOT NULL DEFAULT 80,\n  places TEXT NOT NULL, count_jobs INTEGER NOT NULL DEFAULT 1, count_sell_orders INTEGER NOT NULL DEFAULT 0, count_buy_orders INTEGER NOT NULL DEFAULT 0,\n  updated_at INTEGER NOT NULL)",
+    "CREATE TABLE stockpile_item (stockpile_id INTEGER NOT NULL, type_id INTEGER NOT NULL, target INTEGER NOT NULL CHECK (target >= 0),\n  PRIMARY KEY (stockpile_id, type_id))"
+   ],
+   "owned": [
+    {
+     "table": "sync_state",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "asset",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "asset_stage",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "item_name",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "structure",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "entity_name",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "node_total",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "wallet",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "journal",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "txn",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "market_order",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "industry_job",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "contract",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "contract_item",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "value_point",
+     "column": "owner_char_id"
+    },
+    {
+     "table": "owner_ref",
+     "column": "owner_char_id"
+    }
+   ]
+  }
+ ]
+}

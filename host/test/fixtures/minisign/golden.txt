@@ -1,0 +1,4 @@
+EVE-Cyno golden minisign fixture.
+Signed once by the reference minisign tool (0.12) with a throwaway key whose secret was deleted right after; only this text, its
+signature and the public key are kept. The TypeScript verifier must accept it (MS-golden) and refuse it after any change.
+More than two BLAKE2b blocks of input, with UTF-8: zażółć gęślą jaźń, ÆØÅ, 日本語.

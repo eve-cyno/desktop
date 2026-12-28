@@ -1,0 +1,8 @@
+{
+  "id": "dev.evecyno.typeicons",
+  "name": "Fixture type icons",
+  "version": "0.0.1",
+  "engines": { "eve-cyno-api": "^1.34" },
+  "main": "index.html",
+  "permissions": { "characters": "none" }
+}

@@ -1,0 +1,503 @@
+<!-- source: claude-design-artifact design-system version 1794682686-c858 project/eve-cyno/project/board-intel-p2.html sha256 73dccc421db054eb191449dc58ad309a7ba322a15afe08f5bde19d2078aebc03 -->
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.intel, the P2 views of the Intel page (Gate camps, Route danger, Roam targets). Round R3.9 P2, Task B1. All alliances, pilots, ages and numbers are sample data; the alliance names are made up ("Example Alliance One" and so on).
+Builds on plugin-intel.html: its plugin CSS is copied below unchanged (port it once, from plugin-intel.html); the block "P2 views CSS" is new and is ported byte for byte. Both read only --in-* theme variables (plugins get no host CSS); the theme variables are those of plugin-intel.html.
+Page: a tab bar (.in-views) sits on top of .in-root. Tabs: Feed (the page of plugin-intel.html, unchanged under the tab bar), Gate camps, Route danger, Roam targets. The app starts on Feed with the three views closed and the three "Show on map" switches off, every time.
+A view fetches only while its tab is open or its map switch is on. Each view: a tools row or a form, an optional banner, a list head, the list (it takes the free height and scrolls), the footer.
+Gate camps: one row per gate with a counted kill in the last 2 hours, sorted by jumps from the online characters and the home systems (no origins: by state). The row is one button (aria-expanded): jumps, state word, system with its security and "gate to X", ship kills and pods, the attackers, the age of the last kill.
+  An open row shows the gate's sentence (rowText, exact copy of the plan's "Answer wording", the same as the data tool's get_gate_camps) and the 28-day profile sentence (profileText).
+  States of the view (data-state on .in-view-body): loading, ready, empty, newer (a format major this build does not know: no numbers), not_published, unavailable (no kept copy). A kept copy the host could not refresh (stale: true) keeps the list and adds the stale banner.
+Route danger: form (From, To, Use my jump bridges, Avoid camped systems, Check route), then a head sentence naming the worst hop, then one row per hop: index, from > to, the worse of the leaving and the arriving gate as a state word, the ship kills and pods of the system arrived in (last 60 min).
+  The worst hop (rank, then ship kills) has data-worst="1" and shows its gate's sentence under the row. A jump bridge hop (the Map flags legs[i+1].bridge) has data-bridge="1", no gate state, and says "jump bridge, no gate".
+  Route not found: a message instead of the rows. Avoid list over 256 systems: the 256 worst are avoided and the cut banner says how many were left out.
+  Out of date (the gates snapshot is more than 2 hours old; data-state="out_of_date"): the head (.in-route-head, id="in-route-head") holds "Gate camp data is out of date (last update {N} h ago)." in place of the head sentence, so the view is never blank (a blank view reads as a safe route); no list head, no hop rows (the list is empty), nothing drawn, no cut banner. The footer is line 1 with the date before each time and no "({N} min ago)", then the credit.
+  Avoid camped systems is disabled while out of date (the user's check stays as it was), with aria-describedby="in-route-head" and title set to the same sentence, so it never sends an empty avoid list.
+Roam targets (reworked 2026-11-14, rule "no invented numbers"): form (Start system; Jumps, any whole number from 1, no upper limit, empty on the first run; Security: High-sec, Low-sec, Null-sec, the last choice remembered in plugin storage, all three on the first run),
+  then a count line (.in-route-head, reused, data-t="roam-count", role="status": "{N} system{s} within {J} jump{s} of {Start} in the checked bands; kills and jumps of the last ESI hour."; a refresh that leaves the text unchanged keeps the node, so it is not announced again), then EVERY system within the jumps in the checked bands (no top-N, no score, no reason sentence).
+  Columns: System, Sec, Away (gates from the start), NPC kills, Ship+pod kills, Jumps (the last three: the latest ESI hour). Default sort: NPC kills descending, then Away ascending, then system id. Every column head is a sort button (.in-hc in a role="columnheader" cell); exactly one
+  cell carries aria-sort (ascending or descending) and shows the arrow. A click on another column sorts by it in its first direction (System, Sec, Away: ascending; NPC kills, Ship+pod kills, Jumps: descending); a click on the active column flips it. Ties always fall back to the
+  default order. The bands, the jumps and the sort are remembered (plugin storage); the first run has all three bands, Jumps empty and the default sort. The list is a role="table" ul (aria-label "Roam targets"); its head row is the first li and stays on top while the list scrolls (sticky); rows are role="row" with role="cell" cells; the grid div inside a data row is role="none".
+  A long system name stays on one line with an ellipsis and carries its full name in title (as .in-sys does elsewhere on the board); the "Ship+pod kills" head breaks after "+" (<wbr>), so at 480 px it wraps to three lines instead of overflowing into Jumps.
+  All rows are in the DOM (no virtualisation: find-in-page and screen readers see every row); rows use content-visibility:auto so only the rows on screen are laid out and painted. A redraw keeps the list's scroll position and the focused sort button.
+  Systems with a gate in a state checked under "Leave out systems with" are left out, and an info banner names those states (no banner when none is checked). Jumps empty, not a whole number or below 1: state bad_jumps, the input gets aria-invalid="true" and aria-describedby="in-roam-msg" (the id of the .in-msg), nothing is listed, no footer. Empty: nothing in the checked bands; no band checked: the same empty state with its own sentence and no footer, like bad_jumps. Hour not collected: says so, lists nothing.
+  Old gates snapshot (over 10 min): a stale banner with the age sentence before the left-out banner. Out of date (over 2 h): the out-of-date sentence replaces the left-out banner and no system is left out (the hour file is current, the camps are not); the footer is the dated line 1 and both credits.
+Footer (.in-foot), on every view, lines in this order (exact copy of "Answer wording", footer): 1 "Kills up to {HH:MM} UTC ({N} min ago); snapshot {HH:MM} UTC." plus " The killmail feed may be behind." (in .in-behind) when the newest killmail is more than 15 min older than the snapshot;
+  2 "zKillboard published kills a median of {d} min after they happened (last 24 hours)." only when delay_p50_s is not null; 3 "Only kills that reached zKillboard count; a camp that kills nothing is invisible."; 4 the file's own credit (.in-attr). Roam targets adds the ESI hour line first and its file's credit. The empty answer keeps lines 1 and 4 only.
+Show on map: one switch per view (role="switch", aria-checked), off by default. Camps: one info marker per system (sub-layer camps). Route: the route with hop markers (sub-layer danger). Roam: heat per listed system, value = its NPC kills (sub-layer roam, legend "Roam targets: NPC kills, last ESI hour"). Map missing or off: the switch is disabled and the info banner says why; the list keeps working.
+  Roam and the Map's limits (Map README, service evecyno.map 1.2.0, setLayer: "at most 256 items", "ids (at most 2000)", a call at most 256 KiB; areas drawn "in one of five steps"): systems with the same NPC kills share one area item (scope system, no label, no text), split into items of at most 2000 ids.
+  The items go in the default order (highest NPC kills first). Up to 256 items every listed system is drawn. Past 256 items (ruling of 2026-11-14: the cap is the Map's contract) the first 256 items are sent and the rest are not: the cut banner (data-state="cut") says "The map draws {d} of {N} systems; the {m} with the fewest NPC kills are not drawn (the Map takes at most 256 heat areas). The list has them all." The list itself is never cut.
+  No marker fallback (ruling Q3, 2026-11-14): Roam draws heat areas only, never info markers.
+Text from the data files (system names, alliance names) is hostile input: set with textContent, never HTML.
+Classes added (in-*): in-views in-view in-view-body in-switch in-switch-track in-banner in-head in-camp-main in-jumps in-state in-where in-gate in-sec in-camp-kills in-camp-pods in-attackers in-camp-more in-camp-text in-camp-profile in-foot in-foot-line in-behind in-form in-field in-field-fit in-checks in-check in-route-head in-hop in-rank in-hop-way in-bridge in-hop-sys in-roam in-hc
+Classes reused from plugin-intel.html: in-root in-sprite in-ico in-band in-band-item in-lab in-val in-sub in-tools in-select in-open in-feed in-row in-row-main in-age in-count in-sys in-ships in-tags in-tag in-chan in-chev in-msg in-paste in-paste-row in-input in-btn in-note in-attr
+data-t hooks (tests select these): views view-feed view-camps view-route view-roam route-form roam-form camps camps-origins camps-states camps-map camps-banner camps-row camps-text camps-profile camps-state route route-from route-to route-bridges route-avoid route-avoid-states route-go route-map route-banner route-head route-hop route-text route-state roam roam-start roam-jumps roam-sec roam-avoid-states roam-go roam-map roam-banner roam-count roam-sort roam-row roam-state foot foot-hour foot-age foot-delay foot-caveat foot-credit
+data-state values: on .in-view-body loading ready empty newer not_published unavailable not_found idle not_collected out_of_date bad_jumps; on .in-state likely_camp fight gank kills none; on .in-banner info stale cut (cut on camps-banner, route-banner and roam-banner)
+Other data attributes: data-sec (high low null) on .in-sec, data-open (1 0), data-worst (1), data-bridge (1), data-scheme (dark light), data-key (name sec away npc kills jumps) on the roam-sort buttons, data-num (no value) on the numeric roam cells and their column heads
+Other attributes: value (fight likely_camp gank kills) on each state checkbox of camps-states, route-avoid-states and roam-avoid-states; disabled on the route-avoid-states checkboxes while route-avoid is unchecked or disabled
+Other attributes, Route danger out of date only: id="in-route-head" on .in-route-head; disabled, aria-describedby="in-route-head" and title (the out-of-date sentence) on the route-avoid checkbox; aria-describedby="in-route-head" on the route-avoid-states group
+Roam targets rework, 2026-11-14 (every change against version 1794653095-35be):
+  Removed: the "#" rank column and its .in-rank cell in Roam rows (.in-rank stays for Route hops); class in-reason with its rules ".in-reason{...}" and, in the 480 px query, ".in-reason{grid-column:2/-1;grid-row:2}"; max="15" and the default value="5" on roam-jumps; the null-only default of the band checkboxes; aria-hidden="true" on the Roam list head; the "Roam reason" sentence.
+  Changed: Roam list head from a div before the list to the list's first li (li.in-roam.in-head, role="row"); ".in-roam" grid columns (24px minmax(0,1fr) 44px 48px minmax(0,2fr) to minmax(0,1fr) 44px 48px 76px 76px 64px; at 480 px 24px minmax(0,1fr) 40px 40px to minmax(0,1fr) 36px 40px 52px 52px 52px); copy of the idle, empty and not-collected messages.
+  Added: hooks roam-count (the count line, a reused .in-route-head p) and roam-sort (the six head buttons); class in-hc; data-state bad_jumps; attributes novalidate on roam-form, step="1" on roam-jumps, aria-invalid="true" and aria-describedby="in-roam-msg" on roam-jumps and id="in-roam-msg" on the .in-msg (bad_jumps only), role="status" on roam-count, role="none" on the div.in-roam of each roam-row, title (the system name) on the roam .in-sys cell, <wbr> after "Ship+" in its head, role="table" and aria-label="Roam targets" on the Roam ul.in-feed, role="row" on the head li and each roam-row li, role="columnheader" on the head cells, aria-sort on the active one, role="cell" on the row cells, data-num, data-key;
+  the sprite symbol in-i-down; CSS rules ".in-feed>.in-head", ".in-feed[role='table']>.in-row", ".in-roam>[data-num]", ".in-hc", ".in-hc:hover", ".in-hc .in-ico", the two aria-sort rules and the aria-sort ascending rotation, ".in-input[aria-invalid='true']", the two rules that show a dim arrow on :hover and :focus-visible of an inactive head (pointing its first direction), and in the 480 px query ".in-roam.in-head"; banner copy for the area cut (existing .in-banner state cut).
+Task 24c, 2026-11-14 (plan amendment "Safety: no silent cuts, states as a set, derived thresholds", sections 1, 4, 5 and 7; every change against version 1794666058-16de). Frames 1-37 keep their numbers; frames 38-50 are new (part "State pickers and trimmed snapshots").
+  State pickers: three groups of four checkboxes built like the Roam bands (div[role="group"] with an aria-label, span.in-lab, span.in-checks, label.in-check > input[type="checkbox"]), in this order and with these labels: Fight, Likely camp, Gank pattern, Kills. Each input carries value="{state}".
+    {labels}, wherever it appears: the checked labels in picker order, joined by ", " (Fight, Likely camp, Gank pattern, Kills).
+    Each set is remembered in plugin storage (keys camps-states, route-avoid-states, roam-avoid-states: a JSON array of state names; unknown names are dropped; missing, unreadable or not an array gives the default; [] is a valid choice) and saved on each change.
+  Gate camps, data-t="camps-states": a second .in-tools row under the origins row; lab "Show", aria-label "States to show"; default all four (frame 38). The list and the camps markers show only the checked states (frame 39).
+    None checked: data-state="empty" with "No gates listed" / "No state is checked.", no footer, nothing drawn (frame 40).
+    Checked states hold no gate while other states have kills: data-state="empty" with "No gates listed" / "No gate is in the checked states ({labels}); {N} gate{s} had kills in the last 2 hours in other states. Check those states to list them. That is not proof of safety: only kills that reached zKillboard count.", then footer line 1 and the credit (frame 41; the desktop form of the tool's states sentence).
+      With one label checked it reads "the checked state ({label})" (frame 41: "the checked state (Gank pattern)"). {N} counts the gates in the file; when the file is trimmed and Kills is unchecked, {N} is that count plus trimmed_gates, or "{N} or more" when the file says trimmed without counts ("4 or more gates had kills ...").
+  Route danger, data-t="route-avoid-states": an .in-field.in-field-fit right after Avoid camped systems; lab "Count as camped", aria-label "States that count as camped"; default all but Kills (frame 44). These are the states whose systems Avoid camped systems avoids.
+    Its checkboxes are disabled while Avoid camped systems is unchecked (frame 45) or disabled (out of date, frame 20); their checks stay as they were. Out of date, the group also gets aria-describedby="in-route-head".
+    Hop rows always show every state: no show picker, because a hidden kill on a hop reads as safe.
+  Roam targets, data-t="roam-avoid-states": an .in-field.in-field-fit after Security; lab "Leave out systems with", aria-label "Leave out systems with a gate in these states"; default all but Kills (frame 47). A system with a gate in a checked state is left out.
+    The left-out banner (roam-banner, info) reads "Left out: systems with a gate in these states: {labels}." ({labels}: the checked labels in picker order, joined by ", "; frames 47, 48). No banner when none is checked (frame 49). Out of date: unchanged (the out-of-date banner, nothing left out).
+  Trimmed snapshot (intel-gates-now trimmed: true), banners data-state="cut":
+    Gate camps, camps-banner (cut is new on this view), after the stale banner: "{T} more gate{s} with kills only, anywhere in New Eden, not listed: the collector trimmed the snapshot to keep it small." (T = trimmed_gates; frame 42), or without counts "More gates with kills only, anywhere in New Eden, may be missing: the collector trimmed the snapshot to keep it small." (frame 43). Not shown when trimmed_gates is 0, nor while Kills is unchecked (the trimmer drops only gates in state kills, so nothing checked is missing).
+    Route danger, route-banner, before the avoid cut banner, not when out of date: "The collector trimmed this snapshot to keep it small: {T} gate{s} with kills only and {S} system{s} with the oldest kills are not listed; a hop may read No gate kills or none for them." (a zero part left out; frame 46), without counts "The collector trimmed this snapshot to keep it small: some gates with kills only or systems are not listed; a hop may read No gate kills or none for them."
+      No banner when trimmed is true and both counts are 0 (joining two empty parts would print "...small:  are not listed").
+    Roam targets, roam-banner, after the left-out banner and before the area cut banner, only when Kills is in roam-avoid-states (frame 50): "The collector trimmed the snapshot to keep it small: {T} more gate{s} with kills only {is|are} not in it, so systems with those gates may still be listed." (T = trimmed_gates; T = 1: "1 more gate with kills only is not in it, so a system with that gate may still be listed."),
+      without counts "The collector trimmed the snapshot to keep it small: some gates with kills only are not in it, so systems with those gates may still be listed." Not shown when trimmed_gates is 0.
+  Copy in the sample data: the fight sentence on the likely-camp row ("Also a fight pattern in the last 60 min: 1 structure kill."; frames 4, 18 and others); three alliances named and "2 more alliances" on the fight row (sentence: "..., 2 more alliances and attackers in no alliance (1)."; attackers column: "..., 2 more alliances, no alliance (1)");
+    the profile sentence "Ship kills on {kill_days} of the last {history_days} days, busiest {HH}:00-{HH+1}:00 UTC ({hour_max} of {ship_kills})." (kill_days counts days with at least one ship kill; hours[] counts ship kills; {ship_kills} is the profile row's ship_kills; hour 23 reads "23:00-00:00 UTC"; when two or more hours share the maximum there is no busiest part and the sentence ends after "days.", e.g. "Ship kills on 12 of the last 28 days."; a gate missing from an untrimmed profile reads "No ship kills in the {history_days}-day profile up to {window_end} UTC." ({window_end} is the profile file's window_end as YYYY-MM-DD HH:MM; kills newer than the profile, or none in its window), frame 5) and its fallback for a file without kill_days, "{ship_kills} ship kill{s} in the last {history_days} days." (frame 39); the trimmed-profile sentence "No profile for this gate: the profile was trimmed to keep it small." (frame 42).
+  Changed: the Roam empty sentence ends "or every system there has a gate in a left-out state." (was "has a likely camp or a fight on a gate", false once the set is the user's); the Roam left-out banner copy (above); frames 17, 19, 20, 24 and 27 are taller (the forms wrap to a second line).
+  Added: hooks camps-states, route-avoid-states, roam-avoid-states; attribute value on the state checkboxes; disabled on the route-avoid-states checkboxes; aria-describedby="in-route-head" on the route-avoid-states group (out of date only); data-state cut on camps-banner. No new class, CSS rule or sprite symbol.
+States revision, 2026-11-14 (from the prod data and design review C1-C3, M1-M3, Q4; every change against version 1794666904-6600):
+  Removed: the state possible_camp everywhere: its checkbox in camps-states, route-avoid-states and roam-avoid-states, its state word "Possible camp", its data-state and value, and the selector .in-state[data-state="possible_camp"] (the rule is now .in-state[data-state="gank"]{color:var(--in-warn)}); the burst-fight sentence ("a burst of ship kills, up to {a} attackers on one killmail").
+  The camp states: fight (1 or more structure kills on the gate in the last 60 min, a fact), likely_camp (outside null-sec: 3 or more ship kills spread over at least 30 min, or 4 or more over at least 15 min; in null-sec, security 0.0 or less: 6 or more ship kills spread over at least 45 min; no group, mutual or attacker condition), gank (the high-sec form of likely_camp, under the non-null rule), kills. An interdictor or HIC kill in null-sec stays a fact in the row text ("Interdictor or HIC seen."), never a state.
+  Defaults: Gate camps shows all four; Route "Count as camped" and Roam "Leave out systems with" are all but Kills (Fight, Likely camp, Gank pattern).
+  The extra sentence on a likely_camp or gank row with structure_kills_60m > 0: "Also a fight pattern in the last 60 min: {st} structure kill{s}." (the "60 min" reads camp_window_s / 60, the same field as {m} below).
+  The fight sentence: "... {n} ship kill{s}, {p} pod{s} and {st} structure kill{s} in the last {m} min, by ... A fight, not a camp." ({p} pods part left out when p is 0, as on other rows: "{n} ship kill{s} and {st} structure kill{s}"). {m} is camp_window_s / 60 (3600: 60), from camp_window_s in the snapshot file's gates-now, a new additive field. Sample fight row: "9 ship kills, 3 pods and 1 structure kill in the last 60 min".
+  Sample rows: NOL-M9 > 1DQ1-A (2 ship kills) is now kills ("Kills, no camp pattern."), so Route hop 2 reads "Kills, no camp pattern" and Roam keeps NOL-M9 under the default set (frames 25-37 list 20 systems, frame 32 brings back two); the likely-camp row 1DQ1-A > Y-OMTZ carries 1 structure kill; the fight row T5ZI-S > 1DQ1-A stands for a gate with a structure kill in the last 60 min (its sentence now states the structure kill, see the fight sentence above); frame 48 now checks Fight and Gank pattern, so 1DQ1-A is back.
+  Copy: the Roam trim banner has its own sentence (above, C1); the Route trim banner ends "a hop may read No gate kills or none for them." and is not shown when both counts are 0 (M3); frame 41 uses the singular "the checked state" and the trimmed count rule (M1, M2); frame 20's caption names the disabled Count as camped checkboxes (C3); frame 22 is 860 px tall (C2). No new class, hook or sprite symbol.
+Board only (not ported): classes bd-* (bd-part heads a group of frames), [data-bd-theme] blocks, the board script (it builds the markup the plugin emits).
+Keep-attached views, Task 24c step 6, 2026-11-14 (addresses a reattach of about 73k nodes and the lost scroll position; the reattach cost is measured on the real desktop (carry)):
+  All three view bodies (camps, route, roam) stay in the DOM. The inactive ones carry data-off (no value); the active one has none. A tab switch toggles the attribute only: no node is added or removed.
+  CSS: ".in-view-body[data-off]{content-visibility:hidden;flex:0 0 0}" (next to .in-view-body). The view keeps its render state; the box has no size (the body has no padding or border, min-height is already 0) and its content is out of paint, hit-testing, focus and the accessibility tree. Never display:none (it drops the layout tree).
+  The Roam view treats data-off like detached: no list rebuild while off, a refresh on return, and the scroll position is kept by the browser because the node never leaves the tree.
+  The real-desktop CDP measurement (style, layout and script deltas around one tab switch) is a carry; the headless GUI numbers are frame cadence (about 1 frame per second), not render cost. The frames show the active view only; they carry no data-off body.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intel P2 views</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===== plugin CSS of plugin-intel.html, copied unchanged (port it from there, once): reads only --in-* ===== */
+html,body{margin:0;height:100%;background:var(--in-bg)}
+.in-root{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;box-sizing:border-box;container-type:inline-size;background:var(--in-bg);color:var(--in-text);font:13px/1.4 var(--in-font-body)}
+.in-root *,.in-root *::before,.in-root *::after{box-sizing:border-box}
+.in-root button,.in-root input,.in-root select,.in-root textarea{font:inherit;color:inherit}
+.in-root button{cursor:pointer}
+.in-root :focus-visible{outline:2px solid var(--in-own);outline-offset:1px}
+.in-sprite{position:absolute;width:0;height:0}
+.in-ico{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.in-band{display:flex;flex:none;background:var(--in-surface);border-bottom:1px solid var(--in-line)}
+.in-band-item{display:flex;flex:1 1 0;flex-direction:column;gap:3px;min-width:0;padding:8px 12px;border-right:1px solid var(--in-line)}
+.in-band-item:last-child{border-right:0}
+.in-lab{font:500 11px/1.2 var(--in-font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--in-text-dim)}
+.in-val{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600}
+.in-val::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--in-dot,var(--in-text-dim))}
+.in-band-item[data-state="listening"],.in-band-item[data-state="ok"],.in-band-item[data-state="on"]{--in-dot:var(--in-ok)}
+.in-band-item[data-state="quiet"]{--in-dot:var(--in-text-muted)}
+.in-band-item[data-state="deaf"],.in-band-item[data-state="missing"],.in-band-item[data-state="problem"],.in-band-item[data-state="none"]{--in-dot:var(--in-warn)}
+.in-band-item[data-state="deaf"] .in-val,.in-band-item[data-state="missing"] .in-val,.in-band-item[data-state="problem"] .in-val{color:var(--in-warn)}
+.in-sub{font-size:12px;line-height:1.3;color:var(--in-text-muted);overflow-wrap:anywhere}
+.in-link{align-self:flex-start;padding:0;border:0;background:none;color:var(--in-own);font-size:12px;text-decoration:underline}
+.in-tools{display:flex;flex:none;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--in-line)}
+.in-select{height:28px;max-width:60%;padding:0 6px;background:var(--in-bg);border:1px solid var(--in-line);border-radius:var(--in-radius);color:var(--in-text-muted)}
+.in-open{margin-left:auto;font:400 12px/1 var(--in-font-mono);color:var(--in-text-muted);font-variant-numeric:tabular-nums}
+.in-feed{flex:1 1 0;min-height:0;margin:0;padding:0;overflow:auto;list-style:none}
+.in-row{border-bottom:1px solid var(--in-line)}
+.in-row-main{display:grid;grid-template-columns:40px 48px 104px minmax(0,1fr) 104px 112px 16px;align-items:center;gap:8px;width:100%;min-height:36px;padding:4px 12px;border:0;background:none;text-align:left}
+.in-row-main:hover{background:var(--in-raised)}
+.in-age{font:400 12px/1 var(--in-font-mono);color:var(--in-text-muted);font-variant-numeric:tabular-nums}
+.in-count{font:600 14px/1 var(--in-font-mono);font-variant-numeric:tabular-nums;color:var(--in-bad)}
+.in-row[data-kind="clear"] .in-count{color:var(--in-ok)}
+.in-row[data-kind="follow-up"] .in-count{color:var(--in-text-dim)}
+.in-row[data-kind="ambiguous"] .in-count{color:var(--in-warn)}
+.in-sys{font:600 14px/1.2 var(--in-font-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-row[data-kind="follow-up"] .in-sys{font-weight:500;color:var(--in-text-muted)}
+.in-ships{min-width:0;color:var(--in-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-tags{display:flex;justify-content:flex-end;gap:4px;min-width:0;overflow:hidden}
+.in-tag{padding:1px 5px;border:1px solid var(--in-line);border-radius:var(--in-radius);font:500 11px/1.3 var(--in-font-mono);color:var(--in-text-muted)}
+.in-chan{min-width:0;font-size:12px;color:var(--in-text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-chev{color:var(--in-text-dim);transition:transform .15s}
+.in-row[data-open="1"] .in-chev{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.in-chev{transition:none}}
+.in-line{margin:0;padding:6px 12px 8px 108px;background:var(--in-surface);border-top:1px dashed var(--in-line);font:400 12px/1.5 var(--in-font-mono);color:var(--in-text);overflow-wrap:anywhere;white-space:pre-wrap}
+.in-who{color:var(--in-text-muted)}
+.in-cands{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 12px 8px 108px}
+.in-cands-lab{font-size:12px;color:var(--in-text-muted)}
+.in-chip{height:24px;padding:0 8px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-bg);color:var(--in-text);font:500 12px/1 var(--in-font-mono)}
+.in-chip:hover{border-color:var(--in-own)}
+.in-chip:disabled{opacity:.45;cursor:default;border-color:var(--in-line)}
+.in-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 12px 8px 108px;background:var(--in-surface)}
+.in-acts .in-note{flex:1 0 100%}
+.in-kills{padding:6px 12px 8px 108px;background:var(--in-surface);border-top:1px dashed var(--in-line)}
+.in-kills-head{margin:0;font-size:12px;color:var(--in-text-muted)}
+.in-kills[data-state="quota"] .in-kills-head,.in-kills[data-state="refused"] .in-kills-head{color:var(--in-warn)}
+.in-kills-list{margin:4px 0 0;padding:0;list-style:none}
+.in-kill{display:grid;grid-template-columns:40px minmax(0,1fr) 64px 80px minmax(0,1.4fr);align-items:baseline;gap:8px;min-height:22px;font-size:12px}
+.in-kill-ship{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-kill-isk{font:400 12px/1.2 var(--in-font-mono);font-variant-numeric:tabular-nums;text-align:right}
+.in-kill-n{color:var(--in-text-muted);white-space:nowrap}
+.in-root .in-kill-url{justify-self:start;padding:0;border:0;background:none;color:var(--in-own);font-size:12px;text-decoration:underline}
+.in-attr{margin:4px 0 0;font-size:11px;line-height:1.4;color:var(--in-text-dim);overflow-wrap:anywhere}
+.in-msg{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 24px;text-align:center;color:var(--in-text-muted)}
+.in-msg b{font:600 15px/1.3 var(--in-font-display);color:var(--in-text)}
+.in-paste{display:flex;flex:none;flex-direction:column;gap:6px;padding:8px 12px;background:var(--in-surface);border-top:1px solid var(--in-line)}
+.in-paste-row{display:flex;align-items:stretch;gap:8px}
+.in-input{flex:1 1 0;min-width:0;min-height:28px;padding:5px 8px;background:var(--in-bg);border:1px solid var(--in-line);border-radius:var(--in-radius);font:400 12px/1.4 var(--in-font-mono);resize:none}
+.in-input::placeholder{color:var(--in-text-dim)}
+.in-btn{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:6px;min-height:28px;padding:0 12px;border:1px solid var(--in-line);border-radius:var(--in-radius);background:var(--in-bg);color:var(--in-text-muted)}
+.in-btn:hover{color:var(--in-text);border-color:var(--in-text-dim)}
+.in-btn:disabled{opacity:.45;cursor:default}
+.in-note{margin:0;font-size:12px;color:var(--in-text-muted)}
+.in-ask{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--in-own);border-radius:var(--in-radius)}
+.in-ask-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+@container (max-width:480px){
+  .in-band{flex-direction:column}
+  .in-band-item{border-right:0;border-bottom:1px solid var(--in-line)}
+  .in-band-item:last-child{border-bottom:0}
+  .in-row-main{grid-template-columns:40px 48px minmax(0,1fr) 104px 16px;row-gap:2px}
+  .in-ships{grid-column:3/-1;grid-row:2}
+  .in-chan{display:none}
+  .in-chev{grid-column:5;grid-row:1}
+  .in-line,.in-cands,.in-acts,.in-kills{padding-left:12px}
+  .in-kill{grid-template-columns:40px minmax(0,1fr) 64px}
+  .in-kill-n{grid-column:2}
+  .in-root .in-kill-url{grid-column:3;justify-self:end}
+}
+
+/* ===== views CSS (new, ported byte for byte): reads only --in-* ===== */
+.in-views{display:flex;flex:none;gap:2px;padding:0 8px;background:var(--in-window);border-bottom:1px solid var(--in-line);overflow-x:auto}
+.in-view{flex:none;height:34px;padding:0 10px;border:0;border-bottom:2px solid transparent;background:none;color:var(--in-text-muted);font-weight:500;white-space:nowrap}
+.in-view:hover{color:var(--in-text)}
+.in-view[aria-selected="true"]{color:var(--in-text);border-bottom-color:var(--in-own)}
+.in-root .in-view:focus-visible{outline-offset:-2px}
+.in-view-body{display:flex;flex:1 1 0;flex-direction:column;min-height:0}
+.in-view-body[data-off]{content-visibility:hidden;flex:0 0 0}
+.in-tools .in-note{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-switch{display:inline-flex;flex:none;align-items:center;gap:8px;margin-left:auto;padding:0;border:0;background:none;color:var(--in-text-muted);font-size:12px;white-space:nowrap}
+.in-switch-track{position:relative;flex:none;width:28px;height:16px;border:1px solid var(--in-line);border-radius:8px;background:var(--in-bg)}
+.in-switch-track::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:var(--in-text-dim);transition:transform .15s}
+.in-switch[aria-checked="true"]{color:var(--in-text)}
+.in-switch[aria-checked="true"] .in-switch-track{border-color:var(--in-own);background:var(--in-own)}
+.in-switch[aria-checked="true"] .in-switch-track::after{transform:translateX(12px);background:var(--in-bg)}
+.in-switch:disabled{opacity:.45;cursor:default}
+@media (prefers-reduced-motion:reduce){.in-switch-track::after{transition:none}}
+.in-banner{flex:none;margin:0;padding:6px 12px;background:var(--in-surface);border-bottom:1px solid var(--in-line);font-size:12px;line-height:1.4;color:var(--in-text-muted)}
+.in-banner[data-state="stale"],.in-banner[data-state="cut"]{color:var(--in-warn)}
+.in-camp-main{display:grid;grid-template-columns:40px 176px minmax(0,1.1fr) 112px minmax(0,1fr) 36px 16px;align-items:center;gap:8px;width:100%;min-height:40px;padding:4px 12px;border:0;background:none;text-align:left}
+.in-row .in-camp-main:hover{background:var(--in-raised)}
+.in-jumps{font:400 12px/1 var(--in-font-mono);color:var(--in-text-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.in-state{justify-self:start;max-width:100%;padding:1px 6px;border:1px solid currentColor;border-radius:var(--in-radius);font:500 11px/1.4 var(--in-font-mono);color:var(--in-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-state[data-state="gank"]{color:var(--in-warn)}
+.in-state[data-state="likely_camp"],.in-state[data-state="fight"]{color:var(--in-bad)}
+.in-state[data-state="none"]{border-color:transparent;padding-left:0;color:var(--in-text-dim)}
+.in-where{display:flex;flex-direction:column;gap:2px;min-width:0}
+.in-gate{font-size:12px;line-height:1.2;color:var(--in-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-sec{font:500 11px/1.2 var(--in-font-mono);font-variant-numeric:tabular-nums;color:var(--in-text-muted)}
+.in-gate .in-sec{margin-right:4px}
+.in-sec[data-sec="high"]{color:var(--in-ok)}
+.in-sec[data-sec="low"]{color:var(--in-warn)}
+.in-sec[data-sec="null"]{color:var(--in-bad)}
+.in-camp-kills{display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap}
+.in-camp-pods{font-size:12px;color:var(--in-text-muted)}
+.in-attackers{min-width:0;font-size:12px;color:var(--in-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-camp-more{padding:6px 12px 8px 60px;background:var(--in-surface);border-top:1px dashed var(--in-line)}
+.in-camp-text{margin:0;font-size:12px;line-height:1.5;color:var(--in-text);overflow-wrap:anywhere}
+.in-camp-profile{margin:4px 0 0;font-size:12px;line-height:1.4;color:var(--in-text-muted)}
+.in-form{display:flex;flex:none;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;padding:8px 12px;background:var(--in-surface);border-bottom:1px solid var(--in-line)}
+.in-field{display:flex;flex:0 1 180px;flex-direction:column;gap:3px;min-width:0}
+.in-field .in-input{flex:none;width:100%}
+.in-field-fit{flex:none}
+.in-field-fit .in-input{width:64px}
+.in-checks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:28px}
+.in-check{display:inline-flex;align-items:center;gap:6px;min-height:28px;font-size:12px;color:var(--in-text);white-space:nowrap}
+.in-check input{margin:0;accent-color:var(--in-own)}
+.in-check:has(input:disabled){opacity:.45;cursor:default}
+.in-form .in-switch{min-height:28px}
+.in-route-head{flex:none;margin:0;padding:8px 12px;border-bottom:1px solid var(--in-line);font-size:13px;line-height:1.4;color:var(--in-text)}
+.in-hop{display:grid;grid-template-columns:24px minmax(0,1fr) 176px minmax(0,.8fr);align-items:center;gap:8px;min-height:36px;padding:4px 12px}
+.in-row[data-worst="1"]{background:var(--in-raised)}
+.in-row[data-worst="1"] .in-camp-more{padding-left:44px}
+.in-rank{font:400 12px/1 var(--in-font-mono);color:var(--in-text-dim);font-variant-numeric:tabular-nums}
+.in-hop-way{display:flex;align-items:center;gap:6px;min-width:0}
+.in-bridge{justify-self:start;font:500 11px/1.4 var(--in-font-mono);color:var(--in-own);white-space:nowrap}
+.in-hop-sys{min-width:0;font-size:12px;color:var(--in-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-roam{display:grid;grid-template-columns:minmax(0,1fr) 44px 48px 76px 76px 64px;align-items:center;gap:8px;min-height:36px;padding:4px 12px}
+.in-roam>[data-num]{text-align:right}
+.in-feed>.in-head{position:sticky;top:0;z-index:1}
+.in-feed[role="table"]>.in-row{content-visibility:auto;contain-intrinsic-size:auto 37px}
+.in-hc{display:inline-flex;align-items:center;gap:4px;max-width:100%;min-height:24px;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:inherit}
+.in-hc:hover{color:var(--in-text)}
+.in-hc .in-ico{width:12px;height:12px;visibility:hidden}
+[aria-sort="ascending"]>.in-hc,[aria-sort="descending"]>.in-hc{color:var(--in-text)}
+[aria-sort="ascending"]>.in-hc .in-ico,[aria-sort="descending"]>.in-hc .in-ico{visibility:visible}
+[aria-sort="ascending"]>.in-hc .in-ico{transform:rotate(180deg)}
+[role="columnheader"]:not([aria-sort])>.in-hc:is(:hover,:focus-visible) .in-ico{visibility:visible;opacity:.5}
+[role="columnheader"]:not([aria-sort])>.in-hc:is([data-key="name"],[data-key="sec"],[data-key="away"]) .in-ico{transform:rotate(180deg)}
+.in-input[aria-invalid="true"]{border-color:var(--in-warn)}
+.in-head{flex:none;min-height:24px;padding-top:0;padding-bottom:0;background:var(--in-surface);border-bottom:1px solid var(--in-line);font:500 11px/1.2 var(--in-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--in-text-dim)}
+.in-foot{display:flex;flex:none;flex-direction:column;gap:2px;padding:6px 12px 8px;background:var(--in-surface);border-top:1px solid var(--in-line)}
+.in-foot-line{margin:0;font-size:12px;line-height:1.4;color:var(--in-text-muted)}
+.in-behind{color:var(--in-warn)}
+.in-foot .in-attr{margin:0}
+@container (max-width:480px){
+  .in-camp-main{grid-template-columns:36px minmax(0,1fr) auto 32px 16px;row-gap:4px}
+  .in-camp-main .in-state{grid-column:2/-1;grid-row:2}
+  .in-attackers,.in-head{display:none}
+  .in-camp-more,.in-row[data-worst="1"] .in-camp-more{padding-left:12px}
+  .in-hop{grid-template-columns:24px minmax(0,1fr) auto;row-gap:4px}
+  .in-hop .in-state,.in-hop .in-bridge{grid-column:2/-1;grid-row:2}
+  .in-roam{grid-template-columns:minmax(0,1fr) 36px 40px 52px 52px 52px;row-gap:2px}
+  .in-roam.in-head{display:grid}
+  .in-field{flex:1 1 120px}
+  .in-views{padding:0 4px}
+  .in-view{padding:0 6px}
+}
+
+/* ===== board scaffolding only (bd-*): not ported ===== */
+:root{--c-void:#06080c;--c-fg:#e8eef7;--c-fg-muted:#8595b0;--c-line:#2a3a55;--f-display:"Space Grotesk",system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace}
+html,body{height:auto;background:var(--c-void)}
+body{margin:0;color:var(--c-fg);font:15px/1.5 var(--f-display)}
+.bd-wrap{max-width:1100px;margin:0 auto;padding:28px;display:flex;flex-direction:column;gap:32px}
+.bd-wrap h1{margin:0;font:500 28px/1.2 var(--f-display);letter-spacing:-.02em}
+.bd-wrap .bd-wrap{width:100%}
+.bd-intro{margin:6px 0 0;color:var(--c-fg-muted);max-width:70ch}
+.bd-part{margin:8px 0 -16px;font:500 13px/1.2 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--c-fg)}
+.bd-board{display:flex;flex-direction:column;gap:8px}
+.bd-board h2{margin:0;font:500 11px/1.2 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--c-fg-muted)}
+.bd-board>p{margin:0;color:var(--c-fg-muted);font-size:13px}
+.bd-pane{width:var(--bd-w,100%);max-width:100%;height:var(--bd-h,520px);border:1px solid var(--c-line)}
+[data-bd-theme="dark"]{--in-window:#080b11;--in-bg:#0b0f17;--in-surface:#121a28;--in-raised:#1b2638;--in-line:#2a3a55;--in-text:#e8eef7;--in-text-muted:#8595b0;--in-text-dim:#7e8da9;--in-ok:#6ed878;--in-warn:#ffb84d;--in-bad:#ff5b6a;--in-own:#7d8bff;--in-radius:2px;--in-font-display:"Space Grotesk",system-ui,sans-serif;--in-font-body:"Space Grotesk",system-ui,sans-serif;--in-font-mono:"JetBrains Mono",ui-monospace,monospace}
+[data-bd-theme="light"]{--in-window:#eff1f5;--in-bg:#ffffff;--in-surface:#f4f5f9;--in-raised:#e6e9ef;--in-line:#ccd0da;--in-text:#1f2330;--in-text-muted:#4c5266;--in-text-dim:#5c6378;--in-ok:#1a7f2e;--in-warn:#8f5b00;--in-bad:#c4182c;--in-own:#3a4bd6;--in-radius:2px;--in-font-display:"Space Grotesk",system-ui,sans-serif;--in-font-body:"Space Grotesk",system-ui,sans-serif;--in-font-mono:"JetBrains Mono",ui-monospace,monospace}
+</style></head>
+<body>
+<svg class="in-sprite" aria-hidden="true" focusable="false"><defs>
+<symbol id="in-i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="in-i-read" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="in-i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+</defs></svg>
+<div class="bd-wrap">
+<header><h1>Intel, P2 views</h1><p class="bd-intro">Gate camps, route danger and roam targets in the Intel page of plugin dev.evecyno.intel. Sample data only; every alliance and pilot name is made up. The views read the published snapshots of the data API, and the Map draws them only when a switch says so.</p></header>
+<div id="boards" class="bd-wrap" style="padding:0"></div>
+</div>
+<script>
+/* ===== board script (board only): builds the markup the plugin emits ===== */
+function ic(n){return '<svg class="in-ico" aria-hidden="true"><use href="#in-i-'+n+'"/></svg>'}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+var CHEV=ic('chev').replace('in-ico"','in-ico in-chev"');
+var WORD={likely_camp:'Likely camp',fight:'A fight, not a camp',gank:'Gank pattern (high-sec)',kills:'Kills, no camp pattern'};
+var CREDIT='zKillboard; killmails are Fenris Creations game data (ESI)',CREDIT_HOUR='Fenris Creations game data (ESI)';
+var ORIG='By jumps from Kel Marrow, Tessa Vael and home 1DQ1-A',NOORIG='No character online and no home system: sorted by state.';
+var NOMAP='The Map plugin is missing or off, so nothing is drawn on the map. The list keeps working.';
+/* the sentences are the exact copy of the plan's "Answer wording" (rowText, profileText, footer, empty answer) */
+var CAMPS=[
+ {j:0,st:'likely_camp',sys:'1DQ1-A',to:'Y-OMTZ',sec:'-0.4',band:'null',n:7,p:2,att:'Example Alliance One (5), Example Alliance Two (2)',age:3,
+  text:'1DQ1-A > Y-OMTZ gate in 1DQ1-A (-0.4 null-sec): 7 ship kills and 2 pods in the last 52 min, by Example Alliance One (5), Example Alliance Two (2). Interdictor or HIC seen. Likely camp. Also a fight pattern in the last 60 min: 1 structure kill.',
+  prof:'Ship kills on 12 of the last 28 days, busiest 18:00-19:00 UTC (9 of 40).'},
+ {j:1,st:'fight',sys:'T5ZI-S',to:'1DQ1-A',sec:'-0.2',band:'null',n:9,p:3,att:'Example Alliance Two (5), Example Alliance Four (3), Example Alliance Six (2), 2 more alliances, no alliance (1)',age:2,
+  text:'T5ZI-S > 1DQ1-A gate in T5ZI-S (-0.2 null-sec): 9 ship kills, 3 pods and 1 structure kill in the last 60 min, by Example Alliance Two (5), Example Alliance Four (3), Example Alliance Six (2), 2 more alliances and attackers in no alliance (1). A fight, not a camp.',
+  prof:'Ship kills on 4 of the last 28 days.'},
+ {j:1,st:'kills',sys:'NOL-M9',to:'1DQ1-A',sec:'-0.3',band:'null',n:2,p:0,att:'Example Alliance Three (2)',age:9,
+  text:'NOL-M9 > 1DQ1-A gate in NOL-M9 (-0.3 null-sec): 2 ship kills in the last 18 min, by Example Alliance Three (2). Kills, no camp pattern.',
+  prof:'Ship kills on 6 of the last 28 days, busiest 02:00-03:00 UTC (3 of 11).'},
+ {j:14,st:'kills',sys:'Tama',to:'Nourvukaiken',sec:'0.3',band:'low',n:1,p:0,att:'an alliance not yet named (1)',age:38,
+  text:'Tama > Nourvukaiken gate in Tama (0.3 low-sec): 1 ship kill in the last 74 min, by an alliance not yet named (1). Kills, no camp pattern.',
+  prof:'Ship kills on 23 of the last 28 days, busiest 23:00-00:00 UTC (4 of 31).'},
+ {j:27,st:'gank',sys:'Uedama',to:'Sivala',sec:'0.5',band:'high',n:3,p:0,att:'Example Alliance Five (2), no alliance (1)',age:12,
+  text:'Uedama > Sivala gate in Uedama (0.5 high-sec): 3 ship kills in the last 41 min, by Example Alliance Five (2) and attackers in no alliance (1). Gank pattern (high-sec).',
+  prof:'Ship kills on 19 of the last 28 days.'}
+];
+var BYSTATE=[CAMPS[1],CAMPS[0],CAMPS[4],CAMPS[2],CAMPS[3]].map(function(r){return Object.assign({},r,{j:null})});
+function aged(rows,add){return rows.map(function(r){return Object.assign({},r,{age:r.age+add})})}
+var FOOT={age:'Kills up to 14:05 UTC (2 min ago); snapshot 14:07 UTC.',delay:4};
+/* state pickers (Task 24c): four checkboxes in sort order, built like the Roam bands; value = the state name */
+var STATES=[['fight','Fight'],['likely_camp','Likely camp'],['gank','Gank pattern'],['kills','Kills']];
+var ALLST=STATES.map(function(x){return x[0]}),BUTKILLS=ALLST.slice(0,3);
+function picks(t,cls,lab,aria,set,dis,extra){return '<div class="'+cls+'" role="group" aria-label="'+aria+'" data-t="'+t+'"'+(extra||'')+'><span class="in-lab">'+lab+'</span><span class="in-checks">'+STATES.map(function(x){return '<label class="in-check"><input type="checkbox" value="'+x[0]+'"'+(set.indexOf(x[0])>=0?' checked':'')+(dis?' disabled':'')+'>'+x[1]+'</label>'}).join('')+'</span></div>'}
+function labels(set){return STATES.filter(function(x){return set.indexOf(x[0])>=0}).map(function(x){return x[1]}).join(', ')}
+var TRIMNONE='More gates with kills only, anywhere in New Eden, may be missing: the collector trimmed the snapshot to keep it small.';
+function trimLine(t){return t===true?TRIMNONE:(t===1?'1 more gate':t+' more gates')+' with kills only, anywhere in New Eden, not listed: the collector trimmed the snapshot to keep it small.'}
+function roamTrim(t){return 'The collector trimmed the snapshot to keep it small: '+(t===true?'some gates with kills only are not in it, so systems with those gates':t===1?'1 more gate with kills only is not in it, so a system with that gate':t+' more gates with kills only are not in it, so systems with those gates')+' may still be listed.'}
+function sw(t,on,dis){return '<button class="in-switch" type="button" role="switch" aria-checked="'+(on?'true':'false')+'" data-t="'+t+'"'+(dis?' disabled':'')+'><span class="in-switch-track" aria-hidden="true"></span>Show on map</button>'}
+function views(sel){return '<div class="in-views" role="tablist" aria-label="Intel views" data-t="views">'+[['feed','Feed'],['camps','Gate camps'],['route','Route danger'],['roam','Roam targets']].map(function(t){return '<button class="in-view" type="button" role="tab" aria-selected="'+(t[0]===sel?'true':'false')+'" data-t="view-'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>'}
+function banner(t,s,txt){return '<p class="in-banner" data-t="'+t+'" data-state="'+s+'" role="status">'+esc(txt)+'</p>'}
+function msg(t,m,id){return '<div class="in-feed"><div class="in-msg" data-t="'+t+'" role="status"'+(id?' id="'+id+'"':'')+'><b>'+esc(m[0])+'</b><span>'+esc(m[1])+'</span></div></div>'}
+function foot(f){var h='<div class="in-foot" data-t="foot">';
+ if(f.hour)h+='<p class="in-foot-line" data-t="foot-hour">'+esc(f.hour)+'</p>';
+ h+='<p class="in-foot-line" data-t="foot-age">'+esc(f.age)+(f.behind?'<span class="in-behind"> The killmail feed may be behind.</span>':'')+'</p>';
+ if(f.delay&&!f.short)h+='<p class="in-foot-line" data-t="foot-delay">zKillboard published kills a median of '+f.delay+' min after they happened (last 24 hours).</p>';
+ if(!f.short)h+='<p class="in-foot-line" data-t="foot-caveat">Only kills that reached zKillboard count; a camp that kills nothing is invisible.</p>';
+ (f.credits||[CREDIT]).forEach(function(c){h+='<p class="in-attr" data-t="foot-credit">'+esc(c)+'</p>'});
+ return h+'</div>'}
+function head(cls,cells){return '<div class="'+cls+' in-head" aria-hidden="true">'+cells.map(function(c){return '<span>'+c+'</span>'}).join('')+'</div>'}
+var CAMPHEAD=head('in-camp-main',['Jumps','State','Gate','Kills','Attackers','Last','']);
+function camp(r,open,pt){var h='<li class="in-row" data-t="camps-row" data-open="'+(open?1:0)+'"><button class="in-camp-main" type="button" aria-expanded="'+(open?'true':'false')+'" aria-label="Show the gate '+esc(r.sys+' to '+r.to)+'">'
+  +'<span class="in-jumps">'+(r.j===null?'–':r.j+' j')+'</span><span class="in-state" data-state="'+r.st+'">'+WORD[r.st]+'</span>'
+  +'<span class="in-where"><span class="in-sys">'+esc(r.sys)+'</span><span class="in-gate"><span class="in-sec" data-sec="'+r.band+'">'+r.sec+'</span>gate to '+esc(r.to)+'</span></span>'
+  +'<span class="in-camp-kills"><span class="in-count">'+r.n+'</span><span class="in-camp-pods">'+(r.n===1?'ship':'ships')+(r.p?', '+r.p+(r.p===1?' pod':' pods'):'')+'</span></span>'
+  +'<span class="in-attackers">'+esc(r.att)+'</span><span class="in-age">'+r.age+'m</span>'+CHEV+'</button>';
+ if(open)h+='<div class="in-camp-more"><p class="in-camp-text" data-t="camps-text">'+esc(r.text)+'</p><p class="in-camp-profile" data-t="camps-profile">'+esc(open===2?'No ship kills in the 28-day profile up to 2026-11-15 00:20 UTC.':pt||r.prof)+'</p></div>';
+ return h+'</li>'}
+var CMSG={loading:['Loading gate camps','Asking the data service.'],
+ empty:['No kills seen','No kills seen on gates of New Eden in the last 2 hours. That is not proof of safety: only kills that reached zKillboard count.'],
+ newer:['Published in a newer format','Update the app to read it. Nothing is shown from a format this version does not know.'],
+ not_published:['Not published on this server yet','The data API has not published this dataset yet.'],
+ unavailable:['Not available','The data API is not available right now.'],
+ nostates:['No gates listed','No state is checked.']};
+function camps(o){var s=o.s||'ready',st=o.st||ALLST,h='<div class="in-view-body" data-t="camps" data-state="'+(s==='nostates'||s==='below'?'empty':s)+'">';
+ h+='<div class="in-tools"><span class="in-note" data-t="camps-origins">'+esc(o.noorig?NOORIG:ORIG)+'</span>'+sw('camps-map',o.on,o.nomap)+'</div>';
+ h+=picks('camps-states','in-tools','Show','States to show',st);
+ if(o.nomap)h+=banner('camps-banner','info',NOMAP);
+ if(o.stale)h+=banner('camps-banner','stale','Not refreshed since 14:07 UTC. The data API is not available right now.');
+ if(o.trim&&st.indexOf('kills')>=0)h+=banner('camps-banner','cut',trimLine(o.trim));
+ if(s==='ready')h+=CAMPHEAD+'<ul class="in-feed">'+(o.rows||CAMPS).filter(function(r){return st.indexOf(r.st)>=0}).map(function(r,i){return camp(r,i===0?o.open:0,o.ptext)}).join('')+'</ul>'+foot(o.foot||FOOT);
+ else if(s==='below'){var other=(o.rows||CAMPS).length,more=o.trim&&st.indexOf('kills')<0,cnt=more&&o.trim===true?other+' or more gates':(other+(more?o.trim:0))===1?'1 gate':(other+(more?o.trim:0))+' gates';
+  h+=msg('camps-state',['No gates listed','No gate is in the checked '+(st.length===1?'state':'states')+' ('+labels(st)+'); '+cnt+' had kills in the last 2 hours in other states. Check those states to list them. That is not proof of safety: only kills that reached zKillboard count.'])+foot({age:FOOT.age,short:1})}
+ else{h+=msg('camps-state',CMSG[s]);if(s==='empty')h+=foot({age:'Kills up to 14:03 UTC (4 min ago); snapshot 14:07 UTC.',short:1})}
+ return h+'</div>'}
+var HOPS=[
+ {i:1,a:'Y-OMTZ',b:'1DQ1-A',st:'likely_camp',sys:'7 ships, 2 pods',worst:1,text:CAMPS[0].text},
+ {i:2,a:'1DQ1-A',b:'NOL-M9',st:'kills',sys:'2 ships'},
+ {i:3,a:'NOL-M9',b:'8WA-Z6',sys:'none'},
+ {i:4,a:'8WA-Z6',b:'YZ-LQL',bridge:1,sys:'1 ship'},
+ {i:5,a:'YZ-LQL',b:'D-W7F0',sys:'none'}
+];
+var HOPHEAD=head('in-hop',['#','Hop','Gates','In system, 60 min']);
+function hop(x){var h='<li class="in-row" data-t="route-hop"'+(x.worst?' data-worst="1"':'')+(x.bridge?' data-bridge="1"':'')+'><div class="in-hop"><span class="in-rank">'+x.i+'</span><span class="in-hop-way"><span class="in-sys">'+esc(x.a)+' &gt; '+esc(x.b)+'</span>'+(x.worst?'<span class="in-tag">worst hop</span>':'')+'</span>'
+  +(x.bridge?'<span class="in-bridge">jump bridge, no gate</span>':'<span class="in-state" data-state="'+(x.st||'none')+'">'+(x.st?WORD[x.st]:'No gate kills')+'</span>')
+  +'<span class="in-hop-sys">'+esc(x.sys)+'</span></div>';
+ if(x.text)h+='<div class="in-camp-more"><p class="in-camp-text" data-t="route-text">'+esc(x.text)+'</p></div>';
+ return h+'</li>'}
+var RMSG={idle:['Route danger','Each hop is checked against the gate kills of the last 2 hours.'],not_found:['No route found','The map found no route from Y-OMTZ to Jita with these settings.']};
+var OOD='Gate camp data is out of date (last update 3 h ago).';
+function route(o){var s=o.s||'ready',f=o.f||{},ood=s==='out_of_date',h='<div class="in-view-body" data-t="route" data-state="'+s+'">';
+ h+='<form class="in-form" data-t="route-form"><label class="in-field"><span class="in-lab">From</span><input class="in-input" data-t="route-from" value="'+esc(f.from||'Y-OMTZ')+'"></label>'
+  +'<label class="in-field"><span class="in-lab">To</span><input class="in-input" data-t="route-to" placeholder="System" value="'+esc(f.to===undefined?'D-W7F0':f.to)+'"></label>'
+  +'<label class="in-check"><input type="checkbox" data-t="route-bridges"'+(f.nobridges?'':' checked')+'>Use my jump bridges</label>'
+  +'<label class="in-check"><input type="checkbox" data-t="route-avoid"'+(f.avoid?' checked':'')+(ood?' disabled aria-describedby="in-route-head" title="'+esc(OOD)+'"':'')+'>Avoid camped systems</label>'
+  +picks('route-avoid-states','in-field in-field-fit','Count as camped','States that count as camped',f.avs||BUTKILLS,!f.avoid||ood,ood?' aria-describedby="in-route-head"':'')
+  +'<button class="in-btn" type="submit" data-t="route-go">'+ic('read')+'Check route</button>'+sw('route-map',o.on)+'</form>';
+ if(o.trim&&!ood){var tp=o.trim===true?['some gates with kills only or systems']:[o.trim.g?plural(o.trim.g,'gate','gates')+' with kills only':'',o.trim.s?plural(o.trim.s,'system','systems')+' with the oldest kills':''].filter(Boolean);
+  if(tp.length)h+=banner('route-banner','cut','The collector trimmed this snapshot to keep it small: '+tp.join(' and ')+' are not listed; a hop may read No gate kills or none for them.')}
+ if(o.cut)h+=banner('route-banner','cut','Avoiding the 256 worst camped systems; 31 more are not avoided.');
+ if(s==='ready')h+='<p class="in-route-head" data-t="route-head" role="status">5 jumps, 1 by jump bridge. Worst hop 1: Y-OMTZ &gt; 1DQ1-A, Likely camp.</p>'+HOPHEAD+'<ul class="in-feed">'+HOPS.map(hop).join('')+'</ul>'+foot(FOOT);
+ else if(ood)h+='<p class="in-route-head" data-t="route-head" role="status" id="in-route-head">'+esc(OOD)+'</p><ul class="in-feed"></ul>'+foot({age:'Kills up to 2026-11-14 14:05 UTC; snapshot 2026-11-14 14:07 UTC.',short:1});
+ else h+=msg('route-state',RMSG[s]);
+ return h+'</div>'}
+/* Roam rows: [name, sec, band, away, npc kills, ship+pod kills, jumps (last ESI hour), system id]. Sample data; the ids only break ties. Start 1DQ1-A (a likely camp in CAMPS), T5ZI-S (a fight) and NOL-M9 (kills only) are in CAMPED: each is left out while its state is in the left-out set (CAMPST), and all three are back when the camps are out of date. */
+var ROAMALL=[
+ ['PF-346','-0.5','null',3,212,0,14,30004759],['YZ-LQL','-0.3','null',2,187,2,9,30004760],['8WA-Z6','-0.2','null',1,160,0,22,30004761],['5ZXX-K','-0.4','null',2,143,1,11,30004762],['D-W7F0','-0.4','null',3,143,0,6,30004763],
+ ['Y-OMTZ','-0.3','null',1,96,0,31,30004764],['GY6A-L','-0.2','null',3,58,0,4,30004766],['F-9PXR','-0.5','null',2,41,0,7,30004767],['SVM-3K','-0.3','null',3,33,3,12,30004768],
+ ['0-R5TS','-0.4','null',2,20,0,3,30004769],['3-DMQT','-0.1','null',3,12,0,2,30004770],['9GNS-2','-0.2','null',2,5,0,8,30004771],['KBP7-G','-0.4','null',3,2,0,1,30004772],['C-N4OD','-0.3','null',1,0,0,15,30004773],
+ ['UEJX-G','-0.2','null',2,0,0,0,30004774],['J5A-IX','-0.5','null',3,0,1,5,30004775],['4O-239','-0.3','null',3,0,0,2,30004776],['M-OEE8','-0.1','null',3,0,0,0,30004777],['NIDJ-K','-0.6','null',3,0,0,0,30004778]];
+var LONG=['Nourvukaiken','0.3','low',3,150,1,25,30002806];/* frame 36 only: a long name in the narrow pane */
+var CAMPED=[['1DQ1-A','-0.4','null',0,61,9,40,30004758],['T5ZI-S','-0.2','null',1,9,12,47,30004779],['NOL-M9','-0.3','null',1,74,2,18,30004765]];
+var CAMPST={'1DQ1-A':'likely_camp','T5ZI-S':'fight','NOL-M9':'kills'};
+/* the plugin's sort: the chosen column, then the default order (NPC kills descending, Away ascending, system id) */
+var COLS=[['name','System',0,1],['sec','Sec',1,1],['away','Away',3,1],['npc','NPC kills',4,-1],['kills','Ship+<wbr>pod kills',5,-1],['jumps','Jumps',6,-1]];
+function roamSort(rows,key,dir){var c=COLS.filter(function(x){return x[0]===key})[0],i=c[2];
+ return rows.slice().sort(function(a,b){var p=key==='sec'?parseFloat(a[1])-parseFloat(b[1]):key==='name'?(a[0]<b[0]?-1:a[0]>b[0]?1:0):a[i]-b[i];return (dir==='asc'?p:-p)||b[4]-a[4]||a[3]-b[3]||a[7]-b[7]})}
+function roamHead(key,dir){return '<li class="in-roam in-head" role="row">'+COLS.map(function(c){var num=c[0]!=='name'&&c[0]!=='sec';
+ return '<span role="columnheader"'+(num?' data-num':'')+(c[0]===key?' aria-sort="'+(dir==='asc'?'ascending':'descending')+'"':'')+'><button class="in-hc" type="button" data-t="roam-sort" data-key="'+c[0]+'">'+c[1]+ic('down')+'</button></span>'}).join('')+'</li>'}
+function roamRow(x){return '<li class="in-row" role="row" data-t="roam-row"><div class="in-roam" role="none"><span class="in-sys" role="cell" title="'+esc(x[0]).replace(/"/g,'&quot;')+'">'+esc(x[0])+'</span><span class="in-sec" role="cell" data-sec="'+x[2]+'">'+x[1]+'</span><span class="in-jumps" role="cell" data-num>'+x[3]+' j</span>'
+ +'<span class="in-jumps" role="cell" data-num>'+x[4]+'</span><span class="in-jumps" role="cell" data-num>'+x[5]+'</span><span class="in-jumps" role="cell" data-num>'+x[6]+'</span></div></li>'}
+function plural(n,one,many){return n+' '+(n===1?one:many)}
+function leftOut(set){return 'Left out: systems with a gate in these states: '+labels(set)+'.'}
+var OMSG={idle:['Roam targets','Every system within the jumps of a start system, with its NPC kills, ship and pod kills and jumps of the last ESI hour.'],
+ empty:['No targets','Nothing within 3 jumps of 1DQ1-A is in the checked security bands, or every system there has a gate in a left-out state.'],
+ nobands:['No targets','No security band is checked.'],
+ not_collected:['Hour not collected','The last ESI hour (13:00 UTC) was not collected, so nothing is listed.'],
+ bad_jumps:['Jumps needed','Enter a whole number of jumps, 1 or more.']};
+function roamv(o){var s=o.s||'ready',f=o.f||{},sec=f.sec||['high','low','null'],avs=f.avs||BUTKILLS,ood=s==='out_of_date',list=s==='ready'||ood,h='<div class="in-view-body" data-t="roam" data-state="'+(s==='nobands'?'empty':ood?'ready':s)+'">';
+ var jv=f.jumps===undefined?'3':f.jumps,start=f.start||'1DQ1-A';
+ h+='<form class="in-form" data-t="roam-form" novalidate><label class="in-field"><span class="in-lab">Start system</span><input class="in-input" data-t="roam-start" value="'+esc(start)+'"></label>'
+  +'<label class="in-field in-field-fit"><span class="in-lab">Jumps</span><input class="in-input" type="number" min="1" step="1" data-t="roam-jumps"'+(jv===''?'':' value="'+esc(jv)+'"')+(s==='bad_jumps'?' aria-invalid="true" aria-describedby="in-roam-msg"':'')+'></label>'
+  +'<div class="in-field in-field-fit" role="group" aria-label="Security" data-t="roam-sec"><span class="in-lab">Security</span><span class="in-checks">'+[['high','High-sec'],['low','Low-sec'],['null','Null-sec']].map(function(c){return '<label class="in-check"><input type="checkbox"'+(sec.indexOf(c[0])>=0?' checked':'')+'>'+c[1]+'</label>'}).join('')+'</span></div>'
+  +picks('roam-avoid-states','in-field in-field-fit','Leave out systems with','Leave out systems with a gate in these states',avs)
+  +'<button class="in-btn" type="submit" data-t="roam-go">'+ic('read')+'Find targets</button>'+sw('roam-map',o.on,o.nomap)+'</form>';
+ if(o.nomap)h+=banner('roam-banner','info',NOMAP);
+ if(list){
+  var rows=ROAMALL.concat(CAMPED.filter(function(c){return ood||avs.indexOf(CAMPST[c[0]])<0})).concat(o.long?[LONG]:[]),key=o.sort||'npc',dir=o.dir||'desc',n=+jv;
+  if(o.old)h+=banner('roam-banner','stale','This snapshot is 24 min old; camps may have changed.');
+  if(ood)h+=banner('roam-banner','stale',OOD);else if(avs.length)h+=banner('roam-banner','info',leftOut(avs));
+  if(o.trim&&!ood&&avs.indexOf('kills')>=0)h+=banner('roam-banner','cut',roamTrim(o.trim));
+  if(o.areacut)h+=banner('roam-banner','cut','The map draws 3912 of 4507 systems; the 595 with the fewest NPC kills are not drawn (the Map takes at most 256 heat areas). The list has them all.');
+  h+='<p class="in-route-head" data-t="roam-count" role="status">'+esc(plural(o.count||rows.length,'system','systems')+' within '+plural(n,'jump','jumps')+' of '+start+' in the checked bands; kills and jumps of the last ESI hour.')+'</p>';
+  h+='<ul class="in-feed" role="table" aria-label="Roam targets">'+roamHead(key,dir)+roamSort(rows,key,dir).map(roamRow).join('')+'</ul>';
+ } else h+=msg('roam-state',OMSG[s],s==='bad_jumps'?'in-roam-msg':'');
+ if(ood)h+=foot({hour:'ESI hour 13:00-14:00 UTC.',age:'Kills up to 2026-11-14 11:05 UTC; snapshot 2026-11-14 11:07 UTC.',short:1,credits:[CREDIT_HOUR,CREDIT]});
+ else if(s!=='idle'&&s!=='bad_jumps'&&s!=='nobands')h+=foot({hour:s==='not_collected'?'':'ESI hour 13:00-14:00 UTC.',age:o.old?'Kills up to 13:41 UTC (26 min ago); snapshot 13:43 UTC.':FOOT.age,delay:FOOT.delay,credits:[CREDIT_HOUR,CREDIT]});
+ return h+'</div>'}
+function feed(){var it=function(t,s,l,v,sub){return '<div class="in-band-item" data-t="'+t+'" data-state="'+s+'"><span class="in-lab">'+l+'</span><span class="in-val">'+v+'</span><span class="in-sub">'+sub+'</span></div>'};
+ var h='<div class="in-band" data-t="band">'+it('band-map','ok','Map','On the map','Layer Intel')+it('band-clipboard','on','Clipboard','Watching','Copied intel lines are read.')+'</div>';
+ h+='<div class="in-tools"><select class="in-select" data-t="filter-channel" aria-label="Filter by channel"><option>All channels</option></select><span class="in-open" data-t="open-count">2 open</span></div>';
+ h+='<ul class="in-feed" data-t="feed">'+[['report','12s','+3','1DQ1-A','Sabre, Hurricane'],['report','4m','+1','NOL-M9','Stabber']].map(function(r){return '<li class="in-row" data-t="feed-row" data-kind="'+r[0]+'" data-open="0"><button class="in-row-main" type="button" aria-expanded="false" aria-label="Show the line for '+r[3]+'"><span class="in-age">'+r[1]+'</span><span class="in-count">'+r[2]+'</span><span class="in-sys">'+r[3]+'</span><span class="in-ships">'+r[4]+'</span><span class="in-tags"></span><span class="in-chan">pasted</span>'+CHEV+'</button></li>'}).join('')+'</ul>';
+ return h+'<form class="in-paste" data-t="paste" data-state="idle"><div class="in-paste-row"><textarea class="in-input" rows="1" data-t="paste-text" aria-label="Paste intel" placeholder="Paste an intel line or a Local list"></textarea><button class="in-btn" type="submit" data-t="paste-go">'+ic('read')+'Read</button></div></form>'}
+function page(o){var v=o.v||'camps',h='<div class="in-root" data-scheme="'+(o.t||'dark')+'" data-t="intel">'+views(v);
+ h+=v==='feed'?feed():v==='camps'?camps(o):v==='route'?route(o):roamv(o);
+ return h+'</div>'}
+var B=[
+ ['Views'],
+ ['The views start off','Every start opens on Feed. The three views are tabs; a view fetches only while its tab is open or its map switch is on, and all three map switches start off.',{v:'feed',h:'300px'}],
+ ['Gate camps'],
+ ['Loading','The first fetch of the gates file.',{s:'loading',h:'300px'}],
+ ['Ready, sorted by jumps','One row per gate with a counted kill in the last 2 hours: jumps from the online characters and the home systems, the state word, the system and its gate, kills, attackers, the age of the last kill. The footer: data age, the zKillboard delay, the caveat, the file\'s credit.',{h:'500px'}],
+ ['A row open, with its 28-day profile','The open row shows the gate\'s sentence (the data tool\'s exact copy) and the profile sentence.',{open:1,h:'560px'}],
+ ['A row open, no ship kills in the profile window','The gate is missing from an untrimmed profile, either because its kills are newer than the profile or because it had no ship kills in the profile window. The profile line names the end time of the profile itself.',{open:2,h:'560px'}],
+ ['Show on map, on','One info marker per system with a camp row, naming its gates and alliances; renewed every minute while the switch is on.',{on:1,h:'500px'}],
+ ['No origins','No character online and no home system: the list is sorted by state and the jumps column is empty.',{noorig:1,rows:BYSTATE,h:'500px'}],
+ ['Empty: no kills seen','The empty answer of the plan, then footer line 1 and the credit.',{s:'empty',h:'360px'}],
+ ['Stale: a kept copy','The host could not refresh the file and serves its kept copy (stale: true). The list stays; the banner says since when.',{stale:1,rows:aged(CAMPS,19),foot:{age:'Kills up to 14:05 UTC (21 min ago); snapshot 14:07 UTC.',delay:4},h:'520px'}],
+ ['The killmail feed may be behind','The newest killmail is more than 15 minutes older than the snapshot. No delay line: under 100 samples the delay is not stated.',{rows:aged(CAMPS.slice(0,3),24),foot:{age:'Kills up to 13:41 UTC (26 min ago); snapshot 14:06 UTC.',behind:1},h:'420px'}],
+ ['Published in a newer format','A format major this build does not know: no numbers.',{s:'newer',h:'300px'}],
+ ['Not published on this server yet','The data API answered 404 (the host sentence).',{s:'not_published',h:'300px'}],
+ ['Not available, no kept copy','The host sentence.',{s:'unavailable',h:'300px'}],
+ ['Map plugin missing or off','The switch is disabled and the banner says why. The list keeps working.',{nomap:1,h:'520px'}],
+ ['Narrow pane','Pane at 360 px: the state word goes to a second line, attackers go (the open row\'s sentence names them).',{w:'360px',h:'720px',open:1}],
+ ['Light theme','',{t:'light',open:1,h:'560px'}],
+ ['Route danger'],
+ ['Form','From and To, the two options and Check route. Nothing is asked before Check route.',{v:'route',s:'idle',f:{to:''},h:'340px'}],
+ ['Per hop, worst hop named, a bridge hop','The Map\'s route with the user\'s jump bridges. Each hop: the worse of its two gates (leaving and arriving) and the kills in the system arrived in. The worst hop is named on top and shows its gate\'s sentence. A bridge hop has no gate.',{v:'route',on:1,h:'580px'}],
+ ['Route not found','The Map found no route.',{v:'route',s:'not_found',f:{to:'Jita',avoid:1},h:'340px'}],
+ ['Data out of date','The gates snapshot is more than 2 hours old. The out-of-date sentence takes the head\'s place, so the view is never blank: a blank view would read as a safe route. No hop rows, nothing drawn. Avoid camped systems is disabled, and so are its Count as camped checkboxes, its reason tied to that sentence, so it never sends an empty avoid list. The footer: line 1 with dates, then the credit.',{v:'route',s:'out_of_date',f:{avoid:1},h:'400px'}],
+ ['Avoid list capped','Avoid camped systems sends at most 256 systems, the worst first; the banner says how many were left out.',{v:'route',f:{avoid:1},cut:1,h:'620px'}],
+ ['Narrow pane','',{v:'route',w:'360px',h:'860px'}],
+ ['Light theme','',{v:'route',t:'light',on:1,h:'580px'}],
+ ['Roam targets'],
+ ['Form, first run','Start system (the first origin), Jumps empty (any whole number from 1, no upper limit), all three security bands checked. The bands, the jumps and the sort are remembered (plugin storage); the first run has all three bands, Jumps empty and the default sort. Nothing is asked before Find targets.',{v:'roam',s:'idle',f:{jumps:''},h:'340px'}],
+ ['Every system, sorted by NPC kills','Every system within the jumps in the checked bands: no top-N, no score. Default sort: NPC kills descending, then nearer, then id; systems with zero NPC kills are listed too. The count line says how many. The head stays on top while the list scrolls.',{v:'roam',h:'640px'}],
+ ['Sorted by Away','The user pressed Away: ascending, ties by the default order. Only the active column shows the arrow and carries aria-sort; a second press flips it.',{v:'roam',sort:'away',dir:'asc',h:'640px'}],
+ ['Jumps not a whole number','Empty, not a whole number, or below 1: the field is marked (aria-invalid) and nothing is listed.',{v:'roam',s:'bad_jumps',f:{jumps:'2.5'},h:'340px'}],
+ ['Empty','Nothing in the checked bands within the jumps.',{v:'roam',s:'empty',f:{jumps:'3',sec:['high']},h:'400px'}],
+ ['No band checked','The remembered choice can be none; the list says so. No footer, like Jumps not a whole number.',{v:'roam',s:'nobands',f:{sec:[]},h:'400px'}],
+ ['Hour not collected','The latest ESI hour was not collected: says so, lists nothing.',{v:'roam',s:'not_collected',h:'400px'}],
+ ['Gate data old','The gates snapshot is over 10 minutes old: the age sentence comes before the left-out banner; camps still leave systems out.',{v:'roam',old:1,h:'640px'}],
+ ['Gate data out of date','Over 2 hours: the out-of-date sentence replaces the left-out banner and no system is left out (1DQ1-A and T5ZI-S are back). The hour file is current, so the list and the heat stay. Footer: the dated line 1, then both credits.',{v:'roam',s:'out_of_date',on:1,h:'680px'}],
+ ['Show on map, on','Heat per listed system, value = NPC kills (systems with the same count share one area item). Up to the Map\'s 256 items every listed system is drawn.',{v:'roam',on:1,h:'640px'}],
+ ['Show on map, past 256 areas','A large jumps value: the list keeps every system, the map draws the first 256 area items (highest NPC kills first) and the cut banner says how many systems are not drawn (the Map contract).',{v:'roam',on:1,areacut:1,count:4507,f:{jumps:'40'},h:'640px'}],
+ ['Map plugin missing or off','The switch is disabled and the banner says why. The list keeps working.',{v:'roam',nomap:1,h:'640px'}],
+ ['Narrow pane','Pane at 360 px: all six columns stay; the head wraps (Ship+pod kills breaks after the plus) and stays sortable. A long name (Nourvukaiken) ends in an ellipsis and its title holds the full name.',{v:'roam',long:1,w:'360px',h:'640px'}],
+ ['Light theme','',{v:'roam',t:'light',on:1,h:'640px'}],
+ ['State pickers and trimmed snapshots'],
+ ['Gate camps: state picker, first run','Show: four checkboxes in sort order, all checked on the first run (the list already shows every state). The choice is remembered (plugin storage camps-states); the list and the camps markers follow it.',{h:'540px'}],
+ ['Gate camps: Kills unchecked, a profile without kill_days','The kills rows (NOL-M9, Tama) are gone from the list and the map. The open row\'s profile comes from a file without kill_days, so it counts ship kills instead of days.',{st:BUTKILLS,open:1,ptext:'37 ship kills in the last 28 days.',h:'580px'}],
+ ['Gate camps: no state checked','An empty set is a valid choice: nothing is listed or drawn and the view says why. No footer, like Roam\'s no band checked.',{s:'nostates',st:[],h:'360px'}],
+ ['Gate camps: nothing in the checked states','Only Gank pattern is checked and no gate is in it, while other gates have kills: the view names the checked state (singular for one) and how many gates it hides, as the data tool does. A trimmed file with Kills unchecked adds trimmed_gates to that count, or says "4 or more" without counts. Footer line 1 and the credit.',{s:'below',st:['gank'],rows:CAMPS.slice(0,4),h:'400px'}],
+ ['Gate camps: trimmed snapshot','The collector trimmed the gates file (trimmed_gates 37): the cut banner says how many kills-only gates are not listed. Shown only while Kills is checked. The open row\'s gate is missing from a trimmed profile.',{trim:37,open:1,ptext:'No profile for this gate: the profile was trimmed to keep it small.',h:'580px'}],
+ ['Gate camps: trimmed, no counts','A file that says trimmed without counts: the banner says gates may be missing.',{trim:true,h:'540px'}],
+ ['Route danger: avoid states, Avoid on','Count as camped: the states whose systems Avoid camped systems avoids, all but Kills on the first run (remembered, route-avoid-states). Hop rows still show every state: a hidden kill on a hop would read as safe.',{v:'route',f:{avoid:1},on:1,h:'620px'}],
+ ['Route danger: Avoid off','The set applies only when Avoid camped systems is checked: its checkboxes are disabled and keep the user\'s choice (here Fight and Likely camp). Out of date (frame 20) they are disabled the same way.',{v:'route',f:{avs:['fight','likely_camp']},h:'620px'}],
+ ['Route danger: trimmed snapshot','The trim banner (copy only) names both parts; a zero part is left out, and with both counts 0 there is no banner. It comes before the avoid cut banner and is not shown when out of date.',{v:'route',f:{avoid:1},trim:{g:37,s:12},cut:1,h:'660px'}],
+ ['Roam targets: left-out picker, first run','Leave out systems with: all but Kills on the first run (remembered, roam-avoid-states). The banner names the checked states. 1DQ1-A (a likely camp) and T5ZI-S (a fight) are left out; NOL-M9 (kills only) stays listed.',{v:'roam',h:'680px'}],
+ ['Roam targets: a chosen set','Only Fight and Gank pattern checked: the banner names them in picker order and 1DQ1-A (a likely camp) is back in the list.',{v:'roam',f:{avs:['fight','gank']},h:'680px'}],
+ ['Roam targets: nothing left out','No state checked: every system is listed and there is no left-out banner.',{v:'roam',f:{avs:[]},h:'680px'}],
+ ['Roam targets: Kills left out, trimmed snapshot','With Kills in the set, a trimmed gates file adds its own trim line after the left-out banner: systems with a trimmed kills-only gate may still be listed. NOL-M9 (kills only) is left out with 1DQ1-A and T5ZI-S.',{v:'roam',f:{avs:ALLST},trim:37,h:'700px'}]
+];
+var out='',n=0;B.forEach(function(b){if(b.length===1){out+='<h2 class="bd-part">'+b[0]+'</h2>';return}var o=b[2];n++;out+='<section class="bd-board"><h2>'+n+' · '+b[0]+'</h2>'+(b[1]?'<p>'+b[1]+'</p>':'')+'<div class="bd-pane" data-bd-theme="'+(o.t||'dark')+'" style="--bd-w:'+(o.w||'100%')+';--bd-h:'+(o.h||'520px')+'">'+page(o)+'</div></section>'});
+document.getElementById('boards').innerHTML=out;
+</script></body></html>

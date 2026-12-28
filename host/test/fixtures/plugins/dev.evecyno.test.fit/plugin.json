@@ -1,0 +1,8 @@
+{
+  "id": "dev.evecyno.test.fit",
+  "name": "Fixture fit",
+  "version": "0.0.1",
+  "engines": { "eve-cyno-api": "^1.14" },
+  "main": "index.html",
+  "permissions": { "characters": "none", "fit": true }
+}

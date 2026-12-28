@@ -1,0 +1,144 @@
+/* ===== plugin CSS (ported byte for byte): reads only --mc-* and the runtime variables below ===== */
+/* The host paints the live slot ON TOP of this page. The page draws only around the slot: a border band (the frame) and, when needed, a label band above or below. */
+.mc-ov{--mc-band:23px;--mc-ov-band-bg:rgba(4,6,10,.92);--mc-ov-band-bg-hover:#000;--mc-ov-muted:#b8c3d6;
+  position:relative;width:100%;height:100%;overflow:hidden;box-sizing:border-box;
+  font:600 var(--mc-label-px,14px)/1.2 var(--mc-label-font,var(--mc-font-body));color:var(--mc-label-color,#fff);
+  user-select:none;-webkit-user-select:none;cursor:pointer}
+.mc-ov *,.mc-ov *::before,.mc-ov *::after{box-sizing:border-box}
+.mc-ov-strip{position:absolute;left:0;right:0;height:var(--mc-band);display:flex;align-items:center;gap:6px;padding:0 8px;
+  background:var(--mc-ov-band-bg);pointer-events:none;overflow:hidden;white-space:nowrap}
+.mc-ov[data-density="compact"] .mc-ov-strip{padding:0 6px;gap:4px}
+.mc-ov[data-hover="1"] .mc-ov-strip{background:var(--mc-ov-band-bg-hover)}
+.mc-ov-strip[data-anchor="bl"],.mc-ov-strip[data-anchor="b"],.mc-ov-strip[data-anchor="br"]{bottom:0}
+.mc-ov-strip[data-anchor="tl"],.mc-ov-strip[data-anchor="t"],.mc-ov-strip[data-anchor="tr"]{top:0}
+.mc-ov-strip[data-anchor="bl"],.mc-ov-strip[data-anchor="tl"]{justify-content:flex-start}
+.mc-ov-strip[data-anchor="b"],.mc-ov-strip[data-anchor="t"]{justify-content:center}
+.mc-ov-strip[data-anchor="br"],.mc-ov-strip[data-anchor="tr"]{justify-content:flex-end}
+.mc-ov-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mc-ov-skip,.mc-ov-lock{display:inline-flex;align-items:center;justify-content:center;flex:none;width:1.25em;height:1.25em;border-radius:50%}
+.mc-ov-skip{background:var(--mc-warn);color:#000}
+.mc-ov-lock{color:var(--mc-ov-muted)}
+.mc-ov-skip .mc-ico,.mc-ov-lock .mc-ico{width:.85em;height:.85em;stroke-width:2.2}
+.mc-ov-state{display:inline-flex;align-items:center;gap:4px;flex:none;color:var(--mc-ov-muted);font-weight:500;font-size:.85em}
+.mc-ov-state .mc-ico{width:1em;height:1em}
+.mc-ov[data-state="closed"] .mc-ov-name{color:var(--mc-ov-muted)}
+.mc-ov[data-locked="1"]{cursor:default}
+.mc-sprite{position:absolute;width:0;height:0}
+.mc-ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ----- log statuses: chip and frame level ----- */
+.mc-ov{container-type:inline-size;--mc-st-ink:#05070b;--mc-st-alert:#ff6b78;--mc-st-alert2:#ff9aa4;--mc-st-attn:#ffb84d;--mc-st-ok:#6ed878;--mc-st-rep:#5cc8ff;--mc-st-muted:#b8c3d6}
+.mc-ov-name{flex:0 1 auto;min-width:0}
+.mc-ov-chip{--c:var(--mc-st-muted);display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;max-width:100%;min-width:0;overflow:hidden;padding:0 6px;border-radius:min(var(--mc-radius),4px);background:var(--c);color:var(--mc-st-ink);
+  font-size:.85em;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums}
+.mc-ov[data-density="compact"] .mc-ov-chip{gap:3px;padding:0 5px}
+.mc-ov-chip .mc-ico{width:1.1em;height:1.1em;stroke-width:2.4;flex:none}
+.mc-ov-chip-w{overflow:hidden;text-overflow:ellipsis}
+.mc-ov-chip-d{flex:none;padding-left:5px;border-left:1px solid rgba(5,7,11,.4);font-weight:500}
+.mc-ov[data-density="compact"] .mc-ov-chip-d{display:none}
+@container (max-width:259px){.mc-ov-chip-d{display:none}}
+.mc-ov-chip[data-chip="tackled"],.mc-ov-chip[data-chip="attack"]{--c:var(--mc-st-alert);background:repeating-linear-gradient(135deg,var(--mc-st-alert) 0 4px,var(--mc-st-alert2) 4px 8px)}
+.mc-ov-chip[data-chip="jammed"],.mc-ov-chip[data-chip="miningStopped"],.mc-ov-chip[data-chip="miningStalled"]{--c:var(--mc-st-attn)}
+.mc-ov-chip[data-chip="repaired"]{--c:var(--mc-st-rep)}
+.mc-ov-chip[data-chip="miningActive"]{--c:var(--mc-st-ok)}
+@keyframes mc-fr-pulse{50%{border-color:color-mix(in srgb,var(--mc-fr-alert) 35%,transparent)}}
+/* ----- status looks: Strip, the status segment in the one band; Badges, a second click-through overlay ----- */
+.mc-ov-strip{--mc-seg-pad:8px}
+.mc-ov[data-density="compact"] .mc-ov-strip{--mc-seg-pad:6px}
+.mc-ov-seg{--c:var(--mc-st-muted);display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;align-self:stretch;max-width:100%;min-width:0;overflow:hidden;
+  margin:0 calc(-1 * var(--mc-seg-pad)) 0 auto;padding:0 var(--mc-seg-pad);background:var(--c);color:var(--mc-st-ink);
+  font-size:.85em;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums}
+.mc-ov[data-density="compact"] .mc-ov-seg{gap:3px}
+.mc-ov-seg .mc-ico{width:1.1em;height:1.1em;stroke-width:2.4;flex:none}
+.mc-ov-seg-w{overflow:hidden;text-overflow:ellipsis}
+.mc-ov-seg-d{flex:none;padding-left:5px;border-left:1px solid rgba(5,7,11,.4);font-weight:500}
+.mc-ov-seg-n{flex:none;padding:0 4px;border-radius:min(var(--mc-radius),3px);background:rgba(5,7,11,.24)}
+.mc-ov[data-density="compact"] .mc-ov-seg-d{display:none}
+@container (max-width:259px){.mc-ov-seg-d{display:none}}
+.mc-ov-strip[data-anchor="br"] .mc-ov-seg,.mc-ov-strip[data-anchor="tr"] .mc-ov-seg{order:-1;margin:0 auto 0 calc(-1 * var(--mc-seg-pad))}
+.mc-ov-strip[data-anchor="b"]:has(.mc-ov-name):has(.mc-ov-seg) > :first-child,.mc-ov-strip[data-anchor="t"]:has(.mc-ov-name):has(.mc-ov-seg) > :first-child{margin-left:auto}
+.mc-ov-strip:not(:has(.mc-ov-name)) .mc-ov-seg{flex:1 1 auto;justify-content:center}
+.mc-ov-seg:only-child{max-width:none;margin:0 calc(-1 * var(--mc-seg-pad))}
+.mc-ovb{--mc-st-ink:#05070b;--mc-st-alert:#ff6b78;--mc-st-alert2:#ff9aa4;--mc-st-attn:#ffb84d;--mc-st-ok:#6ed878;--mc-st-rep:#5cc8ff;--mc-st-muted:#b8c3d6;
+  --mc-ovb-top:0px;--mc-ovb-bot:var(--mc-band,0px);
+  position:relative;width:100%;height:100%;overflow:hidden;box-sizing:border-box;container-type:inline-size;pointer-events:none;
+  user-select:none;-webkit-user-select:none;font:600 13px/1.25 var(--mc-font-body)}
+.mc-ovb[data-anchor="tl"],.mc-ovb[data-anchor="t"],.mc-ovb[data-anchor="tr"]{--mc-ovb-top:var(--mc-band,0px);--mc-ovb-bot:0px}
+.mc-ovb *,.mc-ovb *::before,.mc-ovb *::after{box-sizing:border-box}
+.mc-ovb-c{position:absolute;display:flex;align-items:center;gap:3px;max-width:calc(100% - 8px);font-size:clamp(11px,calc(7px + 1.5cqw),15px);transition:opacity .12s}
+.mc-ovb-c[data-corner="tl"],.mc-ovb-c[data-corner="tr"]{top:calc(var(--mc-ovb-top) + 4px)}
+.mc-ovb-c[data-corner="bl"],.mc-ovb-c[data-corner="br"]{bottom:calc(var(--mc-ovb-bot) + 4px)}
+.mc-ovb-c[data-corner="tl"],.mc-ovb-c[data-corner="bl"]{left:4px}
+.mc-ovb-c[data-corner="tr"],.mc-ovb-c[data-corner="br"]{right:4px;flex-direction:row-reverse}
+.mc-ovb:has([data-corner="tl"]):has([data-corner="tr"]) [data-corner^="t"],.mc-ovb:has([data-corner="bl"]):has([data-corner="br"]) [data-corner^="b"]{max-width:calc(50% - 6px)}
+.mc-ovb-badge{--c:var(--mc-st-muted);display:inline-flex;align-items:center;gap:.3em;flex:none;min-width:0;height:1.65em;padding:0 .45em;overflow:hidden;
+  border-radius:min(var(--mc-radius,2px),4px);background:var(--c);color:var(--mc-st-ink);white-space:nowrap;font-variant-numeric:tabular-nums;
+  box-shadow:0 0 0 1px rgba(5,7,11,.9),0 1px 4px rgba(0,0,0,.55)}
+.mc-ovb-badge:first-child{flex:0 1 auto}
+.mc-ovb-badge .mc-ico{width:1.15em;height:1.15em;stroke-width:2.4;flex:none}
+.mc-ovb-w{overflow:hidden;text-overflow:ellipsis}
+.mc-ovb-d{flex:none;padding-left:.35em;border-left:1px solid rgba(5,7,11,.4);font-weight:500}
+.mc-ovb-badge + .mc-ovb-badge{padding:0 .3em}
+.mc-ovb-badge + .mc-ovb-badge .mc-ovb-w,.mc-ovb-badge + .mc-ovb-badge .mc-ovb-d{display:none}
+.mc-ovb[data-density="compact"] .mc-ovb-d{display:none}
+@container (max-width:259px){.mc-ovb-d{display:none}}
+@container (max-width:419px){.mc-ovb-badge:not(:only-child) .mc-ovb-d,.mc-ovb:has([data-corner="tl"]):has([data-corner="tr"]) [data-corner^="t"] .mc-ovb-d,
+  .mc-ovb:has([data-corner="bl"]):has([data-corner="br"]) [data-corner^="b"] .mc-ovb-d{display:none}}
+.mc-ovb[data-hover="1"] .mc-ovb-c{opacity:.35}
+.mc-ov-seg[data-chip="tackled"],.mc-ov-seg[data-chip="attack"],.mc-ovb-badge[data-chip="tackled"],.mc-ovb-badge[data-chip="attack"]{--c:var(--mc-st-alert);background:repeating-linear-gradient(135deg,var(--mc-st-alert) 0 4px,var(--mc-st-alert2) 4px 8px)}
+.mc-ov-seg[data-chip="jammed"],.mc-ov-seg[data-chip="miningStopped"],.mc-ov-seg[data-chip="miningStalled"],.mc-ovb-badge[data-chip="jammed"],.mc-ovb-badge[data-chip="miningStopped"],.mc-ovb-badge[data-chip="miningStalled"]{--c:var(--mc-st-attn)}
+.mc-ov-seg[data-chip="repaired"],.mc-ovb-badge[data-chip="repaired"]{--c:var(--mc-st-rep)}
+.mc-ov-seg[data-chip="miningActive"],.mc-ovb-badge[data-chip="miningActive"]{--c:var(--mc-st-ok)}
+@media (prefers-reduced-motion:reduce){.mc-ovb-c{transition:none}}
+/* ===== board: group A 2026-11-14 (board-group-a-overlay-2026-11-14.html): the colour box instead of the live preview, the label outline ===== */
+.mc-ov-ph{position:absolute;background:var(--mc-ph-color,#0b0f16);pointer-events:none}
+.mc-ov-name{-webkit-text-stroke:calc(2*var(--mc-label-ow,0px)) var(--mc-label-oc,transparent);paint-order:stroke fill;padding:var(--mc-label-ow,0px);margin:calc(-1*var(--mc-label-ow,0px))}
+/* ===== board: mc-rest 2026-11-17 (board-mc-rest-overlay-2026-11-17.html): selected tile (data-selected), dock mark ===== */
+.mc-ov[data-selected="1"] .mc-ov-strip{box-shadow:inset 0 0 0 2px var(--mc-own)}
+.mc-ov-selmark{display:inline-flex;align-items:center;justify-content:center;flex:none;width:1.25em;height:1.25em;border-radius:50%;background:var(--mc-own);color:var(--mc-pri-ink,var(--mc-bg))}
+.mc-ov-selmark .mc-ico{width:.85em;height:.85em;stroke-width:2.6}
+/* ===== plugin CSS (ported byte for byte): reads only --mc-*. Delta of 2026-11-18: motion (a chip, segment or badge fades in and out; the alert frame pulses at Full only; the corner badge's opacity), tokens and levels under the mc- prefix. ===== */
+.mc-ov,.mc-ovb{--mc-dur-1:120ms}
+.mc-ov[data-motion="reduced"],.mc-ovb[data-motion="reduced"]{--mc-dur-1:120ms}
+.mc-ov[data-motion="off"],.mc-ovb[data-motion="off"]{--mc-dur-1:0ms}
+@keyframes mc-in{from{opacity:0}}
+@keyframes mc-out{to{opacity:0}}
+.mc-ov-chip,.mc-ov-seg,.mc-ovb-badge{animation:mc-in var(--mc-dur-1) linear}
+.mc-ov-chip.mo-leave,.mc-ov-seg.mo-leave,.mc-ovb-badge.mo-leave{animation:mc-out var(--mc-dur-1) linear forwards;pointer-events:none}
+.mc-ovb-c{transition:opacity var(--mc-dur-1)}
+/* overlay.css:102 (.mc-ovb-c{transition:none} under the system setting) keeps its effect only while no level is set */
+@media (prefers-reduced-motion:reduce){.mc-ovb:not([data-motion]) .mc-ovb-c{transition:none}}
+/* ===== board: inset frame 2026-11-26 (board-inset-frame-2026-11-26.html): the highlight ring is drawn INSET over the picture, on the click-through frame layer (the second overlay, .mc-ovb), because the host paints the live slot above the thumbnail page ===== */
+/* The ring is a child of .mc-ovb and covers the whole slot: a wider highlight never shrinks the picture, and with the highlight off nothing is reserved. The strip and the badge corners no longer step in by the highlight width. The level rules come after the highlight rules and have the same weight, so they win over the active, highlight-off and hover borders. The ink under-layer (masked to the border ring) shows through the gaps of the dashes and dots. */
+.mc-ovb-frame{--mc-fr-alert:var(--mc-st-alert);--mc-fr-attn:var(--mc-st-attn);position:absolute;inset:0;border:var(--mc-hl-width,2px) solid transparent;border-radius:var(--mc-radius);pointer-events:none}
+.mc-ovb-frame[data-active="1"]{border-color:var(--mc-hl-color,#4aa3ff)}
+.mc-ovb-frame[data-hl="0"][data-active="1"]{border-color:transparent}
+.mc-ovb-frame[data-hover="1"]:not([data-active="1"]){border-color:rgba(255,255,255,.55)}
+.mc-ovb-frame[data-level][data-state]{background:var(--mc-st-ink);mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0)}
+.mc-ovb-frame[data-level="alert"][data-state]{border-color:var(--mc-fr-alert);border-style:dashed;animation:mc-fr-pulse 1.2s steps(2,jump-none) 5}
+.mc-ovb-frame[data-level="attention"][data-state]{border-color:var(--mc-fr-attn);border-style:dotted}
+/* the alert pulse keeps the levels of the motion board: Full only; Reduced and Off stop it, and, with no level set, the system setting does */
+.mc-ovb[data-motion="reduced"] .mc-ovb-frame[data-level="alert"][data-state],.mc-ovb[data-motion="off"] .mc-ovb-frame[data-level="alert"][data-state]{animation:none}
+@media (prefers-reduced-motion:reduce){.mc-ovb:not([data-motion]) .mc-ovb-frame[data-level="alert"][data-state]{animation:none}}
+/* The selection cue never touches the border colour: four corner ticks in --mc-text with a 1 px --mc-bg under-stroke are painted on the border ring itself (leg 12 px, thickness the highlight width); they replace only the corner 12 px of the ring, the edges keep the highlight or status colour. */
+.mc-ovb-frame[data-selected="1"]::after{content:"";position:absolute;inset:calc(-1 * var(--mc-hl-width,2px));pointer-events:none;--w:var(--mc-hl-width,2px);
+  background:
+    linear-gradient(var(--mc-text),var(--mc-text)) 0 0/12px var(--w) no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 0 0/var(--w) 12px no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 100% 0/12px var(--w) no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 100% 0/var(--w) 12px no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 0 100%/12px var(--w) no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 0 100%/var(--w) 12px no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 100% 100%/12px var(--w) no-repeat,
+    linear-gradient(var(--mc-text),var(--mc-text)) 100% 100%/var(--w) 12px no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 0 0/13px calc(var(--w) + 1px) no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 0 0/calc(var(--w) + 1px) 13px no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 100% 0/13px calc(var(--w) + 1px) no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 100% 0/calc(var(--w) + 1px) 13px no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 0 100%/13px calc(var(--w) + 1px) no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 0 100%/calc(var(--w) + 1px) 13px no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 100% 100%/13px calc(var(--w) + 1px) no-repeat,
+    linear-gradient(var(--mc-bg),var(--mc-bg)) 100% 100%/calc(var(--w) + 1px) 13px no-repeat}
+/* ===== board: active under status 2026-12-20 (board-active-status-2026-12-20.html): one ring; on the active client the gaps between the status dashes or dots show the highlight colour instead of the ink ===== */
+/* This rule comes after the inset-frame group of overlay.css and has a higher weight. Only an ACTIVE frame with the highlight on (not data-hl="0") changes; the border, the dashes, the dots, the pulse and the mask are the rules above. No border space is reserved, slotRect is unchanged. */
+.mc-ovb-frame[data-active="1"]:not([data-hl="0"])[data-level][data-state]{background:var(--mc-hl-color,#4aa3ff)}

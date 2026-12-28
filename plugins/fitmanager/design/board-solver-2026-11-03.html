@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<!--
+EVE-Cyno plugin board: dev.evecyno.fitmanager ("Fit manager"), solver and batch (L6).
+Design board, not product code.
+Spec: the fit-manager spec, decisions of 2026-11-04, section 23 (boards), 18 (states and exact texts), 17 (window), 19 (accessibility).
+Tokens: dark = Cyno roles of the design-system Artifact design-system version 1793746560-68a0 (project/eve-cyno/project/tokens.css and tokens.themes-draft.css, read only);
+  light = the light theme block of the map boards (plugins/map/design/board-route-*-2026-11-03.html). Look of ring, slot list and stat rail from project/eve-cyno/project/fitting.html (same Artifact version).
+Three CSS blocks: (1) theme mapping (board only; the plugin maps ThemeInfo to --fm-* like Map), (2) plugin CSS to port byte for byte, reads only --fm-*,
+  split in named groups (core cd88214a0191b823, tree 9ffc90d47fcd7bac, compare 9478db00483779fc, table 8ef50c34a1929df7, form 608106214dbcd69c: sha256, first 16 hex); a group is byte-identical on every board that
+  carries it, and the ten boards together carry every group; (3) .bd-* board chrome, not ported. Class names fm-* are the port's; data-tier h|m|l|r|s|d carries the slot letter.
+Board only, not ported: .bd-* elements (state tags, ghosts, host mocks), [data-bd-theme] blocks, the inline --a (ring angle), --v (meter fill) and --i (window row) values,
+  which the plugin sets from data, and the script at the end, which clones every cell into a light twin and drives the Both / Dark / Light switch.
+Amended 2026-11-09: the SV-9 note reads "compare each result with the fit {as flown|as designed}" (no "signed"); SV-15 is new, the toast of a failed batch job with Run them again, instead of the solver's error line.
+Self-contained: no external CSS, fonts, images or scripts; opens by double-click. Names of characters, corporations, alliances and authors are invented placeholders.
+Texts are the spec's (section 18) with placeholders filled by sample values; sample numbers are invented, not engine output.
+States on this board:
+ SV-1 dialog: the request, prefilled with the fallback, both baselines (as flown first) and the tolerance; SV-2
+ SV-3 result with diff and named baseline; SV-5 no-candidate report; SV-6
+ SV-7 batch setup with the report baseline and time estimate; SV-8 progress; SV-12 over the 30-minute limit
+ SV-9 summary table; SV-10; SV-11; SV-13; SV-15 the batch stopped with an error
+ SV-14 on SV-3 (Fix) and SV-9 (Convert)
+ The Conversion results folder in the tree
+ Very narrow
+Convert hull lists (2026-11-10): the class chips of SV-7 and the editor toolbar picker leave out a hull with no high, mid, low or rig slot (a capsule), from the engine row's slot count; the New fit picker keeps every ship. Solver and batch dialogs (2026-11-10): the Fix, Downgrade, Convert and batch dialogs stand at a fixed top (class is-top on the scrim, 40px from the top) instead of the centre, so a phase that changes the height (request, running, result) does not move the dialog. Other dialogs stay centred. SV-4 removed: engine never emits it (ruling 4b). The "{t} modules swapped to versions {name} can use." line and the batch outcome "Downgraded" are gone; a pair that still came with the status ok_with_downgrades reads Found. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fit manager board: solver and batch (L6)</title>
+<style>
+/* ===== (1) theme mapping: board only. The plugin writes these on :root from eveCyno.theme (ThemeInfo), 1:1 like Map:
+   --fm-window=colors.window --fm-bg=colors.background --fm-surface=colors.surface --fm-raised=colors.raised --fm-line=colors.line
+   --fm-text=colors.text --fm-text-muted=colors.textMuted --fm-text-dim=colors.textDim --fm-ok=colors.ok --fm-warn=colors.warn --fm-bad=colors.bad
+   --fm-own=colors.own --fm-radius=radius (with unit) --fm-font-display/-body/-mono=fonts.*; data-scheme="dark|light" (ThemeInfo.scheme) and
+   data-density="normal|compact" (ThemeInfo.density) go on .fm. Dark = Cyno (tokens.css of the design-system Artifact); light = the light
+   block of the map boards (theme package values). ===== */
+.bd-frame[data-bd-theme="dark"]{--fm-window:#030507;--fm-bg:#06080c;--fm-surface:#0b0f17;--fm-raised:#121a28;--fm-line:#2a3a55;--fm-text:#e8eef7;--fm-text-muted:#8595b0;--fm-text-dim:#7e8da9;--fm-ok:#6ed878;--fm-warn:#ffb84d;--fm-bad:#ff5b6a;--fm-own:#7d8bff;--fm-radius:2px;--fm-font-display:"Space Grotesk",system-ui,sans-serif;--fm-font-body:"Space Grotesk",system-ui,sans-serif;--fm-font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace;color-scheme:dark}
+.bd-frame[data-bd-theme="light"]{--fm-window:#dce0e8;--fm-bg:#eff1f5;--fm-surface:#e6e9ef;--fm-raised:#ccd0da;--fm-line:#acb0be;--fm-text:#4c4f69;--fm-text-muted:#5c5f77;--fm-text-dim:#6c6f85;--fm-ok:#40a02b;--fm-warn:#df8e1d;--fm-bad:#d20f39;--fm-own:#1e66f5;--fm-radius:6px;--fm-font-display:"Figtree",system-ui,sans-serif;--fm-font-body:"Figtree",system-ui,sans-serif;--fm-font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace;color-scheme:light}
+/* ===== (2) plugin CSS to port byte for byte: reads only --fm-*. Split in groups; a group is identical on every board that carries it. ===== */
+/* --- fm group: core (sha256/16 8f3c597980264c63) --- */
+.fm{--fm-fs:13px;--fm-fs-s:max(11px,calc(var(--fm-fs) - 2px));--fm-row:26px;--fm-pad:8px;
+  --fm-t-high:#4ad6f5;--fm-t-mid:#9aa5ff;--fm-t-low:#ffb84d;--fm-t-rig:#5fd0a8;--fm-t-sub:#d0a6ff;
+  --fm-r-em:#59a8ff;--fm-r-th:#ff6a5c;--fm-r-ki:#b9c4d0;--fm-r-ex:#ffcf3d;--fm-dark-ink:#06080c;
+  --fm-ok-ink:var(--fm-ok);--fm-warn-ink:var(--fm-warn);--fm-bad-ink:var(--fm-bad);--fm-own-ink:var(--fm-own);--fm-pri-ink:#030507;
+  --fm-scrim:rgba(3,5,8,.62);--fm-shadow:0 10px 28px rgba(0,0,0,.45);
+  container:fm/inline-size;position:relative;display:flex;flex-direction:column;height:100%;min-width:0;min-height:0;box-sizing:border-box;overflow:hidden;
+  background:var(--fm-bg);color:var(--fm-text);font:var(--fm-fs)/1.4 var(--fm-font-body);border:1px solid var(--fm-line);border-radius:var(--fm-radius)}
+.fm[data-scheme="light"]{--fm-t-high:#0a7d8c;--fm-t-mid:#4f5bd5;--fm-t-low:#9a6400;--fm-t-rig:#1f8a5e;--fm-t-sub:#7a45c9;
+  --fm-ok-ink:color-mix(in srgb,var(--fm-ok) 70%,#000);--fm-warn-ink:color-mix(in srgb,var(--fm-warn) 58%,#000);--fm-bad-ink:color-mix(in srgb,var(--fm-bad) 85%,#000);--fm-own-ink:color-mix(in srgb,var(--fm-own) 80%,#000);--fm-pri-ink:#fff;
+  --fm-scrim:rgba(76,79,105,.38);--fm-shadow:0 10px 28px rgba(76,79,105,.28)}
+.fm[data-density="compact"]{--fm-fs:12px;--fm-row:21px;--fm-pad:5px}
+.fm *,.fm *::before,.fm *::after{box-sizing:border-box}
+.fm button,.fm input,.fm textarea,.fm select{font:inherit;color:inherit}
+.fm button{cursor:pointer}
+.fm :focus-visible{outline:2px solid var(--fm-own);outline-offset:2px}
+.fm [dir="auto"]{unicode-bidi:isolate}
+.fm p{margin:0}
+.fm [data-tier="h"]{--fm-tc:var(--fm-t-high)}.fm [data-tier="m"]{--fm-tc:var(--fm-t-mid)}.fm [data-tier="l"]{--fm-tc:var(--fm-t-low)}.fm [data-tier="r"]{--fm-tc:var(--fm-t-rig)}.fm [data-tier="s"]{--fm-tc:var(--fm-t-sub)}.fm [data-tier="d"]{--fm-tc:var(--fm-text-muted)}
+.fm-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.fm-mono{font-family:var(--fm-font-mono);font-variant-numeric:tabular-nums}
+.fm-muted{color:var(--fm-text-muted)}
+.fm-small{font-size:var(--fm-fs-s)}
+.fm-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+/* top bar */
+.fm-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:6px 8px;background:var(--fm-surface);border-bottom:1px solid var(--fm-line)}
+.fm-title{margin:0 6px 0 2px;font:600 14px/1 var(--fm-font-display);white-space:nowrap}
+.fm-search{display:flex;align-items:center;gap:6px;flex:1 1 220px;min-width:140px;height:28px;padding:0 8px;background:var(--fm-bg);border:1px solid var(--fm-line);border-radius:var(--fm-radius);color:var(--fm-text-muted)}
+.fm-search:focus-within{border-color:var(--fm-own)}
+.fm-search input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--fm-text)}
+.fm .fm-search input:focus-visible{outline:none}
+.fm-search input::placeholder{color:var(--fm-text-muted)}
+.fm-kbd{font:var(--fm-fs-s)/1.3 var(--fm-font-mono);border:1px solid var(--fm-line);border-radius:3px;padding:0 4px;color:var(--fm-text-muted)}
+.fm-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);color:var(--fm-text);white-space:nowrap}
+.fm-btn:hover{border-color:var(--fm-text-muted)}
+.fm-btn.is-sm{height:24px;padding:0 8px;font-size:var(--fm-fs-s)}
+.fm-btn.is-pri{background:var(--fm-own);border-color:var(--fm-own);color:var(--fm-pri-ink);font-weight:600}
+.fm-btn.is-bad{border-color:var(--fm-bad);color:var(--fm-bad-ink)}
+.fm-btn.is-ghost{border-color:transparent;background:none;color:var(--fm-own-ink)}
+.fm-btn[disabled],.fm-btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.fm-btn[aria-pressed="true"],.fm-btn[aria-expanded="true"]{border-color:var(--fm-own);background:var(--fm-raised)}
+.fm-n{font:600 var(--fm-fs-s)/1.4 var(--fm-font-mono);padding:0 5px;border-radius:8px;background:var(--fm-raised);color:var(--fm-text)}
+.fm-btn.is-pri .fm-n{background:var(--fm-pri-ink);color:var(--fm-own)}
+.fm-ib{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:var(--fm-radius);background:none;color:var(--fm-text-muted)}
+.fm-ib:hover{background:var(--fm-raised);color:var(--fm-text)}
+.fm-ib[disabled]{opacity:.55;cursor:not-allowed}
+.fm-drawer-btn{display:none}
+.fm-vtabs{display:none}
+/* layout */
+.fm-main{position:relative;display:grid;grid-template-columns:minmax(250px,30%) minmax(0,1fr) minmax(220px,24%);flex:1 1 auto;min-height:0}
+.fm-main.has-dock{grid-template-columns:minmax(230px,24%) minmax(0,1fr) minmax(200px,21%) minmax(220px,23%)}
+.fm-pane{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--fm-bg)}
+.fm-pane+.fm-pane{border-left:1px solid var(--fm-line)}
+.fm-ph{display:flex;align-items:center;gap:6px;min-height:30px;padding:4px 8px;font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fm-text-muted);border-bottom:1px solid var(--fm-line)}
+.fm-ph>.fm-acts{margin-left:auto}
+.fm-scroll{flex:1 1 auto;min-height:0;overflow:auto}
+.fm-nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fm-shipn{color:var(--fm-text-muted)}
+.fm-cnt{margin-left:auto;font:var(--fm-fs-s)/1 var(--fm-font-mono);font-variant-numeric:tabular-nums;color:var(--fm-text-muted)}
+.fm-face{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--fm-line);background:linear-gradient(135deg,var(--fm-raised),var(--fm-surface));font:600 9px/1 var(--fm-font-display);color:var(--fm-text)}
+.fm-face.is-lg{width:28px;height:28px;font-size:11px}
+/* badges and chips: text always, colour never alone */
+.fm-bdg,.fm-chip{display:inline-flex;align-items:center;gap:3px;flex:none;height:18px;padding:0 6px;border:1px solid var(--fm-line);border-radius:9px;background:var(--fm-bg);color:var(--fm-text-muted);font:500 var(--fm-fs-s)/1 var(--fm-font-body);white-space:nowrap}
+.fm-chip{border-radius:var(--fm-radius)}
+.fm-bdg i,.fm-chip i{font-style:normal}
+[data-tone="warn"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-warn);color:var(--fm-warn-ink);background:color-mix(in srgb,var(--fm-warn) 12%,var(--fm-bg))}
+[data-tone="bad"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-bad);color:var(--fm-bad-ink);background:color-mix(in srgb,var(--fm-bad) 10%,var(--fm-bg))}
+[data-tone="ok"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-ok);color:var(--fm-ok-ink);background:color-mix(in srgb,var(--fm-ok) 10%,var(--fm-bg))}
+[data-tone="own"]:is(.fm-bdg,.fm-chip){border-color:var(--fm-own);color:var(--fm-own-ink);background:color-mix(in srgb,var(--fm-own) 10%,var(--fm-bg))}
+/* messages, empty states, banners, tooltips, toasts */
+.fm-msg{display:flex;flex-direction:column;gap:6px;margin:8px;padding:9px 11px;border:1px solid var(--fm-line);border-left-width:3px;border-radius:var(--fm-radius);background:var(--fm-surface)}
+.fm-msg[data-tone="warn"]{border-left-color:var(--fm-warn)}.fm-msg[data-tone="bad"]{border-left-color:var(--fm-bad)}.fm-msg[data-tone="ok"]{border-left-color:var(--fm-ok)}.fm-msg[data-tone="own"]{border-left-color:var(--fm-own)}
+.fm-msg-t{font-weight:600}
+.fm-empty{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:380px;margin:auto;padding:24px;text-align:center;color:var(--fm-text-muted)}
+.fm-empty h3{margin:0;font:600 15px/1.25 var(--fm-font-display);color:var(--fm-text)}
+.fm-empty .fm-acts{justify-content:center}
+.fm-banner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 10px;border-bottom:1px solid var(--fm-line);background:color-mix(in srgb,var(--fm-own) 8%,var(--fm-surface));font-size:var(--fm-fs-s)}
+.fm-banner[data-tone="warn"]{background:color-mix(in srgb,var(--fm-warn) 13%,var(--fm-surface))}
+.fm-banner[data-tone="bad"]{background:color-mix(in srgb,var(--fm-bad) 10%,var(--fm-surface))}
+.fm-banner>p{flex:1 1 220px}
+.fm-tip{max-width:300px;padding:7px 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow);font-size:var(--fm-fs-s);color:var(--fm-text);white-space:normal}
+.fm-tip ul{margin:4px 0 0;padding-left:16px}
+.fm-tip .fm-acts{margin-top:6px}
+.fm-toast{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:7px 10px;border:1px solid var(--fm-line);border-left:3px solid var(--fm-ok);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow);font-size:var(--fm-fs-s)}
+.fm-toast[data-tone="warn"]{border-left-color:var(--fm-warn)}.fm-toast[data-tone="bad"]{border-left-color:var(--fm-bad)}.fm-toast[data-tone="own"]{border-left-color:var(--fm-own)}
+.fm-toast>p{flex:1 1 180px}
+/* the window's own toast (export and answers of actions) overlays the panes above the status lines: it never pushes them down */
+.fm>div>div:has(>.fm-toast){position:absolute;right:8px;bottom:72px;z-index:40;width:min(420px,calc(100% - 16px))}
+.fm-spin{display:inline-block;flex:none;width:12px;height:12px;border:2px solid var(--fm-line);border-top-color:var(--fm-own);border-radius:50%;animation:fm-rot .8s linear infinite}
+@keyframes fm-rot{to{transform:rotate(360deg)}}
+/* menus and popovers */
+.fm-menu{min-width:210px;padding:4px 0;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow)}
+.fm-menu-h{padding:5px 10px;font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--fm-text-muted)}
+.fm-menu-h>.fm-nm{display:block;text-transform:none;letter-spacing:0}
+.fm-mi{display:flex;align-items:center;gap:8px;width:100%;min-height:28px;padding:4px 10px;border:0;background:none;text-align:left;color:var(--fm-text)}
+.fm-mi:hover,.fm-mi.is-active{background:var(--fm-surface)}
+.fm-mi[aria-disabled="true"]{color:var(--fm-text-muted);opacity:.55;cursor:not-allowed}
+.fm-mi[aria-checked="true"]::after{content:"\2713";margin-left:auto;color:var(--fm-own-ink)}
+.fm-mi .fm-k{margin-left:auto;font:var(--fm-fs-s)/1 var(--fm-font-mono);color:var(--fm-text-muted)}
+.fm-mi-s{display:block;font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-menu hr{margin:4px 0;border:0;border-top:1px solid var(--fm-line)}
+.fm-menu-note{padding:2px 10px 6px 30px;font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-pop{display:flex;flex-direction:column;gap:8px;width:300px;max-width:100%;padding:10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-raised);box-shadow:var(--fm-shadow)}
+.fm-eft{margin:0;padding:8px 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);font:var(--fm-fs-s)/1.55 var(--fm-font-mono);white-space:pre;overflow:auto;color:var(--fm-text)}
+.fm-eft mark{background:color-mix(in srgb,var(--fm-warn) 25%,transparent);color:inherit}
+.fm-sw{position:relative;flex:none;width:30px;height:18px;padding:0;border:1px solid var(--fm-line);border-radius:9px;background:var(--fm-raised)}
+.fm-sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--fm-text-muted);transition:left .15s}
+.fm-sw[aria-checked="true"]{background:var(--fm-own);border-color:var(--fm-own)}
+.fm-sw[aria-checked="true"]::after{left:14px;background:var(--fm-pri-ink)}
+.fm-swl{display:flex;align-items:flex-start;gap:8px;font-size:var(--fm-fs-s)}
+/* status line */
+.fm-status{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:25px;padding:3px 10px;border-top:1px solid var(--fm-line);background:var(--fm-surface);font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-status>.fm-btn{margin-left:auto}
+.fm-dot{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;background:var(--fm-text-muted)}
+.fm-dot[data-tone="ok"]{background:var(--fm-ok)}.fm-dot[data-tone="warn"]{background:var(--fm-warn)}.fm-dot[data-tone="bad"]{background:var(--fm-bad)}
+/* narrow and very narrow */
+@container fmed (max-width:540px){.fm-ed-b{grid-template-columns:minmax(0,1fr)}.fm-ed-b>.fm-sl{border-left:0;border-top:1px solid var(--fm-line)}}
+@container fm (max-width:899px){
+  .fm-main,.fm-main.has-dock{display:flex;flex-direction:column;overflow:auto}
+  .fm-main>.fm-pane{flex:none;overflow:visible}
+  .fm-main>.fm-pane+.fm-pane{border-left:0;border-top:1px solid var(--fm-line)}
+  .fm-main>.fm-tree-pane{position:absolute;left:0;top:0;bottom:0;z-index:12;width:min(300px,86%);overflow:hidden;border-right:1px solid var(--fm-line);box-shadow:var(--fm-shadow)}
+  .fm-main>.fm-tree-pane[data-open="false"]{display:none}
+  .fm-main>.fm-dock{position:sticky;bottom:0;z-index:11;max-height:46%;overflow:hidden;border-top:1px solid var(--fm-line);box-shadow:var(--fm-shadow)}
+  .fm-drawer-btn{display:inline-flex}
+}
+@container fm (max-width:559px){
+  .fm-vtabs{display:flex;border-bottom:1px solid var(--fm-line);background:var(--fm-surface)}
+  .fm-vtabs>.fm-tab{flex:1;height:30px;border-radius:0}
+  .fm-main>.fm-tree-pane{position:static;width:auto;box-shadow:none;border-right:0}
+  .fm-main>.fm-tree-pane[data-open="false"]{display:flex}
+  .fm[data-panel="library"] .fm-main>.fm-pane:not(.fm-tree-pane),.fm[data-panel="editor"] .fm-main>.fm-pane:not(.fm-ed-pane),.fm[data-panel="stats"] .fm-main>.fm-pane:not(.fm-rail-pane){display:none}
+  .fm[data-panel] .fm-main>.fm-dock{display:flex}
+  .fm-drawer-btn{display:none}
+  .fm-bar>.fm-search{order:9;flex-basis:100%}
+}
+@media (prefers-reduced-motion:reduce){.fm *,.fm *::before,.fm *::after{animation:none!important;transition:none!important}}
+/* --- fm group: tree (sha256/16 17783e8524ccd7d0) --- */
+/* tree */
+.fm-filter{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;border-bottom:1px solid var(--fm-line)}
+.fm-fchip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border:1px solid var(--fm-line);border-radius:11px;background:var(--fm-bg);color:var(--fm-text-muted);font-size:var(--fm-fs-s)}
+.fm-fchip[aria-pressed="true"]{border-color:var(--fm-own);color:var(--fm-text);background:var(--fm-raised)}
+.fm-tree{padding:2px 0 8px}
+.fm-node{display:flex;align-items:center;gap:6px;min-height:var(--fm-row);padding:2px 8px;white-space:nowrap;cursor:default}
+.fm-node[aria-level="2"]{padding-left:20px}.fm-node[aria-level="3"]{padding-left:34px}.fm-node[aria-level="4"]{padding-left:48px}.fm-node[aria-level="5"]{padding-left:62px}
+.fm-node:hover{background:var(--fm-surface)}
+.fm-node[aria-selected="true"]{background:var(--fm-raised);box-shadow:inset 2px 0 0 var(--fm-own)}
+.fm-node:focus-visible{outline-offset:-2px}
+.fm-node[data-kind="root"]{margin-top:4px;font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fm-text-muted)}
+.fm-node[data-kind="doctrine"] .fm-nm,.fm-node[data-kind="group"] .fm-nm{color:var(--fm-text-muted)}
+.fm-node.has-note{flex-wrap:wrap;white-space:normal}
+.fm-node.has-note>.fm-nm{flex:1 1 9em;white-space:nowrap}
+.fm-tw{flex:none;width:12px;font:10px/1 var(--fm-font-mono);text-align:center;color:var(--fm-text-dim)}
+.fm-node[aria-expanded="true"]>.fm-tw::before{content:"\25BE"}.fm-node[aria-expanded="false"]>.fm-tw::before{content:"\25B8"}
+.fm-node>.fm-nm{flex:0 1 auto;min-width:min(9em,45%)}
+.fm-bdgs{display:flex;gap:4px;flex:none;margin-left:auto}
+.fm-cnt+.fm-bdgs{margin-left:0}
+.fm-note{flex-basis:100%;padding:2px 0 4px 18px;font-size:var(--fm-fs-s);color:var(--fm-text-muted);white-space:normal}
+.fm-note .fm-acts{margin-top:4px}
+.fm-node[data-kind="root"]>.fm-note{font:var(--fm-fs-s)/1.4 var(--fm-font-body);letter-spacing:0;text-transform:none;padding-left:0}
+.fm-cb{flex:none;display:grid;place-items:center;width:14px;height:14px;border:1px solid var(--fm-text-muted);border-radius:3px;font-size:10px;line-height:1;color:transparent}
+.fm-node[aria-checked="true"] .fm-cb{background:var(--fm-own);border-color:var(--fm-own);color:var(--fm-pri-ink)}
+.fm-skel{height:12px;margin:8px 10px;border-radius:3px;background:linear-gradient(90deg,var(--fm-raised),var(--fm-surface),var(--fm-raised));background-size:200% 100%;animation:fm-shim 1.4s linear infinite}
+.fm-skel:nth-child(3n+1){width:78%}.fm-skel:nth-child(3n+2){width:62%;margin-left:24px}.fm-skel:nth-child(3n){width:54%;margin-left:38px}
+@keyframes fm-shim{to{background-position:-200% 0}}
+.fm-vlist{position:relative;overflow-y:auto}
+.fm-vlist>.fm-vsp{width:1px}
+.fm-vlist>.fm-node{position:absolute;left:0;right:0;top:calc(var(--i) * var(--fm-row))}
+/* --- fm group: compare (sha256/16 81ae3d4d7e17e9d7) --- */
+/* compare and diff */
+.fm-cmp{display:flex;flex-direction:column;min-width:0;min-height:0}
+.fm-cmp-h{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:6px 10px;border-bottom:1px solid var(--fm-line);font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-cmp-h b{color:var(--fm-text)}
+.fm-cmp-h>.fm-acts{margin-left:auto}
+.fm-cmp-w{min-height:0;overflow:auto}
+.fm-cmp-t{width:100%;min-width:max-content;border-collapse:collapse;font-size:var(--fm-fs-s)}
+.fm-cmp-t th,.fm-cmp-t td{padding:4px 10px;border-bottom:1px solid var(--fm-line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fm-cmp-t th:first-child,.fm-cmp-t td:first-child{position:sticky;left:0;z-index:1;text-align:left;background:var(--fm-bg);color:var(--fm-text-muted)}
+.fm-cmp-t thead th{vertical-align:bottom;font-weight:600;color:var(--fm-text)}
+.fm-colh{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.fm-colh small{font-weight:400;color:var(--fm-text-muted)}
+.fm-cmp-t tr.is-sec td{background:var(--fm-surface);font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--fm-text-muted)}
+.fm-cmp-t .is-delta{border-left:1px solid var(--fm-line);background:color-mix(in srgb,var(--fm-own) 6%,var(--fm-bg))}
+.fm-cmp-t .is-badcol{background:color-mix(in srgb,var(--fm-bad) 7%,var(--fm-bg))}
+.fm-d{font-family:var(--fm-font-mono)}
+.fm-d[data-dir="better"]{color:var(--fm-ok-ink)}.fm-d[data-dir="worse"]{color:var(--fm-bad-ink)}.fm-d[data-dir="same"]{color:var(--fm-text-muted)}
+.fm-diff{margin:0;padding:4px 0;list-style:none;font-size:var(--fm-fs-s)}
+.fm-diff>li{display:grid;grid-template-columns:14px 1fr auto;gap:6px;padding:2px 10px}
+.fm-diff>li[data-op="out"]{background:color-mix(in srgb,var(--fm-bad) 9%,transparent)}
+.fm-diff>li[data-op="in"]{background:color-mix(in srgb,var(--fm-ok) 10%,transparent)}
+.fm-diff>li::before{content:"";font:700 var(--fm-fs-s)/1.3 var(--fm-font-mono)}
+.fm-diff>li[data-op="out"]::before{content:"\2212";color:var(--fm-bad-ink)}
+.fm-diff>li[data-op="in"]::before{content:"+";color:var(--fm-ok-ink)}
+.fm-ba{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-bottom:1px solid var(--fm-line)}
+.fm-ba>section+section{border-left:1px solid var(--fm-line)}
+.fm-ba h4{margin:0;padding:5px 10px;border-bottom:1px solid var(--fm-line);font:600 var(--fm-fs-s)/1.2 var(--fm-font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--fm-text-muted)}
+/* --- fm group: table (sha256/16 8ef50c34a1929df7) --- */
+/* tables */
+.fm-tbl{width:100%;border-collapse:collapse;font-size:var(--fm-fs-s)}
+.fm-tbl th,.fm-tbl td{padding:4px 8px;border-bottom:1px solid var(--fm-line);text-align:left;white-space:nowrap}
+.fm-tbl th{font-weight:600;color:var(--fm-text-muted)}
+.fm-tbl .n{text-align:right;font-family:var(--fm-font-mono);font-variant-numeric:tabular-nums}
+.fm-tbl tr.is-grp td{background:var(--fm-surface);font-weight:600}
+.fm-tbl tr.is-chg td{background:color-mix(in srgb,var(--fm-own) 8%,var(--fm-bg))}
+.fm-sort{padding:0;border:0;background:none;font-weight:600;color:var(--fm-text-muted)}
+.fm-sort[aria-sort="descending"]::after{content:" \25BE"}
+.fm-lvl{width:46px;padding:2px 4px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);text-align:center}
+/* --- fm group: form (sha256/16 9a56ccd01e7e1cfd) --- */
+/* dialogs and fields */
+.fm-scrim{position:absolute;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:var(--fm-scrim)}
+.fm-scrim.is-top{place-items:start center;padding-top:40px}
+.fm-dlg{display:flex;flex-direction:column;width:min(540px,100%);max-height:100%;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-surface);box-shadow:var(--fm-shadow)}
+.fm-dlg-h{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--fm-line)}
+.fm-dlg-h h2{margin:0;font:600 15px/1.2 var(--fm-font-display)}
+.fm-dlg-h>.fm-ib{margin-left:auto}
+.fm-dlg-b{display:flex;flex-direction:column;gap:10px;min-height:0;padding:12px;overflow:auto}
+.fm-dlg-f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:9px 12px;border-top:1px solid var(--fm-line)}
+.fm-dlg-f>.fm-btn:first-child:not(.is-pri){margin-right:auto}
+.fm-field{display:flex;flex-direction:column;gap:4px;font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-field input,.fm-field textarea,.fm-field select{width:100%;padding:5px 8px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);color:var(--fm-text);font-size:var(--fm-fs)}
+.fm-field input.fm-lvl{width:5ch;padding:2px 4px;text-align:center}
+.fm-field textarea{min-height:110px;font:var(--fm-fs-s)/1.5 var(--fm-font-mono);resize:vertical}
+.fm-lbl{display:flex;justify-content:space-between;gap:8px}
+.fm-count{font-family:var(--fm-font-mono);font-variant-numeric:tabular-nums}
+.fm-field.is-bad input,.fm-field.is-bad textarea{border-color:var(--fm-bad)}
+.fm-field.is-bad .fm-count{font-weight:600;color:var(--fm-bad-ink)}
+.fm-err{font-size:var(--fm-fs-s);color:var(--fm-bad-ink)}
+.fm-warn{font-size:var(--fm-fs-s);color:var(--fm-warn-ink)}
+.fm-hint{font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-opts{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;border:0}
+.fm-opts>legend{margin-bottom:4px;padding:0;font-size:var(--fm-fs-s);color:var(--fm-text-muted)}
+.fm-opt{display:flex;align-items:flex-start;gap:8px;padding:5px 8px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);color:var(--fm-text)}
+.fm-opt input{margin:2px 0 0;accent-color:var(--fm-own)}
+.fm-opt:has(input:checked){border-color:var(--fm-own)}
+.fm-seg{display:inline-flex;align-self:flex-start;flex-wrap:wrap;border:1px solid var(--fm-line);border-radius:var(--fm-radius);overflow:hidden}
+.fm-seg>label{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;background:var(--fm-bg);color:var(--fm-text)}
+.fm-seg>label+label{border-left:1px solid var(--fm-line)}
+.fm-seg>label:has(input:checked){background:var(--fm-raised);box-shadow:inset 0 -2px 0 var(--fm-own)}
+.fm-seg input{margin:0;accent-color:var(--fm-own)}
+.fm-prog{display:flex;flex-direction:column;gap:5px;font-size:var(--fm-fs-s)}
+.fm-prog .fm-meter{height:6px}
+.fm-lines{max-height:150px;margin:0;padding:6px 10px;border:1px solid var(--fm-line);border-radius:var(--fm-radius);background:var(--fm-bg);font:var(--fm-fs-s)/1.5 var(--fm-font-mono);list-style:none;overflow:auto}
+/* ===== (3) board only, not ported: .bd-* chrome, [data-bd-theme] blocks, inline --a / --v / --i values (the plugin sets them from data) ===== */
+*{box-sizing:border-box}
+body{margin:0;background:#0d1117;color:#e6edf3;font:14px/1.45 system-ui,sans-serif}
+.bd-head{padding:18px 24px;border-bottom:1px solid #30363d}.bd-head h1{margin:0 0 6px;font-size:20px}.bd-head p{margin:0 0 4px;max-width:1040px;color:#9da7b3}
+.bd-label{display:inline-block;margin:0 0 8px;padding:2px 8px;border:1px solid #d29922;border-radius:4px;color:#e3b341;font-size:12px}
+.bd-nav{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 24px;border-bottom:1px solid #30363d;background:#0d1117}
+.bd-nav a{padding:2px 9px;border:1px solid #30363d;border-radius:12px;color:#9da7b3;text-decoration:none;font-size:12px}
+.bd-nav a:hover,.bd-nav a:focus-visible{color:#fff;border-color:#8b949e;outline:none}
+.bd-theme{display:inline-flex;margin-left:auto;border:1px solid #30363d;border-radius:6px;overflow:hidden}
+.bd-theme button{padding:3px 10px;border:0;background:none;color:#9da7b3;font:12px system-ui,sans-serif;cursor:pointer}
+.bd-theme button[aria-pressed="true"]{background:#30363d;color:#fff}
+.bd-theme button:focus-visible{outline:2px solid #58a6ff;outline-offset:-2px}
+.bd-board{padding:20px 24px;border-bottom:1px solid #30363d;scroll-margin-top:44px}
+.bd-board h2{margin:0 0 4px;font-size:16px}.bd-board>p{margin:0 0 12px;max-width:1040px;color:#9da7b3}
+.bd-pair{display:flex;flex-wrap:wrap;align-items:flex-start;gap:18px}
+.bd-cell{flex:0 0 auto;max-width:100%}
+.bd-cell>small{display:block;margin-bottom:6px;color:#8b949e;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.bd-frame{position:relative;overflow:hidden;background:var(--fm-window)}
+.bd-frame.is-pad{padding:14px}
+.bd-note{max-width:1040px;margin-top:12px;color:#9da7b3;font-size:13px}.bd-note b,.bd-note code{color:#e6edf3}
+.bd-tag{display:inline-block;align-self:flex-start;margin:0 2px;padding:0 5px;border-radius:3px;background:#d29922;color:#0d1117;font:700 10px/16px ui-monospace,monospace;font-style:normal;letter-spacing:0;text-transform:none;white-space:nowrap;vertical-align:middle}
+.bd-ghost{display:grid;place-items:center;flex:1;margin:10px;border:1px dashed var(--fm-line);border-radius:var(--fm-radius);color:var(--fm-text-muted);font-size:12px;text-align:center}
+.bd-kbd{outline:2px solid var(--fm-own)!important;outline-offset:-2px}
+.bd-stack{display:flex;flex-direction:column;gap:10px}
+.bd-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+.bd-host{width:440px;max-width:100%;padding:14px 16px;border:1px solid var(--fm-line);background:var(--fm-surface);color:var(--fm-text);font:13px/1.45 system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.bd-host h4{margin:0 0 8px;font-size:14px}.bd-host p{margin:0 0 8px;color:var(--fm-text-muted)}.bd-host ul{margin:0 0 8px;padding-left:18px}
+.bd-host .bd-hb{display:flex;justify-content:flex-end;gap:8px}
+.bd-host button{height:28px;padding:0 12px;border:1px solid var(--fm-line);border-radius:4px;background:var(--fm-bg);color:var(--fm-text);font:inherit}
+.bd-host button.pri{border-color:var(--fm-bad);background:var(--fm-bad);color:#030507}
+.bd-frame[data-bd-theme="light"] .bd-host button.pri{color:#fff}
+.bd-host label{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px}
+.bd-hostmark{display:inline-block;margin:0 0 8px;padding:1px 6px;border:1px dashed var(--fm-text-muted);color:var(--fm-text-muted);font-size:11px}
+[data-bd-show="dark"] .bd-cell[data-bd-t="light"],[data-bd-show="light"] .bd-cell[data-bd-t="dark"]{display:none}
+</style></head><body>
+<header class="bd-head"><span class="bd-label">Design board, not product code · spec 2026-11-03-dp2-fit-manager-design.md @ 0b5c7b2d, decisions of 2026-11-04</span>
+<h1>Fit manager: solver and batch (L6)</h1><p>The deterministic solver and batch conversion, no AI: UI in L6, solver and jobs in L4 and L5 (spec 13, 18.8). Every cell is drawn in dark and light.</p></header>
+<nav class="bd-nav" aria-label="Board sections"><a href="#dialog">SV-1, SV-2</a><a href="#result">SV-3 to SV-6</a><a href="#batch">SV-7, SV-8, SV-12</a><a href="#done">SV-9 to SV-11, SV-13</a><a href="#fallback">SV-14</a><a href="#tree">Results folder</a><a href="#narrow">Narrow</a><span class="bd-theme" role="group" aria-label="Themes shown"><button type="button" value="both" aria-pressed="true">Both</button><button type="button" value="dark" aria-pressed="false">Dark</button><button type="button" value="light" aria-pressed="false">Light</button></span></nav>
+<main><section class="bd-board" id="dialog"><h2>SV-1 dialog: the request, with both baselines and the tolerance; SV-2 running</h2><p>From the editor toolbar or a row menu (no AI). The dialog is the request (Q6, spec 13.2): it opens prefilled with the fallback every time, DPS and EHP at least 98 % (the field offers 90-100) of B2 "As Vela Nyx flies it now", with B1 "As designed" selectable; nothing is remembered and there is no setting. Only Fix gates on numbers. Both baselines are always shown with their numbers.</p><div class="bd-pair"><div class="bd-cell"><small>SV-1</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Fix for Vela Nyx"><header class="fm-dlg-h"><h2>Fix for Vela Nyx</h2><i class="bd-tag">SV-1</i><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p class="fm-small"><span class="fm-shipn">Gila</span> · Shield Gila v3 · skills Vela Nyx · as of 14:02</p><div class="fm-field"><span>Keep DPS and EHP at least <input class="fm-lvl" value="98" aria-label="Tolerance in percent"> % of:</span></div><fieldset class="fm-opts"><legend>Baseline</legend><label class="fm-opt"><input type="radio" name="r3" checked><span>As Vela Nyx flies it now</span></label><label class="fm-opt"><input type="radio" name="r3"><span>As designed (all skills V)</span></label></fieldset><table class="fm-tbl"><thead><tr><th>Baseline</th><th class="n">DPS</th><th class="n">EHP</th></tr></thead><tbody><tr><td>As Vela Nyx flies it now <span class="fm-hint">· does not fit (powergrid 1,078 / 1,061 MW)</span></td><td class="n">489</td><td class="n">66,900</td></tr><tr><td>As designed (all skills V)</td><td class="n">512</td><td class="n">68,400</td></tr></tbody></table><fieldset class="fm-opts"><legend>Options</legend><label class="fm-opt"><input type="checkbox" checked><span>Allow T2 to T1 swaps</span></label><label class="fm-opt"><input type="checkbox"><span>Allow rig changes</span></label></fieldset></div><footer class="fm-dlg-f"><button class="fm-btn">Cancel</button><button class="fm-btn is-pri">Find</button></footer></div></div></div></div><div class="bd-cell"><small>SV-2</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:420px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Fix for Vela Nyx"><header class="fm-dlg-h"><h2>Fix for Vela Nyx</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><div class="fm-prog" role="status"><i class="bd-tag">SV-2</i><span><span class="fm-spin" aria-hidden="true"></span> Searching…</span></div></div><footer class="fm-dlg-f"><button class="fm-btn">Cancel</button></footer></div></div></div></div></div></section><section class="bd-board" id="result"><h2>SV-3 found with diff, SV-5 no candidate, SV-6 uncertain</h2><p>The result is always a Local draft, never a saved or game fit. Numbers are the engine's, before and after; the diff uses the before-and-after layout of board-compare.</p><div class="bd-pair"><div class="bd-cell"><small>SV-3</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Fix for Vela Nyx"><header class="fm-dlg-h"><h2>Fix for Vela Nyx</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p role="status"><i class="bd-tag">SV-3</i>Found a fit for Vela Nyx: 3 changes. Against as flown: DPS 489 → 481 (−1.6 %), EHP 66,900 → 67,500 (+0.9 %).</p><ul class="fm-diff" aria-label="Changes"><li data-op="out"><span>Drone Damage Amplifier II</span><span class="fm-meta">low 1</span></li><li data-op="in"><span>Drone Damage Amplifier I</span><span class="fm-meta">low 1</span></li><li data-op="out"><span>Multispectrum Shield Hardener II</span><span class="fm-meta">mid 3</span></li><li data-op="in"><span>Compact Multispectrum Shield Hardener</span><span class="fm-meta">mid 3</span></li><li data-op="out"><span>Cap Recharger II</span><span class="fm-meta">mid 6</span></li><li data-op="in"><span>Capacitor Power Relay II</span><span class="fm-meta">mid 6</span></li></ul><table class="fm-tbl"><thead><tr><th>Baseline</th><th class="n">DPS</th><th class="n">EHP</th></tr></thead><tbody><tr><td>As Vela Nyx flies it now <span class="fm-hint">· does not fit (powergrid 1,078 / 1,061 MW)</span></td><td class="n">489</td><td class="n">66,900</td></tr><tr><td>As designed (all skills V)</td><td class="n">512</td><td class="n">68,400</td></tr></tbody></table></div><footer class="fm-dlg-f"><button class="fm-btn">Close</button><button class="fm-btn">Compare</button><button class="fm-btn is-pri">Open draft</button></footer></div></div></div></div><div class="bd-cell"><small>SV-5</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="alertdialog" aria-modal="true" aria-label="Fix for Vela Nyx"><header class="fm-dlg-h"><h2>Fix for Vela Nyx</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><div class="fm-msg" data-tone="warn" role="status"><i class="bd-tag">SV-5</i><p>No fit keeps DPS and EHP at 98 % of as flown for Vela Nyx.</p><p>Limited by powergrid.</p><p>Closest: DPS −3.9 %, EHP −1.0 % with 2 changes; DPS −0.8 %, EHP −6.6 % with 1 change.</p><p>Train Advanced Weapon Upgrades to V to lift it.</p></div><p class="fm-hint">Training time: not computed.</p></div><footer class="fm-dlg-f"><button class="fm-btn">Close</button><button class="fm-btn">Open closest as draft</button><button class="fm-btn is-pri">Lower the bar</button></footer></div></div></div></div><div class="bd-cell"><small>SV-6</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Fix for Vela Nyx"><header class="fm-dlg-h"><h2>Fix for Vela Nyx</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><div class="fm-msg" data-tone="warn" role="status"><i class="bd-tag">SV-6</i><p>Uncertain: this fit relies on ancillary repairer charge use, which is not modelled.</p></div><ul class="fm-diff" aria-label="Changes"><li data-op="out"><span>Drone Damage Amplifier II</span><span class="fm-meta">low 1</span></li><li data-op="in"><span>Drone Damage Amplifier I</span><span class="fm-meta">low 1</span></li><li data-op="out"><span>Multispectrum Shield Hardener II</span><span class="fm-meta">mid 3</span></li><li data-op="in"><span>Compact Multispectrum Shield Hardener</span><span class="fm-meta">mid 3</span></li><li data-op="out"><span>Cap Recharger II</span><span class="fm-meta">mid 6</span></li><li data-op="in"><span>Capacitor Power Relay II</span><span class="fm-meta">mid 6</span></li></ul></div><footer class="fm-dlg-f"><button class="fm-btn">Close</button><button class="fm-btn">Compare</button><button class="fm-btn is-pri">Open draft</button></footer></div></div></div></div></div><div class="bd-note"><b>Spec 13.2, 18.8.</b> SV-3 names its baseline ("as flown" or "as designed"); {a} and {x} are the baseline's numbers (489 DPS and 66,900 EHP for Vela Nyx as flown, the same as board-skills CP-5 and board-proposals), {d} and {e} the signed change. SV-5's {closest} lists at most two candidates as signed changes. Downgrade and Convert use SV-3 with their own title and never stop for a loss.</div></section><section class="bd-board" id="batch"><h2>SV-7 batch setup with estimate, SV-8 progress, SV-12 over the limit</h2><p>Batch runs as an engine job: fits × hulls × one character, Convert only; it has no tolerance unless the request sets a gate (13.2, 13.3), and the setup asks only the baseline of its report. The estimate is pairs × evaluations per solve (about 150) × the engine's time per evaluation ÷ its workers (spec 13.3); the limit is an estimate of 30 minutes, not a pair count. Cancel keeps finished drafts.</p><div class="bd-pair"><div class="bd-cell"><small>SV-7</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Convert for Vela Nyx"><header class="fm-dlg-h"><h2>Convert for Vela Nyx</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p class="fm-small">From: Kestrel Works doctrines · 40 fits</p><div class="fm-field"><span>Target hulls</span><div class="fm-filter" style="padding:0;border:0"><button class="fm-fchip" aria-pressed="true">Every hull Vela Nyx can fly</button><button class="fm-fchip" aria-pressed="true">Cruiser</button><button class="fm-fchip" aria-pressed="false">Battlecruiser</button><button class="fm-fchip" aria-pressed="false">Battleship</button></div></div><fieldset class="fm-opts"><legend>Report against</legend><label class="fm-opt"><input type="radio" name="sv7-base" checked><span>As Vela Nyx flies it now</span></label><label class="fm-opt"><input type="radio" name="sv7-base"><span>As designed (all skills V)</span></label></fieldset><p class="fm-hint">Each draft reports its change against as flown; a loss does not stop a conversion.</p><fieldset class="fm-opts"><legend>Options</legend><label class="fm-opt"><input type="checkbox" checked><span>Allow T2 to T1 swaps</span></label><label class="fm-opt"><input type="checkbox" checked><span>Allow rig changes</span></label></fieldset><p role="status"><i class="bd-tag">SV-7</i>Convert 40 fits for Vela Nyx to 6 hulls: 240 pairs, about 4 min.</p></div><footer class="fm-dlg-f"><button class="fm-btn">Cancel</button><button class="fm-btn is-pri">Start</button></footer></div></div></div></div><div class="bd-cell"><small>SV-8</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:440px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Convert for Vela Nyx"><header class="fm-dlg-h"><h2>Convert for Vela Nyx</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><div class="fm-prog" role="status"><i class="bd-tag">SV-8</i><span>Converting… 96 of 240. 81 found, 15 without a fit.</span><span class="fm-meter" aria-hidden="true"><i style="--v:40%"></i></span></div></div><footer class="fm-dlg-f"><button class="fm-btn">Cancel</button></footer></div></div></div></div><div class="bd-cell"><small>SV-12</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:460px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Convert for Vela Nyx"><header class="fm-dlg-h"><h2>Convert for Vela Nyx</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p class="fm-small">From: Northwind Compact SRP · 20,388 fits · every hull Vela Nyx can fly · 26,400 pairs</p><div class="fm-msg" data-tone="bad" role="alert"><i class="bd-tag">SV-12</i><p>This batch would take about 6 h; the limit is 30 min. Pick fewer fits or hulls.</p></div></div><footer class="fm-dlg-f"><button class="fm-btn">Cancel</button><button class="fm-btn is-pri" disabled>Start</button></footer></div></div></div></div></div></section><section class="bd-board" id="done"><h2>SV-9 summary table, SV-10 cancelled, SV-11 engine stopped, SV-13 results expired</h2><p>Results never become saved or game fits by themselves: drafts in a results folder, with a summary sortable by loss and by change count (signed changes against as flown). The page turns each result page into drafts as it reads it; only results that finished while Fit manager was closed and stayed unread past the 30-minute retention expire (SV-13).</p><div class="bd-pair"><div class="bd-cell"><small>SV-9</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:720px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Conversion results"><header class="fm-dlg-h"><h2>Conversion results</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p role="status"><i class="bd-tag">SV-9</i>Done: 201 drafts in 'Conversion results 2026-11-03', 31 without a fit, 8 uncertain.</p><p class="fm-small">ΔDPS and ΔEHP compare each result with the fit as flown.</p><div style="overflow:auto"><table class="fm-tbl"><thead><tr><th>Fit</th><th>Hull</th><th>Outcome</th><th class="n"><button class="fm-sort">Changes</button></th><th class="n"><button class="fm-sort" aria-sort="descending">ΔDPS</button></th><th class="n"><button class="fm-sort">ΔEHP</button></th></tr></thead><tbody><tr><td dir="auto">Shield Gila v3</td><td>Gila</td><td><span class="fm-bdg" data-tone="ok"><i aria-hidden="true">✓</i>Found</span></td><td class="n">0</td><td class="n">±0.0 %</td><td class="n">±0.0 %</td></tr><tr><td dir="auto">Ishtar sentry</td><td>Gila</td><td><span class="fm-bdg" data-tone="warn"><i aria-hidden="true">!</i>Uncertain</span></td><td class="n">2</td><td class="n">−1.0 %</td><td class="n">−2.8 %</td></tr><tr><td dir="auto">Shield Gila v3</td><td>Ishtar</td><td><span class="fm-bdg" data-tone="ok"><i aria-hidden="true">✓</i>Found</span></td><td class="n">4</td><td class="n">−2.1 %</td><td class="n">+1.2 %</td></tr><tr><td dir="auto">Armor Ishtar HAM</td><td>Vexor Navy Issue</td><td><span class="fm-bdg" data-tone="ok"><i aria-hidden="true">✓</i>Found</span></td><td class="n">3</td><td class="n">−8.4 %</td><td class="n">−1.4 %</td></tr><tr><td dir="auto">Shield Gila logi support</td><td>Ishtar</td><td><span class="fm-bdg" data-tone="bad"><i aria-hidden="true">×</i>No fit</span></td><td class="n">0</td><td class="n">–</td><td class="n">–</td></tr></tbody></table></div></div><footer class="fm-dlg-f"><button class="fm-btn">Close</button><button class="fm-btn is-pri">Open results</button></footer></div></div></div></div><div class="bd-cell"><small>SV-10, SV-11, SV-13</small><div class="bd-frame" data-bd-theme="dark" style="width:440px"><div class="fm" data-scheme="dark"><div class="bd-stack" style="padding:8px"><div class="fm-toast" data-tone="own" role="status"><i class="bd-tag">SV-10</i><p>Cancelled after 96 of 240. 81 drafts kept.</p></div><div class="fm-toast" data-tone="bad" role="status"><i class="bd-tag">SV-11</i><p>The engine stopped during the batch. 132 of 240 done; drafts so far are kept.</p><button class="fm-btn is-sm is-pri">Resume</button></div><div class="fm-toast" data-tone="warn" role="status"><i class="bd-tag">SV-13</i><p>12 results finished while Fit manager was closed and expired before it read them.</p><button class="fm-btn is-sm is-pri">Run them again</button></div><div class="fm-toast" data-tone="bad" role="status"><i class="bd-tag">SV-15</i><p>The batch stopped with an error.</p><button class="fm-btn is-sm is-pri">Run them again</button></div></div></div></div></div></div></section><section class="bd-board" id="fallback"><h2>SV-14: the rule came from the fallback (an ask with no answer)</h2><p>An ask in words (board-proposals) may leave the rule open; AI Chat then asks one question (AQ-6). With no answer the solve uses the fallback of 13.2: Fix keeps DPS and EHP at 98 % of as flown, Downgrade and Convert gate only on validity and report the change. Every result made so says it: SV-3 and SV-9 here, the dock's cards (DK-3) on board-proposals. A rule from SV-1 or from the request has no SV-14 line.</p><div class="bd-pair"><div class="bd-cell"><small>SV-3 with SV-14 (Fix)</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Fix for Orsa Kell"><header class="fm-dlg-h"><h2>Fix for Orsa Kell</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p role="status"><i class="bd-tag">SV-3</i>Found a fit for Orsa Kell: 4 changes. Against as flown: DPS 402 → 396 (−1.5 %), EHP 58,200 → 58,900 (+1.2 %).</p><table class="fm-tbl"><thead><tr><th>Baseline</th><th class="n">DPS</th><th class="n">EHP</th></tr></thead><tbody><tr><td>As Orsa Kell flies it now <span class="fm-hint">· does not fit (CPU 412.6 / 400.0 tf)</span></td><td class="n">402</td><td class="n">58,200</td></tr><tr><td>As designed (all skills V)</td><td class="n">512</td><td class="n">68,400</td></tr></tbody></table><p class="fm-small"><i class="bd-tag">SV-14</i>No rule was given, so Fix kept DPS and EHP at 98 % of as flown.</p></div><footer class="fm-dlg-f"><button class="fm-btn">Close</button><button class="fm-btn">Compare</button><button class="fm-btn is-pri">Open draft</button></footer></div></div></div></div><div class="bd-cell"><small>SV-9 with SV-14 (Convert)</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:520px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Conversion results"><header class="fm-dlg-h"><h2>Conversion results</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p role="status"><i class="bd-tag">SV-9</i>Done: 46 drafts in 'Conversion results 2026-11-04', 6 without a fit, 2 uncertain.</p><p class="fm-small"><i class="bd-tag">SV-14</i>No rule was given, so the change is reported and a loss does not stop it.</p><p class="fm-small">ΔDPS and ΔEHP compare each result with the fit as flown.</p></div><footer class="fm-dlg-f"><button class="fm-btn">Close</button><button class="fm-btn is-pri">Open results</button></footer></div></div></div></div></div></section><section class="bd-board" id="tree"><h2>The Conversion results folder in the tree</h2><p>The folder is a Local folder named "Conversion results {date}". The character's name is joined from the owned <code>runs</code> table at display time, so it disappears with the character (spec 9.4); the second folder's character was removed.</p><div class="bd-pair"><div class="bd-cell"><small>Local root with results</small><div class="bd-frame" data-bd-theme="dark" style="width:380px"><div class="fm" data-scheme="dark"><section class="fm-pane fm-tree-pane" aria-label="Library"><div class="fm-ph">Library</div><div role="tree" aria-label="Library" aria-multiselectable="true" class="fm-tree"><div role="treeitem" class="fm-node" data-kind="root" aria-level="1" aria-expanded="true"><span class="fm-tw" aria-hidden="true"></span><span class="fm-nm" dir="auto">Local</span><span class="fm-cnt">232</span></div><div role="treeitem" class="fm-node" data-kind="folder" aria-level="2" aria-expanded="false"><span class="fm-tw" aria-hidden="true"></span><span class="fm-nm" dir="auto">Drafts</span><span class="fm-cnt">5</span></div><div role="treeitem" class="fm-node bd-kbd" data-kind="folder" aria-level="2" aria-expanded="true" tabindex="0"><span class="fm-tw" aria-hidden="true"></span><span class="fm-nm" dir="auto">Conversion results 2026-11-03 · Vela Nyx</span><span class="fm-cnt">201</span></div><div role="treeitem" class="fm-node" aria-level="3"><span class="fm-tw" aria-hidden="true"></span><span class="fm-nm" dir="auto"><span class="fm-shipn">Ishtar</span> · Shield Gila v3</span><span class="fm-bdgs"><span class="fm-bdg" data-tone="own"><i aria-hidden="true">◆</i>Draft</span></span></div><div role="treeitem" class="fm-node" aria-level="3"><span class="fm-tw" aria-hidden="true"></span><span class="fm-nm" dir="auto"><span class="fm-shipn">Vexor Navy Issue</span> · Armor Ishtar HAM</span><span class="fm-bdgs"><span class="fm-bdg" data-tone="own"><i aria-hidden="true">◆</i>Draft</span></span></div><div role="treeitem" class="fm-node" aria-level="3"><span class="fm-tw" aria-hidden="true"></span><span class="fm-nm" dir="auto"><span class="fm-shipn">Gila</span> · Ishtar sentry</span><span class="fm-bdgs"><span class="fm-bdg" data-tone="own"><i aria-hidden="true">◆</i>Draft</span></span></div><div role="treeitem" class="fm-node" data-kind="folder" aria-level="2" aria-expanded="false"><span class="fm-tw" aria-hidden="true"></span><span class="fm-nm" dir="auto">Conversion results 2026-11-01</span><span class="fm-cnt">88</span></div><div role="treeitem" class="fm-node" data-kind="folder" aria-level="2" aria-expanded="false"><span class="fm-tw" aria-hidden="true"></span><span class="fm-nm" dir="auto">Unfiled</span><span class="fm-cnt">6</span></div></div></section></div></div></div></div></section><section class="bd-board" id="narrow"><h2>Very narrow: SV-3 at 400 px</h2><p>The dialog fills the width; the diff and the table keep their columns.</p><div class="bd-pair"><div class="bd-cell"><small>400 px</small><div class="bd-frame is-pad" data-bd-theme="dark" style="width:400px"><div class="fm" data-scheme="dark"><div class="fm-dlg" role="dialog" aria-modal="true" aria-label="Fix for Vela Nyx"><header class="fm-dlg-h"><h2>Fix for Vela Nyx</h2><button class="fm-ib" aria-label="Close"><span aria-hidden="true">×</span></button></header><div class="fm-dlg-b"><p role="status"><i class="bd-tag">SV-3</i>Found a fit for Vela Nyx: 3 changes. Against as flown: DPS 489 → 481 (−1.6 %), EHP 66,900 → 67,500 (+0.9 %).</p><ul class="fm-diff" aria-label="Changes"><li data-op="out"><span>Drone Damage Amplifier II</span><span class="fm-meta">low 1</span></li><li data-op="in"><span>Drone Damage Amplifier I</span><span class="fm-meta">low 1</span></li><li data-op="out"><span>Multispectrum Shield Hardener II</span><span class="fm-meta">mid 3</span></li><li data-op="in"><span>Compact Multispectrum Shield Hardener</span><span class="fm-meta">mid 3</span></li><li data-op="out"><span>Cap Recharger II</span><span class="fm-meta">mid 6</span></li><li data-op="in"><span>Capacitor Power Relay II</span><span class="fm-meta">mid 6</span></li></ul><table class="fm-tbl"><thead><tr><th>Baseline</th><th class="n">DPS</th><th class="n">EHP</th></tr></thead><tbody><tr><td>As Vela Nyx flies it now <span class="fm-hint">· does not fit (powergrid 1,078 / 1,061 MW)</span></td><td class="n">489</td><td class="n">66,900</td></tr><tr><td>As designed (all skills V)</td><td class="n">512</td><td class="n">68,400</td></tr></tbody></table></div><footer class="fm-dlg-f"><button class="fm-btn">Close</button><button class="fm-btn">Compare</button><button class="fm-btn is-pri">Open draft</button></footer></div></div></div></div></div></section></main>
+<script>
+/* Board only: draws every cell twice (dark, then light), and the Both / Dark / Light switch. Not ported. */
+(function(){
+var A=['aria-labelledby','aria-describedby','aria-controls','for'];
+document.querySelectorAll('.bd-cell').forEach(function(c){
+ var l=c.cloneNode(true);c.setAttribute('data-bd-t','dark');l.setAttribute('data-bd-t','light');
+ l.querySelectorAll('[data-bd-theme]').forEach(function(f){f.setAttribute('data-bd-theme','light')});
+ l.querySelectorAll('.fm[data-scheme]').forEach(function(f){f.setAttribute('data-scheme','light')});
+ l.querySelectorAll('[id]').forEach(function(e){e.id+='-l'});
+ l.querySelectorAll('[name]').forEach(function(e){e.name+='-l'});
+ l.querySelectorAll(A.map(function(a){return '['+a+']'}).join(',')).forEach(function(e){A.forEach(function(a){var v=e.getAttribute(a);if(v)e.setAttribute(a,v.split(' ').map(function(x){return x+'-l'}).join(' '))})});
+ var s=c.querySelector('small'),t=l.querySelector('small');if(s){s.textContent+=' \u00b7 dark';t.textContent+=' \u00b7 light'}
+ c.after(l)});
+var n=document.querySelector('.bd-theme');
+n.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;document.body.setAttribute('data-bd-show',b.value);n.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))})});
+})();
+</script>
+</body></html>

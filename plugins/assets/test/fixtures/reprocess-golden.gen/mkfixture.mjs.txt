@@ -1,0 +1,12 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+const [src, dst] = process.argv.slice(2);
+const o = JSON.parse(readFileSync(src, 'utf8'));
+// The header text is kept in the fixture itself (fourth argument: the fixture to replace), so a regeneration does not rewrite it.
+const hdr = JSON.parse(readFileSync(process.argv[4], 'utf8'))._header;
+const lines = ['{', ` "_header": ${JSON.stringify(hdr)},`, ' "cases": ['];
+lines.push(o.cases.map(c => '  ' + JSON.stringify(c)).join(',\n'));
+lines.push(' ],', ' "pack": {');
+lines.push(Object.entries(o.pack).map(([k, v]) => `  "${k}": ${JSON.stringify(v)}`).join(',\n'));
+lines.push(' }', '}');
+writeFileSync(dst, lines.join('\n') + '\n');
+console.log(o.cases.map(c => c.typeId + ':' + c.status).join(' '));

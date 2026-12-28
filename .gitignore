@@ -1,0 +1,20 @@
+node_modules
+dist/
+bin/
+tmp/
+release/
+release-test/
+release-index/
+*.AppImage
+
+# Credentials, for example an upload token: never committed (the release checklist keeps them in .env)
+.env
+.env.*
+
+# Plugin sources: compiler output and the installable folder
+plugins/*/build/
+packages/*/build/
+
+# The build copies packages/gamelog-state/src here (plugins/multiclient/scripts/build.mjs)
+plugins/*/src/vendor/
+packages/industry-wasm/dist/
