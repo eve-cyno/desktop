@@ -184,16 +184,18 @@ node scripts/release-assemble.mjs <version> host/release/EVE-Cyno.AppImage <path
 3. Approve it. The script prints one line and waits, 4 hours at most:
 
    ```
-   APPROVE ON THE PHONE   version <version>   sha256 <8 characters> <8 characters> ...   request <id>   commit <8 characters>   <link to the run>
+   APPROVE ON THE PHONE   sign #<number>   version <version>   sha256 <8 characters> <8 characters> ...   request <id>   commit <8 characters>   <link to the run>
    ```
 
-   GitHub asks the reviewer on the phone. The name of the run there must show the same version, the same first 16 characters of the
-   SHA-256 and the same request id; the run's summary shows the whole SHA-256 and the files. Approve only then. Reject a request that
+   GitHub asks the reviewer on the phone. The screen there must show the same `sign #<number>`, and a job named
+   `sign <version> <first 16 characters of the SHA-256>` with the same version and the same 16 characters. The link opens the run: its
+   name also has the request id, and its summary the whole SHA-256 and the files. Approve only then. Reject a request that
    differs, or that comes when no release is being signed: somebody else started it.
 4. A `FAIL` line names the step that failed, and nothing was written. A rejected run ends as failed. A run that failed shows why with
    `gh run view <id> -R eve-cyno/desktop --log-failed`; a cancelled or failed run leaves nothing to clean up. When the script stops
    before the run ended (Ctrl-C, or no approval in time), it asks GitHub to cancel the run (`CANCEL REQUESTED`), which takes a
-   moment. A lost connection does not stop it: it reads the run again until the 4 hours are over. A `WARN` line names a run that may
+   moment. A lost connection does not stop it: it reads the run again until the 4 hours are over,
+   and tries the read of the approvals and the download 5 times each. A `WARN` line names a run that may
    still ask for the approval: reject it. After a crash or a power cut the script can neither cancel nor warn: reject that request on
    the phone. Fix the cause and run the command again, which makes a new request.
 5. `latest.json` must not change after signing (the next step checks it).

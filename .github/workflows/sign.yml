@@ -8,8 +8,9 @@
 #   would be signed. `sign` runs after it in the environment `signing`, which holds the secrets of the key, accepts only main and has a
 #   required reviewer: GitHub starts that job and hands it the secrets only after the approval. The environment must exist with those
 #   rules before this file is on main: GitHub makes a missing one by itself, with no rule at all.
-# - The run's name is what the reviewer compares: the version, the first 16 characters of the file's SHA-256 and the request id. `check`
-#   fails unless they are true of the payload, so a run that waits for its approval has a true name.
+# - What the reviewer compares: GitHub Mobile shows the workflow's name with the run's number ("sign #3") and the names of the jobs, not
+#   the run's name. So the job `sign` is named after the version and the first 16 characters of the file's SHA-256; the run's name has
+#   both and the request id. `check` fails unless they are true of the payload, and `sign` needs `check`: a job that asks has a true name.
 # - One attempt on the head of main: both jobs refuse a re-run, `check` a commit that is no longer the head. Start a new run instead.
 # - Manual only (workflow_dispatch), and only on main by a login listed in the Actions variable RELEASE_SIGNERS (comma-separated, no
 #   spaces; empty or unset refuses everyone): `check` fails the run otherwise. No login is written in this repository, and none
@@ -17,7 +18,7 @@
 #   ignores case) whose true/false alone reaches the step, and the step reads the ref and the login from the runner's own GITHUB_REF and
 #   GITHUB_TRIGGERING_ACTOR (not an env block) and never prints the login. Never run it with debug logging: that expands the expression.
 # - Inputs: purpose (release, the only one), payload (the file, base64), version (the manifest's; the trusted comment the app checks is
-#   built from it), sha256 (of the file), sha16 (its first 16 characters, for the run's name: an expression cannot cut a string) and
+#   built from it), sha256 (of the file), sha16 (its first 16 characters, for the names of the run and of `sign`: an expression cannot cut a string) and
 #   request (an id the caller picks, so it finds this run by its name). GitHub takes at most 65,535 characters of inputs, so the file can be about
 #   49 KB at most (this workflow refuses more than 64 KiB decoded too). The payload is public: it appears in the
 #   run's log (the step env), which anyone who can read the repository can read, once it is public too.
@@ -56,7 +57,7 @@ on:
         required: true
         type: string
       sha16:
-        description: 'The first 16 characters of sha256 (the name of the run shows them)'
+        description: 'The first 16 characters of sha256 (the names of the run and of the job show them)'
         required: true
         type: string
       request:
@@ -161,6 +162,7 @@ jobs:
           echo "manifest: version $VERSION"
 
   sign:
+    name: sign ${{ inputs.version }} ${{ inputs.sha16 }}
     needs: check
     runs-on: ubuntu-24.04
     timeout-minutes: 10

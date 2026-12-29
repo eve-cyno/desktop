@@ -11,7 +11,7 @@
 //    the signing, shredding and verifying steps with a throwaway encrypted key made in a temp dir.
 // 3. scripts/release-sign.sh against a fail-closed stub gh: the happy paths write a verified .minisig; a failed run, a missing artifact,
 //    a signature by another key and a payload over the limit each fail with a clear message and write nothing; purpose index is
-//    refused before anything leaves.
+//    refused before anything leaves. A read of the approvals or a download that fails is repeated a few times, an answer never.
 // Nothing reaches the network or GitHub, and no real key is used: only throwaway keys and the committed TEST keys.
 import * as cp from 'node:child_process';
 import * as crypto from 'node:crypto';
@@ -114,8 +114,11 @@ function staticChecks(text: string, w: Workflow): void {
   const minutes = (j: Job) => /^[1-9]\d?$/.test(j.keys.get('timeout-minutes') ?? '');
   check('SW-runner', J(w.jobs.map(j => j.id)) === J(['check', 'sign']) && w.jobs.every(j => j.keys.get('runs-on') === 'ubuntu-24.04' && minutes(j))
     && J([...checkJob.keys.keys()]) === J(['runs-on', 'timeout-minutes', 'steps']), J(w.jobs.map(j => [...j.keys])));
-  check('SW-sign-waits-for-approval', J([...signJob.keys.keys()]) === J(['needs', 'runs-on', 'timeout-minutes', 'environment', 'steps'])
+  check('SW-sign-waits-for-approval', J([...signJob.keys.keys()]) === J(['name', 'needs', 'runs-on', 'timeout-minutes', 'environment', 'steps'])
     && signJob.keys.get('needs') === 'check' && signJob.keys.get('environment') === 'signing' && (code.match(/\benvironment\b/g) ?? []).length === 1, J([...signJob.keys]));
+  // GitHub Mobile shows the reviewer the names of the jobs, not the run-name: the job that asks carries the version and the start of the
+  // hash, which `check` (it runs first) proved to be the payload's.
+  check('SW-sign-job-name', signJob.keys.get('name') === 'sign ${{ inputs.version }} ${{ inputs.sha16 }}', signJob.keys.get('name') ?? 'no name');
   // `check` names no secret at all, in no step and no form.
   const checkText = J(checkJob.steps.map(s => [[...s.keys], [...s.env], [...s.with], s.run]));
   check('SW-check-has-no-secret', checkJob.steps.length > 0 && !/secrets|password|minisign|github\.token/i.test(checkText) && !/KEY/.test(checkText)); // jq's `.key` is none
@@ -532,7 +535,7 @@ function testSigner(name: 'test-release' | 'test-index') {
   };
 }
 
-const RUN_ID = 4242, DECOY_ID = 9001, OPEN_ID = 3131;
+const RUN_ID = 4242, RUN_NUMBER = 17, DECOY_ID = 9001, OPEN_ID = 3131;
 const HEAD = '1a2b3c4d'.padEnd(40, '0'); // the head of the public repository's main, as the stub answers it
 const SYNCED = ['.github/workflows/sign.yml', 'host/src/keys/release.pub', 'host/src/keys/release-standby.pub']; // must equal the checkout's
 // The stub gh: answers only the calls release-sign.sh makes, each with -R eve-cyno/desktop; anything else exits 9x. Its run list shows a
@@ -541,7 +544,10 @@ const SYNCED = ['.github/workflows/sign.yml', 'host/src/keys/release.pub', 'host
 // is the workflow's own run-name (STUB_RUN_NAME) filled in from the dispatched inputs, as GitHub does it. STUB_WAITING reads (or "always")
 // answer "waiting" (for the approval) before the run ends; STUB_API_FAILS reads (or "always") fail first, then STUB_BAD_READS reads (or
 // "always") answer something that is no run. STUB_PENDING reads answer "pending". The list before the dispatch holds completed runs, and
-// one more run with the status STUB_OPEN; STUB_APPROVALS is the answer about the approvals.
+// one more run with the status STUB_OPEN; STUB_APPROVALS is the answer about the approvals. STUB_RUN_NUMBER is the run's number as JSON
+// (empty: the run object has none). STUB_APPROVALS_FAILS reads of the approvals (or "always") fail first, with an approval in their
+// output that must not count; then STUB_APPROVALS_BAD reads (or "always") answer no list. STUB_DOWNLOAD_FAILS downloads (or "always")
+// fail first and leave a part of the artifact behind; a download into a folder that is not empty is refused.
 const STUB = `#!/usr/bin/env bash
 set -u
 st=$STUB_STATE
@@ -549,6 +555,7 @@ printf '%s\\n' "$*" >> "$st/calls"
 [[ " $* " == *" -R eve-cyno/desktop "* || "$1 $2" == "api repos/eve-cyno/desktop/"* ]] || { echo "stub: no eve-cyno/desktop" >&2; exit 97; }
 title() { node -e 'const i = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(process.env.STUB_RUN_NAME.replace(/\\$\\{\\{ inputs\\.(\\w+) \\}\\}/g, (_, k) => i[k] ?? ""))' "$st/inputs.json"; }
 count() { n=$(( $(cat "$st/$1" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$st/$1"; echo "$n"; }
+among() { [ "$2" = always ] || [ "$(count "$1")" -le "$2" ]; } # among <counter> <n|always>: this call is one of the first n
 case "$1 $2" in
   "workflow run")
     [ "$*" = "workflow run sign.yml -R eve-cyno/desktop --ref main --json" ] || { echo "stub: unexpected dispatch: $*" >&2; exit 96; }
@@ -591,7 +598,8 @@ case "$1 $2" in
     p=\${STUB_PLACEHOLDER_VIEWS:-0}
     if [ "$p" = always ] || { [ "$p" != always ] && [ "$n" -le "$p" ]; }; then title=sign; n=0; fi
     [ -z "\${STUB_PLACEHOLDER_DONE:-}" ] || { title=sign; n=9; }
-    rest="\\"display_title\\":\\"$title\\",\\"name\\":\\"sign\\",\\"path\\":\\"\${STUB_PATH:-.github/workflows/sign.yml}\\",\\"head_branch\\":\\"\${STUB_BRANCH:-main}\\",\\"event\\":\\"\${STUB_EVENT:-workflow_dispatch}\\",\\"head_sha\\":\\"\${STUB_RUN_SHA:-${HEAD}}\\",\\"created_at\\":\\"\${STUB_CREATED_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}\\",\\"id\\":${RUN_ID}"
+    num=\${STUB_RUN_NUMBER-${RUN_NUMBER}}
+    rest="\${num:+\\"run_number\\":$num,}\\"display_title\\":\\"$title\\",\\"name\\":\\"sign\\",\\"path\\":\\"\${STUB_PATH:-.github/workflows/sign.yml}\\",\\"head_branch\\":\\"\${STUB_BRANCH:-main}\\",\\"event\\":\\"\${STUB_EVENT:-workflow_dispatch}\\",\\"head_sha\\":\\"\${STUB_RUN_SHA:-${HEAD}}\\",\\"created_at\\":\\"\${STUB_CREATED_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}\\",\\"id\\":${RUN_ID}"
     [ "$p" = always ] || [ "$n" = 0 ] || n=$((n - p))
     if [ -n "$held" ]; then echo "{\\"status\\":\\"pending\\",\\"conclusion\\":null,$rest}"
     elif [ "$n" = 0 ]; then echo "{\\"status\\":\\"queued\\",\\"conclusion\\":null,$rest}"
@@ -600,7 +608,11 @@ case "$1 $2" in
     else echo "{\\"status\\":\\"completed\\",\\"conclusion\\":\\"\${STUB_CONCLUSION:-success}\\",$rest}"; fi ;;
   "api repos/eve-cyno/desktop/actions/runs/${RUN_ID}/approvals")
     [ $# -eq 2 ] || exit 96
-    [ -z "\${STUB_APPROVALS_FAIL:-}" ] || { echo "HTTP 502" >&2; exit 1; }
+    if among approvals-failed "\${STUB_APPROVALS_FAILS:-0}"; then echo "$STUB_APPROVALS"; echo "HTTP 502" >&2; exit 1; fi
+    if among approvals-bad "\${STUB_APPROVALS_BAD:-0}"; then
+      case $(( $(count approvals-shape) % 4 )) in 0) echo null ;; 1) echo '<html>' ;; 2) ;; 3) echo '{"message":"Server Error"}' ;; esac
+      exit 0
+    fi
     echo "$STUB_APPROVALS" ;;
   "api repos/eve-cyno/desktop/git/ref/heads/main")
     [ $# -eq 2 ] || exit 96
@@ -619,7 +631,8 @@ case "$1 $2" in
   "run download")
     [ "$3" = "${RUN_ID}" ] || { echo "stub: run $3 is not this request's run" >&2; exit 98; }
     [ "$4 $5 $6 $7 $8" = "-R eve-cyno/desktop -n signature -D" ] && [ $# -eq 9 ] || exit 96
-    [ -z "\${STUB_NO_ARTIFACT:-}" ] || { echo "no valid artifacts found to download" >&2; exit 1; }
+    [ -d "$9" ] && [ -z "$(ls -A "$9")" ] || { echo "stub: the folder of the download is not empty" >&2; exit 96; }
+    if among downloads-failed "\${STUB_DOWNLOAD_FAILS:-0}"; then echo part > "$9/part"; echo "HTTP 502" >&2; exit 1; fi
     cp "$STUB_SIG" "$9/payload.minisig"
     [ -z "\${STUB_RACE:-}" ] || echo "a signature written meanwhile" > "$STUB_RACE"
     [ -z "\${STUB_EXTRA_FILE:-}" ] || echo extra > "$9/notes.txt" ;;
@@ -720,7 +733,7 @@ async function signScriptChecks(w: Workflow): Promise<void> {
   const leftAlone = /WARN a run named "sign 0\.1\.0 [0-9a-f]{16} [0-9a-f]{24}" may still ask for the approval: reject it/;
   check('SG-left-alone-is-named', [offMain, byPush, otherFlow, offMainUrl, doneUnnamed].every(r => leftAlone.test(r.err) && cancels(r) === 0), [offMain, byPush, otherFlow, offMainUrl, doneUnnamed].map(r => r.err.trim()).join(' / '));
   const runFailed = go({ env: { STUB_CONCLUSION: 'failure' } });
-  const noArt = go({ env: { STUB_NO_ARTIFACT: '1' } });
+  const noArt = go({ env: { STUB_DOWNLOAD_FAILS: 'always' } });
   const lost = go({ env: { STUB_NO_RUN: '1', RELEASE_SIGN_FIND_SECONDS: '0' } });
   // What signs is what is public: before the dispatch, sign.yml and both pinned keys on the public main equal this checkout's, byte for byte.
   const drift = SYNCED.map(f => go({ env: { STUB_DIFFERS: f } })), gone = go({ env: { STUB_MISSING: SYNCED[2] } }), noHead = go({ env: { STUB_NO_HEAD: '1' } }), badHead = go({ env: { STUB_HEAD: 'main' } });
@@ -730,10 +743,17 @@ async function signScriptChecks(w: Workflow): Promise<void> {
   // run starts to wait; the signature after it.
   const approved = go({ env: { STUB_WAITING: '3' } });
   const lines = (r: SignRun, re: RegExp) => r.out.split('\n').filter(l => re.test(l));
-  const approveLine = (r: SignRun) => `APPROVE ON THE PHONE   version ${VERSION}   sha256 ${sum.slice(0, 8)} ${sum.slice(8, 16)} ...   request ${r.inputs?.request}   commit ${HEAD.slice(0, 8)}   https://github.com/eve-cyno/desktop/actions/runs/${RUN_ID}`;
+  const approveLine = (r: SignRun) => `APPROVE ON THE PHONE   sign #${RUN_NUMBER}   version ${VERSION}   sha256 ${sum.slice(0, 8)} ${sum.slice(8, 16)} ...   request ${r.inputs?.request}   commit ${HEAD.slice(0, 8)}   https://github.com/eve-cyno/desktop/actions/runs/${RUN_ID}`;
   check('SG-approve-line', approved.code === 0 && approved.sig !== null && J(lines(approved, /^APPROVE/)) === J([approveLine(approved)]) && lines(approved, /^WAITING/).length === 1
     && approved.calls.filter(c => c === view).length === 5 && cancels(approved) === 0 && lines(approved, /^DISPATCH/)[0]?.includes(sum)
     && lines(offMain, /^APPROVE/).length === 0 && lines(never, /^APPROVE/).length === 0, `${approved.code} ${approved.out} ${approved.err}`);
+  // The number is the one the phone shows ("sign #17"). A run object without a valid one is an answer that could not be read: read again
+  // until the deadline, never approved under a wrong number.
+  const numberOf = (json: string) => go({ env: { STUB_RUN_NUMBER: json, STUB_WAITING: '1' } }), numbered = [numberOf('1'), numberOf('9007199254740991')];
+  const unnumbered = ['', 'null', '"17"', '0', '-1', '1.5', '9007199254740992', '[17]'].map(num => go({ env: { STUB_RUN_NUMBER: num, RELEASE_SIGN_WAIT_SECONDS: '1' } }));
+  check('SG-run-number', numbered.every((r, i) => r.code === 0 && r.sig !== null && lines(r, /^APPROVE/).length === 1 && r.out.includes(`APPROVE ON THE PHONE   sign #${['1', '9007199254740991'][i]}   version `))
+    && unnumbered.every(r => failWith(r, /FAIL the signing run 4242 did not end within 1s \(it could not be read: the last \d+ reads failed\)/) && nothing(r) && lines(r, /^APPROVE/).length === 0 && cancels(r) === 1),
+    [...numbered, ...unnumbered].map(r => `${r.code} ${lines(r, /^APPROVE/).join()} ${r.err.trim()}`).join(' / '));
   const rejected = go({ env: { STUB_WAITING: '2', STUB_CONCLUSION: 'failure' } });
   check('SG-rejected', failWith(rejected, new RegExp(`FAIL the signing run ${RUN_ID} ended: failure`)) && /rejected/.test(rejected.err) && nothing(rejected) && cancels(rejected) === 0
     && !rejected.calls.some(c => c.startsWith('run download')), `${rejected.code} ${rejected.err}`);
@@ -759,11 +779,18 @@ async function signScriptChecks(w: Workflow): Promise<void> {
     && [dead, noRun].every(r => failWith(r, unread) && nothing(r) && cancels(r) === 1 && cancelAsked.test(r.err)), [flaky, garbled, dead, noRun].map(r => `${r.code} ${r.err}`).join(' / '));
   // A signature counts only when a person approved it: GitHub's own record of the run says so for the environment signing, whether or not
   // a poll saw the run waiting. Without it (the environment has no reviewer, or the record cannot be read) nothing is downloaded.
-  const unapproved = ['[]', approval('rejected', 'signing'), approval('approved', 'index'), approval('approved'), '{"message":"Not Found"}', '<html>', '[null]'].map(a => go({ env: { STUB_APPROVALS: a } }));
-  const noRecord = go({ env: { STUB_APPROVALS_FAIL: '1' } }), waitedFor = go({ env: { STUB_APPROVALS: '[]', STUB_WAITING: '2' } });
-  check('SG-approved-by-a-person', [...unapproved, waitedFor].every(r => failWith(r, /FAIL the signing run 4242 has no approval for the environment signing/) && nothing(r) && !r.calls.some(c => c.startsWith('run download')))
-    && failWith(noRecord, /FAIL the approvals of the signing run 4242 could not be read/) && nothing(noRecord) && !noRecord.calls.some(c => c.startsWith('run download'))
-    && lines(ok, /^WAITING/).length === 0 && ok.code === 0, [...unapproved, noRecord, waitedFor].map(r => `${r.code} ${r.err.trim()}`).join(' / '));
+  // An answer without an approval is final: it is read once. Only a read that failed, or answered no list, is repeated, 5 times at most.
+  const unapproved = ['[]', approval('rejected', 'signing'), approval('approved', 'index'), approval('approved'), '[null]'].map(a => go({ env: { STUB_APPROVALS: a } }));
+  const approvalReads = (r: SignRun) => r.calls.filter(c => c === `${view}/approvals`).length, downloads = (r: SignRun) => r.calls.filter(c => c.startsWith('run download')).length;
+  const noRecord = go({ env: { STUB_APPROVALS_FAILS: 'always' } }), noList = go({ env: { STUB_APPROVALS_BAD: 'always' } }), waitedFor = go({ env: { STUB_APPROVALS: '[]', STUB_WAITING: '2' } });
+  check('SG-approved-by-a-person', [...unapproved, waitedFor].every(r => failWith(r, /FAIL the signing run 4242 has no approval for the environment signing: nothing written/) && nothing(r) && approvalReads(r) === 1 && downloads(r) === 0)
+    && [noRecord, noList].every(r => failWith(r, /FAIL the approvals of the signing run 4242 could not be read, 5 reads failed \(gh api [^)]*\): nothing written/) && nothing(r) && approvalReads(r) === 5 && downloads(r) === 0)
+    && lines(ok, /^WAITING/).length === 0 && ok.code === 0, [...unapproved, noRecord, noList, waitedFor].map(r => `${r.code} ${approvalReads(r)} ${r.err.trim()}`).join(' / '));
+  const lateRecord = go({ env: { STUB_APPROVALS_FAILS: '2' } }), lateList = go({ env: { STUB_APPROVALS_FAILS: '1', STUB_APPROVALS_BAD: '3' } });
+  const lateRefusal = go({ env: { STUB_APPROVALS_FAILS: '2', STUB_APPROVALS: '[]' } }); // the first answer that is read decides
+  check('SG-approvals-read-again', [lateRecord, lateList].every(r => r.code === 0 && r.sig !== null && r.err === '' && downloads(r) === 1) && approvalReads(lateRecord) === 3 && approvalReads(lateList) === 5
+    && failWith(lateRefusal, /has no approval for the environment signing/) && nothing(lateRefusal) && approvalReads(lateRefusal) === 3 && downloads(lateRefusal) === 0,
+    [lateRecord, lateList, lateRefusal].map(r => `${r.code} ${approvalReads(r)} ${r.err.trim()}`).join(' / '));
   // One request at a time: with a run that has not ended, the phone would ask twice and the two requests would be easy to mix up.
   const openRuns = ['queued', 'pending', 'waiting', 'requested', 'in_progress'].map(st => ({ st, r: go({ env: { STUB_OPEN: st } }) }));
   const openUnread = [go({ env: { STUB_OPEN_FAIL: '1' } }), go({ env: { STUB_OPEN_RAW: '<html>' } }), go({ env: { STUB_OPEN_RAW: '{}' } }), go({ env: { STUB_OPEN_RAW: '[{"databaseId":3131}]' } })];
@@ -795,8 +822,11 @@ async function signScriptChecks(w: Workflow): Promise<void> {
   check('SG-run-failed', failWith(runFailed, new RegExp(`FAIL the signing run ${RUN_ID} ended: failure \\(its log: gh run view ${RUN_ID} -R eve-cyno/desktop --log-failed\\)`)) && nothing(runFailed)
     && !runFailed.calls.some(c => c.startsWith('run download')) && failWith(cancelled, /ended: cancelled/) && nothing(cancelled), `${runFailed.err} / ${cancelled.err}`);
   const extra = go({ env: { STUB_EXTRA_FILE: '1' } });
-  check('SG-artifact-missing', failWith(noArt, new RegExp(`FAIL the signing run ${RUN_ID} has no artifact "signature"`)) && nothing(noArt)
-    && failWith(extra, /holds something other than one payload\.minisig/) && nothing(extra), `${noArt.err} / ${extra.err}`);
+  // A failed download is repeated, 5 times at most, each time into an empty folder; what was downloaded is judged once.
+  const lateArt = go({ env: { STUB_DOWNLOAD_FAILS: '2' } });
+  check('SG-artifact-missing', failWith(noArt, new RegExp(`FAIL the artifact "signature" of the signing run ${RUN_ID} could not be downloaded, 5 downloads failed \\(gh run download [^)]*\\): nothing written`)) && nothing(noArt) && downloads(noArt) === 5
+    && failWith(extra, /holds something other than one payload\.minisig/) && nothing(extra) && downloads(extra) === 1, `${downloads(noArt)} ${noArt.err} / ${downloads(extra)} ${extra.err}`);
+  check('SG-download-again', lateArt.code === 0 && lateArt.sig !== null && lateArt.err === '' && downloads(lateArt) === 3 && approvalReads(lateArt) === 1, `${lateArt.code} ${downloads(lateArt)} ${lateArt.err}`);
   const otherKey = go({ sig: signIndex(manifest, RCOMMENT) });
   const otherComment = go({ sig: signRelease(manifest, 'eve-cyno-desktop release stable 0.1.1') });
   const flipped = (() => { const s = signRelease(manifest, RCOMMENT).split('\n'); const b = Buffer.from(s[1], 'base64'); b[20] ^= 1; s[1] = b.toString('base64'); return s.join('\n'); })();
@@ -805,7 +835,7 @@ async function signScriptChecks(w: Workflow): Promise<void> {
   check('SG-other-key', failWith(otherKey, /FAIL the signature from the run: signed by a key that is not a pinned release key here/) && nothing(otherKey)
     && failWith(product, /signed by a key that is not a pinned release key here/) && nothing(product) && !product.out.includes('NOTE --test-key'), `${otherKey.err} / ${product.err}`);
   check('SG-wrong-signature', failWith(otherComment, /carries the trusted comment "eve-cyno-desktop release stable 0\.1\.1", not "eve-cyno-desktop release stable 0\.1\.0"/) && nothing(otherComment)
-    && failWith(tampered, /the signature does not match the file/) && nothing(tampered), `${otherComment.err} / ${tampered.err}`);
+    && failWith(tampered, /the signature does not match the file/) && nothing(tampered) && [otherKey, otherComment, tampered].every(r => downloads(r) === 1), `${otherComment.err} / ${tampered.err}`);
   // Too large: over 64 KiB, or inputs over GitHub's 65,535 characters; refused before any gh call. The wide one is a release manifest the
   // app accepts (an unknown top-level key pads it), so it passes every other check and only the dispatch limit stops it.
   const big = go({ bytes: crypto.randomBytes(65_537) });
@@ -865,7 +895,7 @@ async function signScriptChecks(w: Workflow): Promise<void> {
   check('SG-dist-keys-match-src', failWith(stale, /FAIL host\/dist pins other release keys than host\/src\/keys\/release\{,-standby\}\.pub: build the host again/) && stale.calls.length === 0 && nothing(stale)
     && fresh.calls.length > 0 && /not a pinned release key here/.test(fresh.err), `${stale.err} / ${fresh.err}`);
   // Every gh call of every run named the repository, and the script's own text names it on every gh line.
-  const all = [ok, url, runFailed, cancelled, noArt, extra, otherKey, otherComment, tampered, product, lost, twice, renamed, refused, offMain, byPush, otherFlow, offMainUrl, late, never, doneUnnamed, ...drift, gone, noHead, approved, rejected, moved, timedOut, stuck, ...stopped, flaky, dead, garbled, noRun, ...unapproved, noRecord, waitedFor, ...openRuns.map(x => x.r), ...openUnread, held, ...unsure];
+  const all = [ok, url, runFailed, cancelled, noArt, extra, otherKey, otherComment, tampered, product, lost, twice, renamed, refused, offMain, byPush, otherFlow, offMainUrl, late, never, doneUnnamed, ...drift, gone, noHead, approved, rejected, moved, timedOut, stuck, ...stopped, flaky, dead, garbled, noRun, ...unapproved, noRecord, noList, waitedFor, ...numbered, ...unnumbered, lateRecord, lateList, lateRefusal, lateArt, ...openRuns.map(x => x.r), ...openUnread, held, ...unsure];
   const src = fs.readFileSync(SCRIPT, 'utf8').split('\n').filter(l => !/^\s*#/.test(l));
   // A gh call is `gh <command>` outside a quoted string (messages name commands too); each has -R "$repo" right after its subcommand.
   const unquoted = (l: string) => l.replace(/"(?:[^"\\]|\\.)*"/g, '""');
