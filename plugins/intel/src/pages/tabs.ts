@@ -1,4 +1,4 @@
-// The tab bar on top of the Intel page (board-intel-p2-2026-11-14e): Feed and the other views. Only the selected tab's view is open; the app starts on Feed.
+// The tab bar on top of the Intel page (board-intel-p2-2026-12-28): Feed and the other views. Only the selected tab's view is open; the app starts on Feed.
 import { button, el } from './dom.js';
 
 export const HOOKS = ['views', 'view-feed', 'view-camps', 'view-route', 'view-roam'];

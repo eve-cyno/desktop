@@ -39,12 +39,13 @@ const GATES = [
   gate({ system_id: id('Perimeter'), to_system_id: id('Jita'), state: 'kills' }),
 ];
 
-function rig(over: { gates?: DatasetView<GatesNow> | null; profile?: DatasetView<GatesProfile> | null; layer?: 'none' | 'ok' | 'missing'; origins?: { label: string; system: number; kind: 'character' | 'home' }[]; states?: GateState[] } = {}) {
+function rig(over: { gates?: DatasetView<GatesNow> | null; profile?: DatasetView<GatesProfile> | null; layer?: 'none' | 'ok' | 'missing'; origins?: { label: string; system: number; kind: 'character' | 'home' }[]; states?: GateState[]; mapOn?: boolean } = {}) {
   const wants: [string, boolean][] = [];
   const state = { gates: over.gates === undefined ? ok(snap(GATES)) : over.gates, profile: over.profile ?? null, layer: over.layer ?? 'ok', profileCalls: 0, now: NOW };
   const listeners: (() => void)[] = [];
   const saved: GateState[][] = [];
-  const sets: MapMarker[][] = []; let clears = 0, wakes = 0;
+  const sets: MapMarker[][] = []; let offs = 0, wakes = 0;
+  const savedMap: boolean[] = [];
   const parent = doc.createElement('div') as unknown as HTMLElement;
   const view = mountCamps(parent, {
     ctl: {
@@ -52,12 +53,13 @@ function rig(over: { gates?: DatasetView<GatesNow> | null; profile?: DatasetView
       loadProfile: () => { state.profileCalls++; return Promise.resolve(); }, onChange: f => { listeners.push(f); },
     },
     states: over.states ?? [...DEFAULT_SHOW_STATES], saveStates: v => { saved.push([...v]); },
+    mapOn: over.mapOn ?? false, saveMapOn: on => { savedMap.push(on); },
     u, now: () => state.now, origins: () => over.origins ?? [{ label: 'Kel Marrow', system: idx('Tama'), kind: 'character' }, { label: 'Jita', system: idx('Jita'), kind: 'home' }],
-    layer: state.layer === 'none' ? null : { set: m => { sets.push(m); }, clear: () => { clears++; }, wake: () => { wakes++; }, state: () => (state.layer === 'missing' ? 'missing' : 'ok') },
+    layer: state.layer === 'none' ? null : { set: m => { sets.push(m); }, off: () => { offs++; }, wake: () => { wakes++; }, state: () => (state.layer === 'missing' ? 'missing' : 'ok') },
   });
   const body = (): El => (parent as unknown as El).kids[0];
   const q = (hook: string): El[] => body().querySelectorAll(`[data-t="${hook}"]`);
-  return { view, wants, state, sets, saved, wakes: () => wakes, clears: () => clears, body, q, fire: () => { for (const f of listeners) f(); } };
+  return { view, wants, state, sets, saved, savedMap, wakes: () => wakes, offs: () => offs, body, q, fire: () => { for (const f of listeners) f(); } };
 }
 
 test('open(true) asks for the camps data and open(false) lets it go', () => {
@@ -203,25 +205,25 @@ test('newer, not published and unavailable show their sentence and no numbers', 
   }
 });
 
-test('Show on map: on asks for mapCamps and draws info markers that renew with each refresh; off clears the layer', () => {
+test('Show on map: on asks for mapCamps and draws info markers that renew with each refresh; off empties the layer', () => {
   const r = rig();
   r.view.refresh();
   const sw = r.q('camps-map')[0];
   assert.equal(sw.getAttribute('role'), 'switch');
   assert.equal(sw.getAttribute('aria-checked'), 'false');
-  assert.equal(r.sets.length, 0, 'off by default: nothing is drawn');
+  assert.equal(r.sets.length, 0, 'switched off: nothing is drawn');
   sw.fire('click');
   assert.deepEqual(r.wants.at(-1), ['mapCamps', true]);
   assert.equal(r.q('camps-map')[0].getAttribute('aria-checked'), 'true');
   assert.equal(r.sets.length, 1);
-  assert.deepEqual(r.sets[0].map(m => [m.kind, m.label, m.expiresAt]), [['info', 'camp', NOW + 120_000], ['info', 'camp', NOW + 120_000], ['info', 'camp', NOW + 120_000]], 'one marker per listed system, the kills row included');
+  assert.deepEqual(r.sets[0].map(m => [m.kind, m.label, m.expiresAt]), [['info', 'camp', NOW + 120_000], ['info', 'gank', NOW + 120_000]], 'one marker per camped system; a kills-only system gets none');
   r.state.now = NOW + 60_000;
   r.fire();
   assert.equal(r.sets.length, 2);
   assert.equal(r.sets[1][0].expiresAt, NOW + 180_000);
   r.q('camps-map')[0].fire('click');
   assert.deepEqual(r.wants.at(-1), ['mapCamps', false]);
-  assert.equal(r.clears(), 1);
+  assert.equal(r.offs(), 2, 'off says so to the layer (the first refresh did too)');
   assert.equal(r.q('camps-map')[0].getAttribute('aria-checked'), 'false');
   r.fire();
   assert.equal(r.sets.length, 2, 'off again: no more markers');
@@ -239,21 +241,83 @@ test('Map missing: the switch is disabled, the banner says why, the list keeps w
   }
 });
 
-test('a Map that goes missing while the switch is on ends the map request and keeps the list', () => {
-  const r = rig();
+test('a Map that goes missing while the switch is on: disabled and unchecked, nothing fetched, sent or written; the wish applies when it answers again', () => {
+  const r = rig({ mapOn: true });
   r.view.refresh();
-  r.q('camps-map')[0].fire('click');
+  assert.deepEqual(r.wants.at(-1), ['mapCamps', true]);
   const drawn = r.sets.length;
   r.state.layer = 'missing';
   r.fire();
   assert.deepEqual(r.wants.at(-1), ['mapCamps', false]);
-  assert.equal(r.clears(), 1, 'the markers already on the map are taken off');
+  assert.equal(r.sets.length, drawn, 'nothing is sent to a Map that is gone');
+  assert.equal(r.offs(), 0, 'and nothing relabels the layer');
   assert.equal(r.q('camps-row').length, 3);
-  assert.ok(r.q('camps-map')[0].hasAttribute('disabled'));
+  const sw = r.q('camps-map')[0];
+  assert.ok(sw.hasAttribute('disabled'));
+  assert.equal(sw.getAttribute('aria-checked'), 'false');
+  assert.equal(r.q('camps-banner').length, 1);
+  sw.fire('click');
+  assert.deepEqual(r.savedMap, [], 'a missing Map writes nothing');
   r.state.layer = 'ok';
   r.fire();
-  assert.equal(r.sets.length, drawn, 'nothing is drawn when the Map comes back: the switch stays off');
-  assert.equal(r.q('camps-map')[0].getAttribute('aria-checked'), 'false');
+  assert.deepEqual(r.wants.at(-1), ['mapCamps', true]);
+  assert.equal(r.sets.length, drawn + 1, 'drawn again without a click');
+  assert.equal(r.q('camps-map')[0].getAttribute('aria-checked'), 'true');
+  assert.ok(!r.q('camps-map')[0].hasAttribute('disabled'));
+});
+
+test('a Map missing from the first refresh asks for no data and sends nothing', () => {
+  const r = rig({ mapOn: true, layer: 'missing' });
+  r.view.refresh();
+  assert.deepEqual(r.wants, []);
+  assert.equal(r.sets.length + r.offs(), 0);
+  r.state.layer = 'ok';
+  r.fire();
+  assert.deepEqual(r.wants.at(-1), ['mapCamps', true]);
+  assert.equal(r.sets.length, 1);
+});
+
+test('the stored switch on: markers go out without the tab ever being opened, and no list is built for a hidden view', () => {
+  const r = rig({ mapOn: true });
+  r.view.open(false);
+  r.view.refresh();
+  assert.deepEqual(r.wants.filter(w => w[0] === 'mapCamps'), [['mapCamps', true]]);
+  assert.equal(r.sets.length, 1);
+  assert.deepEqual(r.sets[0].map(m => m.system).sort(), [id('Jita'), id('Tama')].sort());
+  assert.equal(r.q('camps-row').length, 0, 'no list DOM while the view is off');
+  assert.equal(r.body().kids.length, 0);
+  r.view.open(true); r.view.refresh();
+  assert.equal(r.q('camps-row').length, 3, 'the list is there once the tab opens');
+});
+
+test('an unchanged set is sent again only for the minute renewal', () => {
+  const r = rig({ mapOn: true });
+  r.view.refresh(); r.fire(); r.view.refresh();
+  assert.equal(r.sets.length, 1);
+  r.state.now = NOW + 30_000; r.fire();
+  assert.equal(r.sets.length, 1);
+  r.state.now = NOW + 60_000; r.fire();
+  assert.equal(r.sets.length, 2);
+  assert.equal(r.sets[1][0].expiresAt, NOW + 180_000);
+});
+
+test('a switch off from the start names the layer as off, once, and fetches nothing', () => {
+  const r = rig({ mapOn: false });
+  r.view.open(false);
+  r.view.refresh(); r.fire(); r.state.now = NOW + 60_000; r.fire();
+  assert.equal(r.offs(), 1);
+  assert.equal(r.sets.length, 0);
+  assert.deepEqual(r.wants.filter(w => w[0] === 'mapCamps'), []);
+});
+
+test('only a click writes the switch', () => {
+  const r = rig({ mapOn: true });
+  r.view.open(true); r.view.refresh(); r.fire();
+  assert.deepEqual(r.savedMap, []);
+  r.q('camps-map')[0].fire('click');
+  assert.deepEqual(r.savedMap, [false]);
+  r.q('camps-map')[0].fire('click');
+  assert.deepEqual(r.savedMap, [false, true]);
 });
 
 test('a gate with a destination outside the universe shows with its id (the golden gates-now file)', () => {
@@ -306,7 +370,7 @@ test('a refresh that cannot read the file logs once, takes the markers off the m
   const r = rig();
   r.view.refresh();
   r.q('camps-map')[0].fire('click');
-  assert.equal(r.clears(), 0);
+  assert.equal(r.sets.at(-1)!.length, 2);
   const warns: unknown[][] = [];
   const was = console.warn;
   console.warn = (...a: unknown[]) => { warns.push(a); };
@@ -317,7 +381,7 @@ test('a refresh that cannot read the file logs once, takes the markers off the m
   assert.equal(r.body().getAttribute('data-state'), 'unavailable');
   assert.equal(warns.length, 1);
   assert.match(String(warns[0][0]), /^intel: gate camps could not be read/);
-  assert.equal(r.clears(), 1, 'the old markers do not stay on the map');
+  assert.deepEqual(r.sets.at(-1), [], 'the old markers do not stay on the map');
   assert.equal(r.q('camps-origins').length, 1);
   assert.equal(r.q('camps-map').length, 1);
   assert.equal(r.q('camps-state').length, 1, 'the tools stay and one message follows, whatever the layout');
@@ -343,17 +407,17 @@ test('the Map is asked once, on the first open, never at mount', () => {
   assert.equal(r.wakes(), 1, 'closing asks nothing');
 });
 
-test('the markers leave the map when the gates file turns non-ok', () => {
+test('the markers leave the map when the gates file turns non-ok; the layer stays, empty', () => {
   const r = rig();
   r.view.refresh();
   r.q('camps-map')[0].fire('click');
   assert.equal(r.sets.length, 1);
-  assert.equal(r.clears(), 0);
   r.state.gates = { kind: 'unavailable' };
   r.fire();
-  assert.equal(r.clears(), 1, 'the old drawing must not outlive the answer');
+  assert.equal(r.sets.length, 2);
+  assert.deepEqual(r.sets.at(-1), [], 'the old drawing must not outlive the answer');
   r.fire();
-  assert.equal(r.clears(), 1, 'cleared once');
+  assert.equal(r.sets.length, 2, 'emptied once');
 });
 
 // ---- snapshot age (rules of 2026-11-14)
@@ -392,7 +456,7 @@ test('exactly 4 min is current: no age banner', () => {
   assert.equal(r.q('camps-banner').length, 0);
 });
 
-test('out of date: no camps-row, the out-of-date message in camps-state, a one-line dated footer and the credit, data-state unavailable, the camps layer cleared', () => {
+test('out of date: no camps-row, the out-of-date message in camps-state, a one-line dated footer and the credit, data-state unavailable, the camps layer emptied', () => {
   const r = rig();
   r.q('camps-map');
   r.view.refresh();
@@ -411,8 +475,8 @@ test('out of date: no camps-row, the out-of-date message in camps-state, a one-l
   assert.equal(r.q('foot-caveat').length, 0);
   assert.equal(r.q('foot-credit').length, 1);
   assert.equal(r.q('camps-banner').length, 0);
-  assert.equal(r.sets.length, 1, 'no new markers');
-  assert.equal(r.clears(), 1, 'the old drawing is cleared');
+  assert.equal(r.sets.length, 2);
+  assert.deepEqual(r.sets.at(-1), [], 'the old drawing is gone, the layer stays');
 });
 
 test('out of date and empty: never No kills seen', () => {
@@ -488,7 +552,7 @@ test('the list and the markers show only the checked states, and a change redraw
   r.view.refresh();
   assert.equal(r.q('camps-row').length, 3);
   r.q('camps-map')[0].fire('click');
-  assert.equal(r.sets.at(-1)!.length, 3, 'a marker for every listed row, the kills row included');
+  assert.equal(r.sets.at(-1)!.length, 2, 'a marker for every camped system, none for the kills row');
   ptick(r, 'kills', false);
   assert.equal(r.q('camps-row').length, 2);
   assert.ok(!r.body().textContent.includes('Kills, no camp pattern'));
@@ -499,19 +563,17 @@ test('the list and the markers show only the checked states, and a change redraw
   assert.deepEqual(r.sets.at(-1)!.map(m => m.system), [id('Jita')]);
 });
 
-test('no state checked: "No gates listed" / "No state is checked.", no footer, nothing drawn, the layer cleared', () => {
+test('no state checked: "No gates listed" / "No state is checked.", no footer, nothing drawn, the layer emptied', () => {
   const r = rig();
   r.view.refresh();
   r.q('camps-map')[0].fire('click');
   for (const s of ['fight', 'likely_camp', 'gank']) ptick(r, s, false);
-  const drawn = r.sets.length;
   ptick(r, 'kills', false);
   assert.equal(r.body().getAttribute('data-state'), 'empty');
   assert.equal(r.q('camps-state')[0].textContent, 'No gates listedNo state is checked.');
   assert.equal(r.q('foot').length, 0);
   assert.equal(r.q('camps-row').length, 0);
-  assert.equal(r.sets.length, drawn, 'no new markers');
-  assert.ok(r.clears() >= 1, 'the old drawing is cleared');
+  assert.deepEqual(r.sets.at(-1), [], 'the old drawing is gone');
 });
 
 test('nothing in the checked states while other states have kills: the sentence names the labels, singular for one, and counts the other gates; footer line 1 and the credit', () => {
@@ -642,4 +704,14 @@ test('open(false) marks the body data-off and open(true) clears it; the body nev
   r.view.open(true);
   assert.equal(r.body().hasAttribute('data-off'), false);
   assert.deepEqual(parent.kids, kids);
+});
+
+test('a newer kill on a shown gate is sent at once: the Map card counts the age from it', () => {
+  const r = rig({ mapOn: true });
+  r.view.refresh();
+  assert.equal(r.sets.length, 1);
+  r.state.gates = ok(snap(GATES.map(g => ({ ...g, last_kill: '2026-11-14T12:01:00Z' }))));
+  r.state.now = NOW + 5_000; r.fire();
+  assert.equal(r.sets.length, 2);
+  assert.ok(r.sets[1].every(m => m.at === Date.parse('2026-11-14T12:01:00Z')));
 });

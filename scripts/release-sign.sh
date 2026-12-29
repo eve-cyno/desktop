@@ -10,18 +10,29 @@
 #    comment has the form the app checks (`eve-cyno-desktop release stable <x.y.z>`), and the file is a release manifest the app's own
 #    parser accepts, for that channel and version; <file>.minisig does not exist yet; and host/dist pins the same keys as
 #    host/src/keys (a stale build would verify with old keys).
-# 2. Dispatches sign.yml on main (always: the workflow signs nowhere else) with the file in base64 and a fresh random request id, finds
-#    that run by its name (`sign <purpose> <request id>`, never "the latest run"), checks on every poll that it is that run of
-#    .github/workflows/sign.yml on main started by workflow_dispatch, and waits for it to succeed.
-# 3. Downloads the run's artifact (`signature`: one .minisig and nothing else) and verifies it with the app's own verifier (host/dist)
+# 2. Reads the head of main of eve-cyno/desktop and compares the signing workflow and both pinned release keys there with this checkout,
+#    byte for byte: what signs is the workflow of the public repository, not the one here. A difference stops it before the dispatch,
+#    and so does another run of sign.yml that has not ended: one request at a time.
+# 3. Dispatches sign.yml on main (always: the workflow signs nowhere else) with the file in base64, its version, its SHA-256 and a fresh
+#    random request id, finds that run by its name (`sign <version> <first 16 of the SHA-256> <request id>`, never "the latest run"),
+#    and checks on every poll that it is that run of .github/workflows/sign.yml on main, on the commit of step 2, started by
+#    workflow_dispatch.
+# 4. Prints one line to compare with the phone (version, start of the SHA-256, request, commit, link) and waits: the job that signs starts
+#    only after a reviewer approved it on GitHub. A rejection ends the run as a failure, and nothing is written. A run that succeeded
+#    counts only when GitHub's record of its approvals holds one for the environment signing.
+# 5. Downloads the run's artifact (`signature`: one .minisig and nothing else) and verifies it with the app's own verifier (host/dist)
 #    against the keys this checkout pins for that purpose (PRODUCT_KEYS, primary or standby), with exactly the trusted comment asked
 #    for. Only then it writes <file>.minisig: through a temp file in the same folder, renamed without replacing anything.
+# A run nobody waits for must not ask for an approval: when this script stops before the run ended (a timeout, an interrupt, a failed
+# check), it asks GitHub to cancel the run. When it does not know the run (gh did not say whether the dispatch worked, or the run is not
+# this request's), it names the run to reject. Killed outright or out of power it cannot: reject that request on the phone and start again.
 # Fails closed: a step that fails stops it with a FAIL line and exit 1, and nothing is written; usage errors exit 2. It reads no secret
-# (the secret release key is an Actions secret of eve-cyno/desktop) and every gh call names eve-cyno/desktop (-R, or the API path). --test-key verifies with the
+# (the secret release key is a secret of the environment signing of eve-cyno/desktop) and every gh call names eve-cyno/desktop (-R, or the API path). --test-key verifies with the
 # committed TEST key of that purpose instead, which only the selftests' stub signs with (selftest-sign); a real run with it always fails.
 # Waits: RELEASE_SIGN_FIND_SECONDS (120) for the run to appear, RELEASE_SIGN_NAME_SECONDS (60) for a run found by its URL to get its
 # name (GitHub creates it named after the workflow, "sign", and sets the run-name a few seconds later), RELEASE_SIGN_WAIT_SECONDS
-# (1200) for it to end, polling every RELEASE_SIGN_POLL_SECONDS (5). Needs gh (signed in), node and a built host
+# (14400, 4 hours: the approval is a person's) for it to end, polling every RELEASE_SIGN_POLL_SECONDS (5); a
+# failed read of the run is taken for a network fault and repeated until that deadline. Needs gh (signed in), node and a built host
 # (npm --prefix host run build).
 set -euo pipefail
 
@@ -50,19 +61,40 @@ esac
 for v in RELEASE_SIGN_FIND_SECONDS RELEASE_SIGN_NAME_SECONDS RELEASE_SIGN_WAIT_SECONDS RELEASE_SIGN_POLL_SECONDS; do
   [[ "${!v:-0}" =~ ^[0-9]{1,5}$ ]] || { echo "$v must be a number of seconds" >&2; exit 2; }
 done
-find_wait=${RELEASE_SIGN_FIND_SECONDS:-120} name_wait=${RELEASE_SIGN_NAME_SECONDS:-60} run_wait=${RELEASE_SIGN_WAIT_SECONDS:-1200}
+find_wait=${RELEASE_SIGN_FIND_SECONDS:-120} name_wait=${RELEASE_SIGN_NAME_SECONDS:-60} run_wait=${RELEASE_SIGN_WAIT_SECONDS:-14400}
 poll=${RELEASE_SIGN_POLL_SECONDS:-5}
 for t in gh node; do command -v "$t" >/dev/null || fail "missing tool: $t"; done
 
 tmp=$(mktemp -d) part=
-trap 'rm -rf "$tmp"; if [ -n "$part" ]; then rm -f "$part"; fi' EXIT
+live=   # the id of this request's run while it has not ended
+asked=  # the name of the dispatched run while its id is not known
+on_exit() {
+  set +e; trap '' INT TERM HUP PIPE # neither a second Ctrl-C nor a closed output stops the cancelling and the clean-up
+  if [ -n "$live" ]; then
+    # GitHub only accepts the cancel (202) and ends the run a little later.
+    if gh run cancel "$live" -R "$repo" >/dev/null 2>&1; then echo "CANCEL REQUESTED for run $live: GitHub ends it shortly; reject it if the phone still asks (https://github.com/$repo/actions/runs/$live)" >&2
+    else echo "WARN run $live could not be cancelled: reject it (https://github.com/$repo/actions/runs/$live)" >&2; fi
+  elif [ -n "$asked" ]; then
+    echo "WARN a run named \"$asked\" may still ask for the approval: reject it (https://github.com/$repo/actions/workflows/sign.yml)" >&2
+  fi
+  rm -rf "$tmp"
+  if [ -n "$part" ]; then rm -f "$part"; fi
+}
+trap on_exit EXIT
+# Named, because bash alone goes on after a SIGINT that the command it runs has survived.
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 # The checks and the JSON work, with the app's own code (host/dist through scripts/release-lib.mjs). Subcommands:
-#   check <file> <purpose> <comment> <test 0|1> <inputs.json out>  prints the request id; writes the dispatch inputs
+#   check <file> <purpose> <comment> <test 0|1> <inputs.json out>  prints "<request id> <version> <sha256>"; writes the dispatch inputs
+#   head <ref.json>                                                 prints the commit of the API's ref object
 #   pick <runs.json> <title>                                        prints the id of the one run with that name (none: nothing)
-#   state <run.json> <title>                                        prints "<status> <conclusion> named" when the run (the API's run
-#                                                                   object) is sign.yml's, on main, by workflow_dispatch, with that
-#                                                                   name; "<status> none placeholder" while it is queued or running
+#   open <runs.json>                                                prints "<id> <status>" of a run that has not ended (none: nothing)
+#   approved <approvals.json> <environment>                         exits 0 when a person approved the run for that environment
+#   state <run.json> <title>                                        prints "<status> <conclusion> named <commit>" when the run (the
+#                                                                   API's run object) is sign.yml's, on main, by workflow_dispatch, with that
+#                                                                   name; "<status> none placeholder none" while it is queued or running
 #                                                                   under the workflow's own name, before GitHub sets the run-name
 #   verify <file> <sig> <purpose> <comment> <test 0|1>              prints the key id that signed, when it verifies
 js() {
@@ -76,6 +108,7 @@ const { loadHost } = await import(pathToFileURL(path.join(root, "scripts", "rele
 const { manifest: M, minisign: S, trustkeys: T } = loadHost();
 const [cmd, ...a] = process.argv.slice(1);
 const fail = (m, code = 1) => { console.error(`FAIL ${m}`); process.exit(code); };
+const OTHER_RUN = 20; // the exit code of "state" for a run that is not the asked one; every other failure is an answer that could not be read
 const MAX = 65_536, DISPATCH_MAX = 65_535;
 const COMMENT = /^eve-cyno-desktop release stable (0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/;
 const readSmall = (f, what) => {
@@ -102,10 +135,16 @@ if (cmd === "check") {
   }
   if (fs.existsSync(`${file}.minisig`)) fail(`${path.basename(file)}.minisig exists: remove it to sign again`);
   const request = crypto.randomBytes(12).toString("hex");
-  const inputs = JSON.stringify({ purpose, payload: bytes.toString("base64"), comment, request });
+  const sha256 = crypto.createHash("sha256").update(bytes).digest("hex");
+  const inputs = JSON.stringify({ purpose, payload: bytes.toString("base64"), version: m.version, sha256, sha16: sha256.slice(0, 16), request });
   if (inputs.length > DISPATCH_MAX) fail(`the request is ${inputs.length} characters; a workflow_dispatch takes at most ${DISPATCH_MAX} (sign a smaller file)`);
   fs.writeFileSync(out, inputs, { mode: 0o600 });
-  console.log(request);
+  console.log(`${request} ${m.version} ${sha256}`);
+} else if (cmd === "head") {
+  let sha;
+  try { sha = JSON.parse(fs.readFileSync(a[0], "utf8")).object.sha; } catch { process.exit(1); }
+  if (!/^[0-9a-f]{40}$/.test(String(sha))) process.exit(1);
+  console.log(sha);
 } else if (cmd === "pick") {
   const [runs, title] = a;
   let list;
@@ -114,18 +153,29 @@ if (cmd === "check") {
   const hits = list.filter(r => r && r.displayTitle === title && Number.isSafeInteger(r.databaseId) && r.databaseId > 0);
   if (hits.length > 1) fail(`${hits.length} runs are named "${title}"`);
   if (hits.length === 1) console.log(String(hits[0].databaseId));
+} else if (cmd === "open") {
+  let list;
+  try { list = JSON.parse(fs.readFileSync(a[0], "utf8")); } catch { fail("gh run list printed no JSON"); }
+  if (!Array.isArray(list) || !list.every(r => r && Number.isSafeInteger(r.databaseId) && r.databaseId > 0 && typeof r.status === "string" && /^[a-z_]+$/.test(r.status))) fail("gh run list printed no list of runs");
+  const hit = list.find(r => r.status !== "completed");
+  if (hit) console.log(`${hit.databaseId} ${hit.status}`);
+} else if (cmd === "approved") {
+  let list;
+  try { list = JSON.parse(fs.readFileSync(a[0], "utf8")); } catch { process.exit(1); }
+  const yes = Array.isArray(list) && list.some(r => r && r.state === "approved" && Array.isArray(r.environments) && r.environments.some(e => e && e.name === a[1]));
+  process.exit(yes ? 0 : 1);
 } else if (cmd === "state") {
   const [run, title] = a;
   let r;
-  try { r = JSON.parse(fs.readFileSync(run, "utf8")); } catch { fail("gh run view printed no JSON"); }
-  if (!r || typeof r !== "object") fail("gh api printed no run");
-  if (r.path !== ".github/workflows/sign.yml") fail(`the run is of ${r.path}, not .github/workflows/sign.yml`);
-  if (r.head_branch !== "main") fail(`the run is on ${r.head_branch}, not main`);
-  if (r.event !== "workflow_dispatch") fail(`the run was started by ${r.event}, not workflow_dispatch`);
-  const status = String(r.status || "unknown").replace(/\s/g, "_");
-  if (r.display_title === "sign" && ["queued", "in_progress", "requested", "waiting", "pending"].includes(status)) { console.log(`${status} none placeholder`); process.exit(0); }
-  if (r.display_title !== title) fail(`the run is named "${r.display_title}", not "${title}"`);
-  console.log(`${status} ${String(r.conclusion || "none").replace(/\s/g, "_")} named`);
+  try { r = JSON.parse(fs.readFileSync(run, "utf8")); } catch { fail("gh api printed no JSON"); }
+  if (!r || !["path", "head_branch", "event", "status", "display_title", "head_sha"].every(k => typeof r[k] === "string")) fail("gh api printed no run");
+  if (r.path !== ".github/workflows/sign.yml") fail(`the run is of ${r.path}, not .github/workflows/sign.yml`, OTHER_RUN);
+  if (r.head_branch !== "main") fail(`the run is on ${r.head_branch}, not main`, OTHER_RUN);
+  if (r.event !== "workflow_dispatch") fail(`the run was started by ${r.event}, not workflow_dispatch`, OTHER_RUN);
+  const status = (r.status || "unknown").replace(/\s/g, "_");
+  if (r.display_title === "sign" && ["queued", "in_progress", "requested", "waiting", "pending"].includes(status)) { console.log(`${status} none placeholder none`); process.exit(0); }
+  if (r.display_title !== title) fail(`the run is named "${r.display_title}", not "${title}"`, OTHER_RUN);
+  console.log(`${status} ${String(r.conclusion || "none").replace(/\s/g, "_")} named ${/^[0-9a-f]{40}$/.test(String(r.head_sha)) ? r.head_sha : "unknown"}`);
 } else if (cmd === "verify") {
   const [file, sig, purpose, comment, test] = a;
   const bytes = fs.readFileSync(file);
@@ -142,12 +192,32 @@ if (cmd === "check") {
 }
 
 [ "$testkey" = 1 ] && echo "NOTE --test-key: the signature is verified with the committed TEST $purpose key only; no product build trusts it"
-request=$(js check "$file" "$purpose" "$comment" "$testkey" "$tmp/inputs.json") || exit 1
-title="sign $purpose $request"
+checked=$(js check "$file" "$purpose" "$comment" "$testkey" "$tmp/inputs.json") || exit 1
+read -r request version sha256 <<< "$checked"
+title="sign $version ${sha256:0:16} $request"
 name=$(basename "$file")
-echo "DISPATCH sign.yml on main: $purpose, $name ($(wc -c < "$file") bytes), request $request"
+
+gh api "repos/$repo/git/ref/heads/main" > "$tmp/ref.json" 2>/dev/null && head=$(js head "$tmp/ref.json") || fail "the head of main of $repo could not be read"
+for f in .github/workflows/sign.yml host/src/keys/release.pub host/src/keys/release-standby.pub; do
+  gh api "repos/$repo/contents/$f?ref=$head" -H "Accept: application/vnd.github.raw+json" > "$tmp/public" 2>/dev/null || fail "$f on main of $repo could not be read"
+  cmp -s "$tmp/public" "$root/$f" || fail "$f on main of $repo (commit ${head:0:8}) differs from this checkout: bring both to the same commit first"
+done
+
+# One request at a time: two would ask the phone twice, and the second waits behind the first (the concurrency group of sign.yml).
+gh run list -R "$repo" --workflow sign.yml --limit 100 --json databaseId,displayTitle,status > "$tmp/open.json" 2>/dev/null \
+  && open=$(js open "$tmp/open.json" 2>/dev/null) || fail "the runs of sign.yml could not be read (gh run list -R $repo --workflow sign.yml)"
+[ -z "$open" ] || fail "another run of sign.yml has not ended (${open#* }): approve, reject or cancel it, then start again: https://github.com/$repo/actions/runs/${open%% *}"
+
+echo "DISPATCH sign.yml on main: $purpose, $name ($(wc -c < "$file") bytes, sha256 $sha256), request $request"
+asked=$title
 if ! out=$(gh workflow run sign.yml -R "$repo" --ref main --json < "$tmp/inputs.json" 2>&1); then
-  fail "gh workflow run sign.yml -R $repo --ref main did not start the run: $out"
+  # Only a clear refusal of GitHub (its first HTTP status is a 4xx; not 408, a timeout) says that no run started. After anything else, a
+  # lost answer for one, the run may exist: its name stays in `asked` for the warning.
+  if [[ "$out" =~ HTTP\ ([0-9]{3}) ]] && [[ "${BASH_REMATCH[1]}" == 4?? && "${BASH_REMATCH[1]}" != 408 ]]; then
+    asked=
+    fail "gh workflow run sign.yml -R $repo --ref main did not start the run: $out"
+  fi
+  fail "gh workflow run sign.yml -R $repo --ref main did not report a started run: $out"
 fi
 
 # The run: from the URL gh prints (newer gh), else the one run of sign.yml with this request's name; either way its name is checked.
@@ -163,29 +233,63 @@ if [ -z "$id" ]; then
     sleep "$poll"
   done
 fi
+live=$id asked=
 echo "RUN $id (gh run view $id -R $repo)"
 
-deadline=$((SECONDS + run_wait)) unnamed_since=
+deadline=$((SECONDS + run_wait)) unnamed_since= misses=0 shown= waited= held= status=unread
 while :; do
-  gh api "repos/$repo/actions/runs/$id" > "$tmp/run.json" 2>/dev/null || fail "gh api repos/$repo/actions/runs/$id failed"
-  state=$(js state "$tmp/run.json" "$title") || fail "run $id is not the run this request started"
-  read -r status conclusion named <<< "$state"
-  if [ "$named" = placeholder ]; then
-    # still under the workflow's own name ("sign"): GitHub sets the run-name a few seconds after it creates the run
-    [ -n "$unnamed_since" ] || unnamed_since=$SECONDS
-    [ $((SECONDS - unnamed_since)) -le "$name_wait" ] \
-      || fail "run $id still has the workflow's own name \"sign\" after ${name_wait}s: it is not known to be this request's run"
-    [ "$SECONDS" -lt "$deadline" ] || fail "the signing run $id did not end within ${run_wait}s (it is $status)"
-    sleep "$poll"
-    continue
+  code=0
+  gh api "repos/$repo/actions/runs/$id" > "$tmp/run.json" 2>/dev/null && state=$(js state "$tmp/run.json" "$title" 2>"$tmp/why") || code=$?
+  if [ "$code" = 20 ]; then
+    live= asked=$title # not ours: left alone, and the one that is ours may still ask
+    cat "$tmp/why" >&2
+    fail "run $id is not the run this request started"
+  elif [ "$code" != 0 ]; then
+    misses=$((misses + 1)) # no answer, or one that is no run: read again until the deadline, an outage must not end a wait of hours
+  else
+    misses=0
+    read -r status conclusion named commit <<< "$state"
+    if [ "$named" = placeholder ]; then
+      # still under the workflow's own name ("sign"): GitHub sets the run-name a few seconds after it creates the run
+      [ -n "$unnamed_since" ] || unnamed_since=$SECONDS
+      [ $((SECONDS - unnamed_since)) -le "$name_wait" ] \
+        || fail "run $id still has the workflow's own name \"sign\" after ${name_wait}s: it is not known to be this request's run"
+    else
+      if [ "$status" = completed ]; then live=; fi
+      [ "$commit" = "$head" ] || fail "the signing run $id is on commit $commit, not $head: main of $repo moved, start again"
+      if [ "$status" = completed ]; then
+        [ "$conclusion" = success ] && break
+        why="its log: gh run view $id -R $repo --log-failed"
+        [ -z "$waited" ] || why="$why; it was waiting for the approval: the request was rejected, or a step failed after it"
+        fail "the signing run $id ended: $conclusion ($why)"
+      fi
+      if [ -z "$shown" ]; then
+        shown=1
+        echo "APPROVE ON THE PHONE   version $version   sha256 ${sha256:0:8} ${sha256:8:8} ...   request $request   commit ${head:0:8}   https://github.com/$repo/actions/runs/$id"
+      fi
+      if [ "$status" = pending ] && [ -z "$held" ]; then
+        held=1
+        echo "PENDING run $id: GitHub holds it until another run of sign.yml ends (https://github.com/$repo/actions/workflows/sign.yml)"
+      fi
+      if [ "$status" = waiting ] && [ -z "$waited" ]; then
+        waited=1
+        echo "WAITING for the approval of run $id (reject it when the phone shows another version, SHA-256 or request)"
+      fi
+    fi
   fi
-  if [ "$status" = completed ]; then
-    [ "$conclusion" = success ] || fail "the signing run $id ended: $conclusion (its log: gh run view $id -R $repo --log-failed)"
-    break
+  if [ "$SECONDS" -ge "$deadline" ]; then
+    now="it is $status"
+    [ "$misses" = 0 ] || now="it could not be read: the last $misses reads failed"
+    fail "the signing run $id did not end within ${run_wait}s ($now)"
   fi
-  [ "$SECONDS" -lt "$deadline" ] || fail "the signing run $id did not end within ${run_wait}s (it is $status)"
   sleep "$poll"
 done
+
+# A person approved it, by GitHub's own record of the run: an environment without a reviewer signs at once and asks nobody.
+gh api "repos/$repo/actions/runs/$id/approvals" > "$tmp/approvals.json" 2>/dev/null \
+  || fail "the approvals of the signing run $id could not be read (gh api repos/$repo/actions/runs/$id/approvals): nothing written"
+js approved "$tmp/approvals.json" signing \
+  || fail "the signing run $id has no approval for the environment signing: nothing written; check that the environment requires a reviewer before you sign again"
 
 mkdir "$tmp/artifact"
 gh run download "$id" -R "$repo" -n signature -D "$tmp/artifact" >/dev/null 2>&1 \

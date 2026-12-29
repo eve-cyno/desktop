@@ -34,14 +34,14 @@ const ok = <T,>(data: T): DatasetView<T> => ({ kind: 'ok', data, ageSec: 180, st
 const HOUR = hour([hs(A, 100, 0, 0, 10), hs(B, 100, 1, 1, 0)]);
 const settle = async (): Promise<void> => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 
-interface RigOver { hour?: DatasetView<SystemsHour> | null; gates?: DatasetView<GatesNow> | null; layer?: 'none' | 'ok' | 'missing'; bands?: Band[]; jumps?: string; sort?: SortPref; avoidStates?: GateState[]; targets?: typeof roamTargets }
+interface RigOver { hour?: DatasetView<SystemsHour> | null; gates?: DatasetView<GatesNow> | null; layer?: 'none' | 'ok' | 'missing'; bands?: Band[]; jumps?: string; sort?: SortPref; avoidStates?: GateState[]; targets?: typeof roamTargets; mapOn?: boolean }
 function rig(over: RigOver = {}) {
   const refs: Reference[] = [];
   const wants: [string, boolean][] = [];
   const state = { hour: over.hour === undefined ? ok(HOUR) : over.hour, gates: over.gates === undefined ? ok(snap()) : over.gates, layer: over.layer ?? 'ok', now: NOW };
   const listeners: (() => void)[] = [];
   const sets: unknown[][] = []; let clears = 0, wakes = 0;
-  const savedBands: Band[][] = [], savedJumps: string[] = [], savedSort: SortPref[] = [], savedAvoid: GateState[][] = [];
+  const savedBands: Band[][] = [], savedJumps: string[] = [], savedSort: SortPref[] = [], savedAvoid: GateState[][] = [], savedMap: boolean[] = [];
   const parent = doc.createElement('div') as unknown as HTMLElement;
   const view = mountRoam(parent, {
     ctl: { want: (v, on) => { wants.push([v, on]); }, gatesNow: () => state.gates, systemsHour: () => state.hour, onChange: f => { listeners.push(f); } },
@@ -51,6 +51,7 @@ function rig(over: RigOver = {}) {
     jumps: over.jumps ?? '', saveJumps: j => { savedJumps.push(j); },
     sort: over.sort ?? { key: 'npc', dir: 'desc' }, saveSort: x => { savedSort.push(x); },
     avoidStates: over.avoidStates ?? [...DEFAULT_AVOID_STATES], saveAvoidStates: v => { savedAvoid.push([...v]); },
+    mapOn: over.mapOn ?? false, saveMapOn: on => { savedMap.push(on); },
     ...(over.targets !== undefined ? { targets: over.targets } : {}),
   });
   const body = (): El => (parent as unknown as El).kids[0];
@@ -64,7 +65,7 @@ function rig(over: RigOver = {}) {
   };
   const cells = (row: El): string[] => row.kids[0].kids.map(k => k.textContent);
   view.refresh();
-  return { view, wants, refs, state, sets, wakes: () => wakes, clears: () => clears, body, q, find, box, list, sortBtn, cells, savedBands, savedJumps, savedSort, savedAvoid, fire: () => { for (const f of listeners) f(); } };
+  return { view, wants, refs, state, sets, wakes: () => wakes, clears: () => clears, body, q, find, box, list, sortBtn, cells, savedBands, savedJumps, savedSort, savedAvoid, savedMap, fire: () => { for (const f of listeners) f(); } };
 }
 const nameOf = (id: number): string => u.names[u.byId.get(id)!];
 
@@ -320,6 +321,36 @@ test('Show on map: off by default; on draws heat areas only (one argument, no ma
   assert.deepEqual(r.wants.at(-1), ['mapRoam', false]);
   assert.equal(r.clears(), 1);
   r.fire();
+  assert.equal(r.sets.length, 1);
+});
+
+test('a remembered switch: nothing asked of the Map data until a search can be drawn, then the drawing without a click', async () => {
+  const r = rig({ mapOn: true });
+  assert.equal(r.q('roam-map')[0].getAttribute('aria-checked'), 'true');
+  assert.deepEqual(r.wants.filter(w => w[0] === 'mapRoam'), []);
+  assert.equal(r.sets.length, 0);
+  await r.find();
+  assert.deepEqual(r.wants.filter(w => w[0] === 'mapRoam'), [['mapRoam', true]]);
+  assert.equal(r.sets.length, 1);
+  assert.deepEqual(r.savedMap, [], 'only a click writes');
+  r.q('roam-map')[0].fire('click');
+  assert.deepEqual(r.savedMap, [false]);
+  assert.deepEqual(r.wants.at(-1), ['mapRoam', false]);
+});
+
+test('a remembered switch and a missing Map: unchecked and disabled, nothing fetched or written; drawn again when the Map answers', async () => {
+  const r = rig({ mapOn: true, layer: 'missing' });
+  await r.find();
+  const sw = (): El => r.q('roam-map')[0];
+  assert.equal(sw().getAttribute('aria-checked'), 'false');
+  assert.ok(sw().hasAttribute('disabled'));
+  assert.deepEqual(r.wants.filter(w => w[0] === 'mapRoam'), []);
+  sw().fire('click');
+  assert.deepEqual(r.savedMap, []);
+  assert.equal(r.sets.length + r.clears(), 0);
+  r.state.layer = 'ok'; r.fire();
+  assert.equal(sw().getAttribute('aria-checked'), 'true');
+  assert.deepEqual(r.wants.filter(w => w[0] === 'mapRoam'), [['mapRoam', true]]);
   assert.equal(r.sets.length, 1);
 });
 

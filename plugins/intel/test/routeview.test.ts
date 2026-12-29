@@ -32,7 +32,7 @@ const GATES = snap(
 const LEGS = [{ id: id('Tama') }, { id: id('Sivala') }, { id: id('Jita') }, { id: id('Perimeter') }];
 const settle = async (): Promise<void> => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 
-function rig(over: { gates?: DatasetView<GatesNow> | null; layer?: 'none' | 'ok' | 'missing'; answer?: (p: any) => unknown; avoidStates?: GateState[] } = {}) {
+function rig(over: { gates?: DatasetView<GatesNow> | null; layer?: 'none' | 'ok' | 'missing'; answer?: (p: any) => unknown; avoidStates?: GateState[]; mapOn?: boolean } = {}) {
   const refs: Reference[] = [];
   const wants: [string, boolean][] = [];
   const state = { gates: over.gates === undefined ? ok(GATES) : over.gates, layer: over.layer ?? 'ok', now: NOW };
@@ -40,6 +40,7 @@ function rig(over: { gates?: DatasetView<GatesNow> | null; layer?: 'none' | 'ok'
   const sets: { markers: MapMarker[]; routes: MapRoute[] }[] = []; let clears = 0, wakes = 0;
   const calls: any[] = [];
   const saved: GateState[][] = [];
+  const savedMap: boolean[] = [];
   const answer = over.answer ?? (() => ({ found: true, jumps: 3, legs: LEGS }));
   const parent = doc.createElement('div') as unknown as HTMLElement;
   const view = mountRoute(parent, {
@@ -47,6 +48,7 @@ function rig(over: { gates?: DatasetView<GatesNow> | null; layer?: 'none' | 'ok'
     u, now: () => state.now, origins: () => refs,
     route: async p => { calls.push(p); return answer(p); },
     avoidStates: over.avoidStates ?? [...DEFAULT_AVOID_STATES], saveAvoidStates: v => { saved.push([...v]); },
+    mapOn: over.mapOn ?? false, saveMapOn: on => { savedMap.push(on); },
     layer: state.layer === 'none' ? null : { set: (markers, routes) => { sets.push({ markers, routes }); }, clear: () => { clears++; }, wake: () => { wakes++; }, state: () => (state.layer === 'missing' ? 'missing' : 'ok') },
   });
   const body = (): El => (parent as unknown as El).kids[0];
@@ -55,7 +57,7 @@ function rig(over: { gates?: DatasetView<GatesNow> | null; layer?: 'none' | 'ok'
     q('route-from')[0].value = from; q('route-to')[0].value = to;
     q('route-form')[0].fire('submit'); await settle();
   };
-  return { view, wants, refs, state, sets, calls, saved, wakes: () => wakes, clears: () => clears, body, q, check, fire: () => { for (const f of listeners) f(); } };
+  return { view, wants, refs, state, sets, calls, saved, savedMap, wakes: () => wakes, clears: () => clears, body, q, check, fire: () => { for (const f of listeners) f(); } };
 }
 
 test('open(true) asks for the route data and open(false) lets it go; idle shows the form and the hint, nothing asked of the Map', () => {
@@ -173,6 +175,39 @@ test('a Map that goes missing while the switch is on ends the map request and ke
   assert.equal(r.q('route-hop').length, 3);
 });
 
+test('a remembered switch: nothing asked of the Map data until there is a route answer, then the drawing without a click', async () => {
+  const r = rig({ mapOn: true });
+  r.view.open(false); r.view.refresh();
+  assert.deepEqual(r.wants.filter(w => w[0] === 'mapRoute'), []);
+  assert.equal(r.sets.length, 0);
+  r.view.open(true); r.view.refresh();
+  assert.equal(r.q('route-map')[0].getAttribute('aria-checked'), 'true');
+  await r.check();
+  assert.deepEqual(r.wants.filter(w => w[0] === 'mapRoute'), [['mapRoute', true]]);
+  assert.equal(r.sets.length, 1);
+  assert.deepEqual(r.savedMap, [], 'only a click writes');
+  r.q('route-map')[0].fire('click');
+  assert.deepEqual(r.savedMap, [false]);
+  assert.deepEqual(r.wants.at(-1), ['mapRoute', false]);
+});
+
+test('a remembered switch and a missing Map: unchecked and disabled, nothing fetched or written; drawn again when the Map answers', async () => {
+  const r = rig({ mapOn: true, layer: 'missing' });
+  r.view.refresh();
+  await r.check();
+  const sw = (): El => r.q('route-map')[0];
+  assert.equal(sw().getAttribute('aria-checked'), 'false');
+  assert.ok(sw().hasAttribute('disabled'));
+  assert.deepEqual(r.wants.filter(w => w[0] === 'mapRoute'), []);
+  sw().fire('click');
+  assert.deepEqual(r.savedMap, []);
+  assert.equal(r.sets.length + r.clears(), 0);
+  r.state.layer = 'ok'; r.fire();
+  assert.equal(sw().getAttribute('aria-checked'), 'true');
+  assert.deepEqual(r.wants.filter(w => w[0] === 'mapRoute'), [['mapRoute', true]]);
+  assert.equal(r.sets.length, 1);
+});
+
 test('Avoid camped systems sends the camped systems, not the route ends, and the cap banner says what was left out', async () => {
   const many: GateRow[] = [];
   for (let i = 0; i < 300; i++) many.push(gate({ system_id: 40000 + i, to_system_id: 1, state: 'gank', ship_kills_60m: 2 }));
@@ -231,7 +266,7 @@ test('a second Check route supersedes a slow first one', async () => {
   const waits: ((v: unknown) => void)[] = [];
   const parent = doc.createElement('div') as unknown as HTMLElement;
   const view = mountRoute(parent, {
-    ctl: { want: () => undefined, gatesNow: () => ok(GATES), onChange: () => undefined }, avoidStates: [...DEFAULT_AVOID_STATES], saveAvoidStates: () => undefined, u, now: () => NOW, origins: () => [],
+    ctl: { want: () => undefined, gatesNow: () => ok(GATES), onChange: () => undefined }, avoidStates: [...DEFAULT_AVOID_STATES], saveAvoidStates: () => undefined, mapOn: false, saveMapOn: () => undefined, u, now: () => NOW, origins: () => [],
     route: () => new Promise(res => { waits.push(res); }), layer: null,
   });
   view.refresh();
@@ -674,4 +709,31 @@ test('open(false) marks the body data-off and open(true) clears it; the body nev
   r.view.open(true);
   assert.equal(r.body().hasAttribute('data-off'), false);
   assert.deepEqual(parent.kids, kids);
+});
+
+test('a refresh while data-off sends the danger layer and builds nothing; opening the tab draws the current state', async () => {
+  const r = rig({ mapOn: true });
+  r.view.open(true); r.view.refresh();
+  await r.check();
+  const before = r.body().kids.slice(), sent = r.sets.length, head = r.q('route-head')[0].textContent;
+  r.view.open(false);
+  r.state.gates = ok(snap([gate({ system_id: id('Jita'), to_system_id: id('Perimeter'), state: 'fight', ship_kills_60m: 9, ship_kills_120m: 9 })]));
+  r.state.now = NOW + 60_000; r.fire(); r.view.refresh();
+  assert.ok(r.sets.length > sent, 'the layer is renewed behind another tab');
+  assert.equal(r.sets.at(-1)!.markers[0].expiresAt, NOW + 180_000);
+  assert.deepEqual(r.body().kids, before, 'the tree is as it was');
+  assert.equal(r.q('route-head')[0].textContent, head);
+  r.view.open(true); r.view.refresh();
+  assert.notEqual(r.q('route-head')[0].textContent, head, 'the current answer');
+  assert.match(r.q('route-head')[0].textContent!, /A fight|Fight|fight/);
+});
+
+test('behind another tab a file that stops being readable still takes the drawing off the map', async () => {
+  const r = rig({ mapOn: true });
+  r.view.open(true); r.view.refresh();
+  await r.check();
+  r.view.open(false);
+  const clears = r.clears();
+  r.state.gates = { kind: 'unavailable' }; r.fire();
+  assert.equal(r.clears(), clears + 1);
 });

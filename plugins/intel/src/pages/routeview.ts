@@ -1,5 +1,5 @@
-// The Route danger view (board-intel-p2-2026-11-14e, part "Route danger"): a form, a head sentence naming the worst hop, one row per hop, the footer, and the route on the map.
-// The route is asked of the Map plugin on Check route; the gate kills come from the CampsController while this view is open or its map switch is on. The route and the
+// The Route danger view (board-intel-p2-2026-12-28, part "Route danger"): a form, a head sentence naming the worst hop, one row per hop, the footer, and the route on the map.
+// The route is asked of the Map plugin on Check route; the gate kills come from the CampsController while this view is open or its map switch is on and has a route to draw. The route and the
 // systems stay on this device: the Map call and the Map layer are the only places they go. Every string from a file or the Map goes in through textContent.
 import type { CampsController } from '../app/campsctl.js';
 import type { Universe } from '../data/universe.js';
@@ -31,8 +31,8 @@ export type RoutePort = Pick<CampsController, 'want' | 'gatesNow' | 'onChange'>;
 export interface RouteLayer { set(markers: MapMarker[], routes: MapRoute[]): void; clear(): void; wake?(): void; state(): 'ok' | 'missing' }
 /** The Map's `route` call; it throws when the Map cannot be reached. */
 export interface RouteParams { from: string; to: string; type: 'gate'; useJumpBridges: boolean; avoid?: number[] }
-/** `avoidStates` is the stored "Count as camped" set (read at start-up, already parsed); `saveAvoidStates` writes it on each change, fire and forget. */
-export interface RouteViewDeps { ctl: RoutePort; avoidStates: readonly GateState[]; saveAvoidStates: (states: GateState[]) => void; u: Universe; now: () => number; origins: () => Reference[]; route: (p: RouteParams) => Promise<unknown>; layer: RouteLayer | null }
+/** `avoidStates` is the stored "Count as camped" set and `mapOn` the stored map switch (both read at start-up, already parsed); `saveAvoidStates` writes the first on each change and `saveMapOn` the second on a click, fire and forget. */
+export interface RouteViewDeps { ctl: RoutePort; avoidStates: readonly GateState[]; saveAvoidStates: (states: GateState[]) => void; u: Universe; now: () => number; origins: () => Reference[]; route: (p: RouteParams) => Promise<unknown>; layer: RouteLayer | null; mapOn: boolean; saveMapOn: (on: boolean) => void }
 export interface RouteView { el: HTMLElement; open(on: boolean): void; refresh(): void }
 
 type Answer = { kind: 'none' } | { kind: 'wait' } | { kind: 'not_found'; from: string; to: string } | { kind: 'map' } | { kind: 'ok'; legs: Leg[]; cut: number };
@@ -40,7 +40,9 @@ type Answer = { kind: 'none' } | { kind: 'wait' } | { kind: 'not_found'; from: s
 export function mountRoute(parent: HTMLElement, d: RouteViewDeps): RouteView {
   const body = el('div', { cls: 'in-view-body', t: 'route' });
   parent.append(body);
-  let mapOn = false, bridges = true, avoid = false, seq = 0;
+  let wish = d.mapOn;   // the stored switch; a missing Map does not change it
+  let mapOn = false, wanted = false;   // the switch as it works, and whether the controller keeps the gates fresh for the drawing
+  let bridges = true, avoid = false, seq = 0;
   let answer: Answer = { kind: 'none' };
   let pending: { f: string; t: string } | null = null;   // Check route with Avoid on, waiting for the gates file
   let woken = false;
@@ -120,6 +122,26 @@ export function mountRoute(parent: HTMLElement, d: RouteViewDeps): RouteView {
     } else { avoidBox.removeAttribute('disabled'); avoidBox.removeAttribute('title'); }
     if (ood && headDrawn) avoidBox.setAttribute('aria-describedby', 'in-route-head'); else avoidBox.removeAttribute('aria-describedby');
   }
+  function drawLayer(legs: Leg[], g: GatesNow, model: ReturnType<typeof routeDanger>, n: ReturnType<typeof hopNames>): boolean {
+    if (!mapOn || d.layer === null) return false;
+    const l = dangerLayer(legs, model, g, n, d.now());
+    d.layer.set(l.markers, l.routes);
+    onMap = true;
+    return true;
+  }
+  /** Behind another tab (`data-off`): the drawing is kept current and no DOM is built; opening the tab refreshes. */
+  function redrawHidden(v: DatasetView<GatesNow> | null, ood: boolean): void {
+    let drawn = false;
+    if (answer.kind === 'ok' && v !== null && v.kind === 'ok' && !ood) {
+      try { drawn = drawLayer(answer.legs, v.data, routeDanger(answer.legs, v.data), hopNames(d.u, answer.legs)); }
+      catch { console.warn('intel: route danger could not be read'); }
+    }
+    dropOld(drawn);
+  }
+  /** Nothing drawn this refresh (not found, a Map error, a file that is not ok or not readable): an old drawing must not outlive the answer. */
+  function dropOld(drawn: boolean): void {
+    if (mapOn && !drawn && onMap) { onMap = false; d.layer?.clear(); }
+  }
   function banner(state: 'info' | 'cut' | 'stale', text: string): HTMLElement {
     const p = el('p', { cls: 'in-banner', t: 'route-banner', state, text });
     p.setAttribute('role', 'status');
@@ -174,7 +196,15 @@ export function mountRoute(parent: HTMLElement, d: RouteViewDeps): RouteView {
 
   function refresh(): void {
     const missing = mapMissing();
-    if (missing && mapOn) { mapOn = false; onMap = false; d.ctl.want('mapRoute', false); d.layer?.clear(); }
+    mapOn = wish && !missing;
+    // Data is asked for the drawing only once there is a route answer to draw.
+    const drawable = mapOn && (answer.kind === 'ok' || answer.kind === 'wait');
+    if (drawable !== wanted) { wanted = drawable; d.ctl.want('mapRoute', drawable); }
+    if (missing && onMap) { onMap = false; d.layer?.clear(); }
+    const v: DatasetView<GatesNow> | null = d.ctl.gatesNow();
+    const age = ageOf(v);
+    const ood = age !== null && age.kind === 'out_of_date';
+    if (body.hasAttribute('data-off')) { redrawHidden(v, ood); return; }
     sw.setAttribute('aria-checked', mapOn ? 'true' : 'false');
     if (missing) sw.setAttribute('disabled', ''); else sw.removeAttribute('disabled');
     const parts: HTMLElement[] = [form];
@@ -182,9 +212,6 @@ export function mountRoute(parent: HTMLElement, d: RouteViewDeps): RouteView {
     const base = parts.length;
     let drawn = false;
     let state: string;
-    const v: DatasetView<GatesNow> | null = d.ctl.gatesNow();
-    const age = ageOf(v);
-    const ood = age !== null && age.kind === 'out_of_date';
     let headDrawn = false;
     if (answer.kind === 'none') { state = 'idle'; parts.push(message(MESSAGES.idle)); }
     else if (answer.kind === 'wait') { state = 'loading'; parts.push(message(MESSAGES.loading)); }
@@ -217,7 +244,7 @@ export function mountRoute(parent: HTMLElement, d: RouteViewDeps): RouteView {
           list.append(...model.hops.map(h => hopRow(h, h === model.worst, g, n)));
           parts.push(head, aria, list, foot(g));
           state = 'ready';
-          if (mapOn && d.layer !== null) { const l = dangerLayer(legs, model, g, n, d.now()); d.layer.set(l.markers, l.routes); drawn = true; onMap = true; }
+          drawn = drawLayer(legs, g, model, n);
         }
       } catch {
         // A file this reader cannot make sense of: the form stays, one message follows, and the old drawing leaves the map.
@@ -226,8 +253,7 @@ export function mountRoute(parent: HTMLElement, d: RouteViewDeps): RouteView {
         state = 'unavailable'; parts.push(message(MESSAGES.unavailable));
       }
     }
-    // Nothing drawn this refresh (not found, a Map error, a file that is not ok or not readable): an old drawing must not outlive the answer.
-    if (mapOn && !drawn && onMap) { onMap = false; d.layer?.clear(); }
+    dropOld(drawn);
     syncAvoid(ood, age?.ms ?? 0, headDrawn);
     body.setAttribute('data-state', state);
     setTail(body, form, parts.slice(1));
@@ -276,9 +302,9 @@ export function mountRoute(parent: HTMLElement, d: RouteViewDeps): RouteView {
 
   function toggle(): void {
     if (mapMissing()) return;
-    mapOn = !mapOn;
-    d.ctl.want('mapRoute', mapOn);
-    if (!mapOn) { onMap = false; d.layer?.clear(); }
+    wish = !wish;
+    d.saveMapOn(wish);
+    if (!wish) { onMap = false; d.layer?.clear(); }
     refresh();
   }
 

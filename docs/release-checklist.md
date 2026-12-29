@@ -37,14 +37,18 @@ id). The maintainer keeps the ids and fingerprints of the table on paper as well
 - **The public keys** are in `host/src/keys/` and pinned in `PRODUCT_KEYS`
   (`host/src/trustkeys.ts`), primary first. `selftest-minisign` TK-product-keys checks the four ids, the files, and (when the
   maintainer's infrastructure checkout sits beside this one) that they are that repository's own.
-- **The secret keys** are never in this repository. The signing workflows hold the primaries as Actions secrets, and the
-  maintainer keeps an encrypted backup.
+- **The secret keys** are never in this repository. The signing workflows hold the primaries as secrets of an environment with
+  a required reviewer, and the maintainer keeps an encrypted backup.
 - **Signing in `eve-cyno/plugins`.** The `sign` job of `publish.yml` and `resign.yml` there runs only after the maintainer's
   approval. The index tools it runs are the vendored copy of this repository's (`vendor/eve-cyno-host/` there;
   `selftest-market-client` here compares them, `platform-notes.md` "Vendored copy"). Before an index is published, re-vendor from
   the current `main` and run the desktop gates with `EVECYNO_VENDOR_STRICT=1`.
 - **Who may sign:** the workflow signs only on `main`, and only for a GitHub login listed in the Actions variable `RELEASE_SIGNERS`
-  of `eve-cyno/desktop`. Never re-run `sign` with debug logging.
+  of `eve-cyno/desktop`. The variable belongs to the repository, not to the environment: the job that reads it has none.
+- **Who approves:** the job that holds the release key runs in the environment `signing` of `eve-cyno/desktop`: only `main`, a
+  required reviewer, both secrets of the key in the environment and none in the repository. The environment must exist with these
+  rules before the workflow is on the public `main`, because GitHub creates a missing one without any rule. A run is good for one
+  attempt: a re-run is refused, start a new one.
 
 A safety net: `release-assemble.mjs` and `release-verify.mjs` stop with `REFUSED` when they find a minisign secret key on the
 machine they run on: anywhere in this repository, git-ignored files included (the committed test keys excepted), in a release
@@ -149,29 +153,50 @@ node scripts/release-assemble.mjs <version> host/release/EVE-Cyno.AppImage <path
    scripts/release-sign.sh release/<version>/latest.json release "eve-cyno-desktop release stable <version>"
    ```
 
-   It needs `gh` signed in with write access to `eve-cyno/desktop` (a dispatch needs it), your login in `RELEASE_SIGNERS`, and a
-   built host. It refuses before anything leaves the machine when the trusted comment is not exactly that one for the manifest's
+   It needs `gh` signed in with write access to `eve-cyno/desktop` (a dispatch needs it), your login in `RELEASE_SIGNERS`, a
+   built host, and the phone that approves at hand. It refuses before anything leaves the machine when the trusted
+   comment is not exactly that one for the manifest's
    version, when the file is not a manifest the app accepts, is too large (GitHub takes at most 65,535 characters of workflow inputs
    and the file goes as base64, so about 49 KB of file at most; a `latest.json` is a few KB), already has a `.minisig`, or when
-   `host/dist` pins other keys than `host/src/keys/` (build the host again). Then it starts the `sign` workflow, always on `main`,
-   with the file and a fresh request id, finds that run by its name (`sign release <request id>`) and checks on every poll that it is
-   a run of `.github/workflows/sign.yml` on `main` started by `workflow_dispatch` (a fresh run carries the workflow's own name,
+   `host/dist` pins other keys than `host/src/keys/` (build the host again). It also refuses when `.github/workflows/sign.yml`,
+   `host/src/keys/release.pub` or `host/src/keys/release-standby.pub` on the public `main` differs from this checkout: bring both to
+   the same commit first. And it refuses while another run of the `sign` workflow has not ended, and prints its link: approve, reject
+   or cancel that one first. Then it starts the `sign` workflow, always on `main`,
+   with the file, its version, its SHA-256 and a fresh request id, finds that run by its name
+   (`sign <version> <first 16 characters of the SHA-256> <request id>`) and checks on every poll that it is
+   a run of `.github/workflows/sign.yml` on `main` started by `workflow_dispatch`, on the
+   commit it compared (a fresh run carries the workflow's own name,
    `sign`, for a few seconds before GitHub sets its run-name: the script waits 60 s at most for it, and refuses a run that keeps
-   that name or carries another one), waits for it, downloads its only artifact (the
+   that name or carries another one), waits for it, checks that GitHub's record of the run holds an approval for the environment
+   `signing` (an environment without a reviewer signs at once, and that signature is refused), downloads its only artifact (the
    signature, kept 1 day) and verifies it with the app's own verifier against the release keys this checkout pins, with that trusted
    comment. Only then it writes `release/<version>/latest.json.minisig` (a temp file in that folder, renamed without replacing
    anything) and ends with
    `SIGNED latest.json.minisig (release key AFF5AB971948ED90, run <id>, trusted comment "eve-cyno-desktop release stable <version>")`.
 
-   The workflow refuses any ref but `main` and any login not in `RELEASE_SIGNERS`, checks the inputs again, checks that minisign is
-   Ubuntu's package from the Ubuntu archive, signs with the release key of the Actions secrets, and verifies the signature against
+   The workflow has two jobs. `check` has no secret: it refuses any ref but the head of `main`, a re-run, any login not in
+   `RELEASE_SIGNERS`, and a version or a SHA-256 that is not the file's, and writes what would be signed to the run's summary. `sign`
+   waits for the approval, checks the file's SHA-256 again, checks that minisign is
+   Ubuntu's package from the Ubuntu archive, signs with the release key of the environment, and verifies the signature against
    `host/src/keys/release.pub` of `main` before it uploads it: `main` must pin the same keys as this checkout. That verify step
    catches a wrong or swapped secret.
-   `latest.json` and its comment are public: they appear in the run's log.
-3. A `FAIL` line names the step that failed, and nothing was written. A run that failed shows why with
-   `gh run view <id> -R eve-cyno/desktop --log-failed`; a cancelled or failed run leaves nothing to clean up. Fix the cause and run the
-   command again.
-4. `latest.json` must not change after signing (the next step checks it).
+   `latest.json` is public: it appears in the run's log.
+3. Approve it. The script prints one line and waits, 4 hours at most:
+
+   ```
+   APPROVE ON THE PHONE   version <version>   sha256 <8 characters> <8 characters> ...   request <id>   commit <8 characters>   <link to the run>
+   ```
+
+   GitHub asks the reviewer on the phone. The name of the run there must show the same version, the same first 16 characters of the
+   SHA-256 and the same request id; the run's summary shows the whole SHA-256 and the files. Approve only then. Reject a request that
+   differs, or that comes when no release is being signed: somebody else started it.
+4. A `FAIL` line names the step that failed, and nothing was written. A rejected run ends as failed. A run that failed shows why with
+   `gh run view <id> -R eve-cyno/desktop --log-failed`; a cancelled or failed run leaves nothing to clean up. When the script stops
+   before the run ended (Ctrl-C, or no approval in time), it asks GitHub to cancel the run (`CANCEL REQUESTED`), which takes a
+   moment. A lost connection does not stop it: it reads the run again until the 4 hours are over. A `WARN` line names a run that may
+   still ask for the approval: reject it. After a crash or a power cut the script can neither cancel nor warn: reject that request on
+   the phone. Fix the cause and run the command again, which makes a new request.
+5. `latest.json` must not change after signing (the next step checks it).
 
 ### 5. Verify before the upload
 

@@ -36,8 +36,8 @@ const BOARD_CLASSES = new Set(listed('Classes used \\(in-\\*\\)'));
 const BOARD_HOOKS = new Set(listed('data-t hooks \\(tests select these\\)'));
 const BOARD_STATES = new Set(listed('data-state values'));
 
-// The views board (board-intel-p2-2026-11-14e): the plugin CSS above is repeated in it unchanged; its own block is new. All four tabs are ported.
-const p2 = read('design', 'board-intel-p2-2026-11-14e.html');
+// The views board (board-intel-p2-2026-12-28): the plugin CSS above is repeated in it unchanged; its own block is new. All four tabs are ported.
+const p2 = read('design', 'board-intel-p2-2026-12-28.html');
 const p2listed = (label: string): string[] => {
   const m = new RegExp(`^${label}: (.*)$`, 'm').exec(p2);
   assert.ok(m, `the P2 board lists ${label}`);
@@ -53,9 +53,9 @@ const P2_FROM = '/* ===== views CSS (new, ported byte for byte): reads only --in
 const P2_TO = '\n\n/* ===== board scaffolding only (bd-*): not ported ===== */';
 const p2Css = (): string => { const a = p2.indexOf(P2_FROM), b = p2.indexOf(P2_TO); assert.ok(a >= 0 && b > a, 'the P2 board has its CSS block'); return p2.slice(a, b); };
 
-test('the P2 board is the Artifact version this port was made from: version 1794682686-c858, with the state pickers, the trimmed banners and the four-state ladder', () => {
-  assert.match(p2.split('\n')[0], /^<!-- source: claude-design-artifact design-system version 1794682686-c858 project\/eve-cyno\/project\/board-intel-p2\.html sha256 73dccc421db054eb191449dc58ad309a7ba322a15afe08f5bde19d2078aebc03 -->$/);
-  assert.equal(createHash('sha256').update(p2.slice(p2.indexOf('\n') + 1)).digest('hex'), '73dccc421db054eb191449dc58ad309a7ba322a15afe08f5bde19d2078aebc03', 'the snapshot holds the Artifact file byte for byte after line 1');
+test('the P2 board is the Artifact version this port was made from: version 1798496537-8a22, with the state pickers, the trimmed banners and the four-state ladder', () => {
+  assert.match(p2.split('\n')[0], /^<!-- source: claude-design-artifact design-system version 1798496537-8a22 project\/eve-cyno\/project\/board-intel-p2\.html sha256 1501de7683824a8e8c31264e35d766774faa1b7d174efcaca594db9ed70941b1 -->$/);
+  assert.equal(createHash('sha256').update(p2.slice(p2.indexOf('\n') + 1)).digest('hex'), '1501de7683824a8e8c31264e35d766774faa1b7d174efcaca594db9ed70941b1', 'the snapshot holds the Artifact file byte for byte after line 1');
   assert.ok(P2_STATES.has('bad_jumps'), 'the board lists the bad_jumps state');
   assert.ok(P2_STATES.has('out_of_date'), 'the board lists the out_of_date state');
   assert.ok(!P2_STATES.has('possible_camp') && P2_STATES.has('gank'), 'the board has four camp states');

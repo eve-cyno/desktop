@@ -27,6 +27,7 @@ const isKnown = (s: GateStateField): s is GateState => Object.prototype.hasOwnPr
 
 /** The four camp states in the order of the pickers (the board's: Fight, Likely camp, Gank pattern, Kills). `possible_camp` is no state: a state this reader does not know is in no set. */
 export const CAMP_STATES: readonly GateState[] = ['fight', 'likely_camp', 'gank', 'kills'];
+const MARKER_LABEL = { fight: 'fight', likely_camp: 'camp', gank: 'gank' } as const;
 export const STATE_LABEL: Record<GateState, string> = { fight: 'Fight', likely_camp: 'Likely camp', gank: 'Gank pattern', kills: 'Kills' };
 /** What each picker starts with. The list shows every state (it always did). Route and Roam count every state but `kills`: the one word that says "no camp pattern" (the others come from the pattern rules). */
 export const DEFAULT_SHOW_STATES: readonly GateState[] = CAMP_STATES;
@@ -249,14 +250,22 @@ function markerText(parts: string[]): string {
   return cutText(parts[0], TEXT_MAX - tail.length) + tail;
 }
 
-/** One `info` marker per system with a listed row (the rows the picker lets through), naming its gates and alliances. The expiry is renewed by each refresh. */
+/** The time a kill marker stands for: the newest readable one of `lastKills`, never later than now; now when none is readable. */
+export function killTime(lastKills: readonly string[], nowMs: number): number {
+  const times = lastKills.map(t => Date.parse(t)).filter(Number.isFinite);
+  return times.length === 0 ? nowMs : Math.min(nowMs, Math.max(...times));
+}
+
+/** One `info` marker per camped system among the listed rows (the rows the picker lets through), naming its gates and alliances and labelled by the worst of them. A `kills` row (kills, no camp
+ *  pattern) stays in the list and gets no marker. `at` is the newest last kill of those gates (the Map card shows the time since it); the expiry is renewed by each refresh. */
 export function campMarkers(rows: CampRow[], nowMs: number): MapMarker[] {
   const bySystem = new Map<number, CampRow[]>();
-  for (const r of rows) bySystem.set(r.from, [...(bySystem.get(r.from) ?? []), r]);
+  for (const r of rows) if (r.state !== 'kills') bySystem.set(r.from, [...(bySystem.get(r.from) ?? []), r]);
   const out: MapMarker[] = [];
   for (const [system, rs] of bySystem) {
     const text = markerText(rs.map(r => `Gate to ${r.toName}${r.attackers === '' ? '' : `: ${r.attackers}`}`));
-    out.push({ id: `c${system}`, system, kind: 'info', count: 0, label: 'camp', text, at: nowMs, expiresAt: nowMs + CAMP_TTL_MS });
+    const worst = rs.reduce((w, r) => (stateRank(r.state) > stateRank(w) ? r.state : w), rs[0].state);
+    out.push({ id: `c${system}`, system, kind: 'info', count: 0, label: MARKER_LABEL[worst as 'fight' | 'likely_camp' | 'gank'], text, at: killTime(rs.map(r => r.gate.last_kill), nowMs), expiresAt: nowMs + CAMP_TTL_MS });
   }
   return out;
 }

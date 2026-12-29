@@ -39,6 +39,8 @@ export class MapWriter {
 
   constructor(private o: MapWriterOptions) { this.layer = o.layer ?? 'reports'; this.label = o.label ?? 'Intel'; }
 
+  /** The label of the sub-layer; it goes with the next whole-layer send, so call it before setAll(). */
+  setLabel(label: string): void { this.label = label; }
   put(m: MapMarker): void { this.changes.set(m.id, m); this.arm(); }
   remove(id: string): void { this.changes.set(id, null); this.arm(); }
   /**

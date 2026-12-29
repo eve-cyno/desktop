@@ -11,6 +11,7 @@ import { AlarmEngine } from '../logic/alarm.js';
 import { DEFAULT_AVOID_STATES, DEFAULT_SHOW_STATES, parseStates } from '../logic/camps.js';
 import { LocationTracker, type Reference } from '../logic/location.js';
 import type { MapAreas, MapMarker, MapRoute } from '../logic/markers.js';
+import { MAP_SWITCHES, campsLayer, parseSwitch } from '../logic/mapswitch.js';
 import { MapWriter } from '../logic/mapwriter.js';
 import { roamLayerState, supportsAreas } from '../logic/mapservice.js';
 import { parseBands, parseJumpsPref, parseSortPref } from '../logic/roam.js';
@@ -64,7 +65,7 @@ async function boot(page: HTMLElement, legalLast: () => void): Promise<void> {
   // The Roam heat needs Map 1.2 (areas). The host manifest takes a major range only, so the installed version is read here; an older Map reads as missing for that layer.
   let mapVersion: string | undefined;
   const readMapVersion = async (): Promise<boolean> => { try { const was = supportsAreas(mapVersion); mapVersion = (await eve.host.capabilities()).services['evecyno.map']; return supportsAreas(mapVersion) !== was; } catch { return false; /* unchanged: the next check asks again */ } };
-  const [pack, table, aliases, saved, roamBands, roamJumps, roamSort, campsStates, routeAvoid, roamAvoid] = await Promise.all([eve.data.getPack({ id: 'sde.universe' }), json('ships.json'), json('ship-aliases.json'), read(REGIONS_KEY), read(ROAM_BANDS_KEY), read(ROAM_JUMPS_KEY), read(ROAM_SORT_KEY), read(CAMPS_STATES_KEY), read(ROUTE_AVOID_KEY), read(ROAM_AVOID_KEY), readMapVersion()]);
+  const [pack, table, aliases, saved, roamBands, roamJumps, roamSort, campsStates, routeAvoid, roamAvoid, campsMap, routeMap, roamMap] = await Promise.all([eve.data.getPack({ id: 'sde.universe' }), json('ships.json'), json('ship-aliases.json'), read(REGIONS_KEY), read(ROAM_BANDS_KEY), read(ROAM_JUMPS_KEY), read(ROAM_SORT_KEY), read(CAMPS_STATES_KEY), read(ROUTE_AVOID_KEY), read(ROAM_AVOID_KEY), read(MAP_SWITCHES.camps.key), read(MAP_SWITCHES.route.key), read(MAP_SWITCHES.roam.key), readMapVersion()]);
   const universe = decodeUniverse(pack.bytes, pack.version);
   const map = async (method: string, params: unknown): Promise<any> => {
     if (eve.services === undefined) throw { code: 'not_permitted' };
@@ -120,23 +121,19 @@ async function boot(page: HTMLElement, legalLast: () => void): Promise<void> {
   const paste = mountPaste(page, app, universe, now);
   legalLast();
 
-  // The tab bar: Feed is the page as it was; the Gate camps view replaces the feed's parts while its tab is open. Nothing is fetched until a view is on.
+  // The tab bar: Feed is the page as it was; the Gate camps view replaces the feed's parts while its tab is open. Nothing is fetched until a view is open or its *Show on map* switch is on (Gate camps is on until the user turns it off).
   const feedParts = [...page.children].filter(c => !c.classList.contains('in-legal')) as HTMLElement[];
   // The host has no query for "is the Map installed", so a view's writer asks once, with an empty update (ping), on the first open of that view (`layer.wake`), never at mount:
-  // Intel starts with the app, and the ask would start a Map nobody looked at. The switch starts disabled when the Map cannot be reached; the 15 s check() probes again only while it
-  // is missing (or while the layer holds markers) and the switch comes back on an answer.
+  // the ping would start a Map for a view nobody looked at. The camps layer is sent from the start (the Map is running then anyway, the reports layer is sent at every start), so the
+  // Map's Layers list names it whether the switch is on or off. A switch reads disabled and unchecked while the Map cannot be reached; the 15 s check() probes again only while it is
+  // missing (or while the layer holds markers), and the stored switch applies again on an answer.
   let redraw: () => void = () => undefined;
   const campsWriter = new MapWriter({ call: map, schedule, flushMs: FLUSH_MS, layer: 'camps', label: 'Gate camps', changed: () => { redraw(); } });
-  let campMarks: MapMarker[] = [];
   const camps = new CampsController({ dataset: n => (eve.dataapi === undefined ? Promise.reject({ code: 'not_permitted' }) : eve.dataapi.dataset({ name: n })), now, setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: h => { clearTimeout(h as ReturnType<typeof setTimeout>); } });
   const campsView = mountCamps(page, {
     ctl: camps, states: parseStates(campsStates, DEFAULT_SHOW_STATES), saveStates: v => { store(CAMPS_STATES_KEY, v); }, u: universe, now, origins: () => tracker.references(),
-    layer: {
-      set: m => { campMarks = m; campsWriter.setAll(() => campMarks); },
-      clear: () => { campMarks = []; campsWriter.clear(); },
-      wake: () => { campsWriter.ping(); },
-      state: () => (eve.services === undefined ? 'missing' : campsWriter.state()),
-    },
+    layer: campsLayer(campsWriter, () => eve.services !== undefined),
+    mapOn: parseSwitch(campsMap, MAP_SWITCHES.camps.def), saveMapOn: on => { store(MAP_SWITCHES.camps.key, on); },
   });
   // The Route danger view: the route and the systems go to the Map plugin and nowhere else.
   const dangerWriter = new MapWriter({ call: map, schedule, flushMs: FLUSH_MS, layer: 'danger', label: 'Route danger', changed: () => { redraw(); } });
@@ -144,6 +141,7 @@ async function boot(page: HTMLElement, legalLast: () => void): Promise<void> {
   const routeView = mountRoute(page, {
     ctl: camps, avoidStates: parseStates(routeAvoid, DEFAULT_AVOID_STATES), saveAvoidStates: v => { store(ROUTE_AVOID_KEY, v); }, u: universe, now, origins: () => tracker.references(),
     route: p => map('route', p),
+    mapOn: parseSwitch(routeMap, MAP_SWITCHES.route.def), saveMapOn: on => { store(MAP_SWITCHES.route.key, on); },
     layer: {
       set: (m, r) => { dangerMarks = m; dangerRoutes = r; dangerWriter.setAll(() => dangerMarks, () => dangerRoutes); },
       clear: () => { dangerMarks = []; dangerRoutes = []; dangerWriter.clear(); },
@@ -167,12 +165,14 @@ async function boot(page: HTMLElement, legalLast: () => void): Promise<void> {
     avoidStates: parseStates(roamAvoid, DEFAULT_AVOID_STATES), saveAvoidStates: v => { store(ROAM_AVOID_KEY, v); },
     jumps: parseJumpsPref(roamJumps), saveJumps: j => { store(ROAM_JUMPS_KEY, j); },
     sort: parseSortPref(roamSort), saveSort: s => { store(ROAM_SORT_KEY, s); },
+    mapOn: parseSwitch(roamMap, MAP_SWITCHES.roam.def), saveMapOn: on => { store(MAP_SWITCHES.roam.key, on); },
   });
   const views = { camps: campsView, route: routeView, roam: roamView };
   redraw = () => { for (const v of Object.values(views)) v.refresh(); };
   // The views stay in the page for good; a tab switch toggles `data-off` on their bodies (the board's `.in-view-body[data-off]` keeps their render state and gives them no size), so the
   // browser never rebuilds the layout of a long list on return. The app starts on Feed: every view is off. The feed parts are the ones that come and go, in front of the view bodies.
   openOnly(views, 'feed');
+  campsView.refresh();   // the remembered switch draws (or names the layer as off) without the tab ever being opened
   legalLast();
   const tabs = mountTabs([{ id: 'feed', label: 'Feed' }, { id: 'camps', label: 'Gate camps' }, { id: 'route', label: 'Route danger' }, { id: 'roam', label: 'Roam targets' }], id => {
     openOnly(views, id);

@@ -154,3 +154,15 @@ test('a marker text over 200 characters ends with an ellipsis within 200, never 
   assert.equal(m.length, 200);
   assert.ok(m.endsWith('…'));
 });
+
+test('a route marker\'s `at` is the last kill of its gate, never later than now; the expiry is counted from now', () => {
+  const now = Date.parse('2026-11-14T12:03:00Z');
+  const at = (last_kill: string) => {
+    const g = snap([gate({ system_id: A, to_system_id: B, state: 'likely_camp', last_kill })]);
+    const l = legs(A, B);
+    return dangerLayer(l, routeDanger(l, g), g, hopNames(u, l), now).markers[0];
+  };
+  assert.equal(at('2026-11-14T11:13:00Z').at, Date.parse('2026-11-14T11:13:00Z'));
+  assert.equal(at('2026-11-14T12:30:00Z').at, now);
+  assert.equal(at('2026-11-14T11:13:00Z').expiresAt, now + 120_000);
+});

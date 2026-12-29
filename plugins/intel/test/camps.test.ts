@@ -294,7 +294,7 @@ test('profileText: no 7-day minimum; a file without kill_days counts ship kills;
   assert.equal(profileText(pg([], { kill_days: 4 }), 28, true), 'Ship kills on 4 of the last 28 days.', 'a gate that is in a trimmed profile reads as usual');
 });
 
-test('campMarkers: one info marker per system, label camp, naming the gates and alliances, expiring 120 s on; every listed state has one, markers follow the list', () => {
+test('campMarkers: one info marker per camped system, naming the gates and alliances, expiring 120 s on; a kills-only gate never has one, markers follow the list', () => {
   const g = snap([
     gate({ system_id: id('Tama'), to_system_id: id('Sivala'), state: 'likely_camp', attackers: [{ alliance_id: 2001, name: 'Example Alliance 1', kills: 3 }] }),
     gate({ system_id: id('Tama'), to_system_id: id('Nourvukaiken'), state: 'gank', attackers: [{ alliance_id: 2002, name: 'Example Alliance 2', kills: 2 }] }),
@@ -302,7 +302,7 @@ test('campMarkers: one info marker per system, label camp, naming the gates and 
   ]);
   const rows = campRows(g, u, []);
   const ms = campMarkers(rows, 1_000_000);
-  assert.equal(ms.length, 2, 'the kills-only gate has a marker too: the list shows it; the two gates of Tama merge');
+  assert.equal(ms.length, 1, 'the kills-only gate stays in the list only; the two gates of Tama merge');
   const m = ms.find(x => x.system === id('Tama'))!;
   assert.equal(m.kind, 'info');
   assert.equal(m.label, 'camp');
@@ -312,6 +312,24 @@ test('campMarkers: one info marker per system, label camp, naming the gates and 
   assert.ok(m.text!.length <= 200);
   assert.equal(campMarkers(rows, 2_000_000)[0].expiresAt, 2_120_000, 'a refresh renews the expiry');
   assert.deepEqual(campMarkers(campRows(g, u, [], ['likely_camp']), 1).map(x => x.system), [id('Tama')], 'a row the picker hides has no marker');
+  assert.deepEqual(campMarkers(campRows(g, u, [], ['kills']), 1), [], 'Kills checked in the picker still draws nothing');
+});
+
+test('campMarkers: the label is the worst state of the shown gates of the system: fight, camp, gank', () => {
+  const g = snap([
+    gate({ system_id: id('Tama'), to_system_id: id('Sivala'), state: 'gank' }),
+    gate({ system_id: id('Tama'), to_system_id: id('Nourvukaiken'), state: 'fight' }),
+    gate({ system_id: id('Tama'), to_system_id: id('Perimeter'), state: 'likely_camp' }),
+    gate({ system_id: id('Jita'), to_system_id: id('Perimeter'), state: 'likely_camp' }),
+    gate({ system_id: id('Jita'), to_system_id: id('Sivala'), state: 'gank' }),
+    gate({ system_id: id('Perimeter'), to_system_id: id('Jita'), state: 'gank' }),
+    gate({ system_id: id('Perimeter'), to_system_id: id('Tama'), state: 'kills' }),
+  ]);
+  const labels = (show?: ('fight' | 'likely_camp' | 'gank' | 'kills')[]): [number, string | undefined][] =>
+    campMarkers(campRows(g, u, [], show), 1).map(m => [m.system, m.label] as [number, string | undefined]).sort((a, b) => a[0] - b[0]);
+  const sorted = (x: [number, string][]): [number, string][] => x.sort((a, b) => a[0] - b[0]);
+  assert.deepEqual(labels(), sorted([[id('Tama'), 'fight'], [id('Jita'), 'camp'], [id('Perimeter'), 'gank']]));
+  assert.deepEqual(labels(['gank']), sorted([[id('Tama'), 'gank'], [id('Jita'), 'gank'], [id('Perimeter'), 'gank']]), 'only the shown gates count');
 });
 
 test('campMarkers: a system with more gates than 200 characters hold drops whole gate parts and ends "; N more gate(s)", never a silent cut', () => {
@@ -437,4 +455,19 @@ test('TEXT_MAX is the Map service marker text limit (plugins/map/plugin.json max
   const limits = [...schema.matchAll(/"text"\s*:\s*\{[^}]*"maxLength"\s*:\s*(\d+)[^}]*\},\s*"text2"\s*:\s*\{[^}]*"maxLength"\s*:\s*(\d+)/g)].flatMap(m => [Number(m[1]), Number(m[2])]);
   assert.ok(limits.length >= 2);
   for (const l of limits) assert.equal(TEXT_MAX, l);
+});
+
+test('campMarkers: `at` is the newest last kill of the shown gates of the system, never later than now; an unreadable time reads as now', () => {
+  const now = Date.parse('2026-11-14T12:03:00Z');
+  const rows = campRows(snap([
+    gate({ system_id: id('Tama'), to_system_id: id('Sivala'), state: 'fight', last_kill: '2026-11-14T11:13:00Z' }),
+    gate({ system_id: id('Tama'), to_system_id: id('Perimeter'), state: 'gank', last_kill: '2026-11-14T11:40:00Z' }),
+    gate({ system_id: id('Tama'), to_system_id: id('Jita'), state: 'kills', last_kill: '2026-11-14T11:59:00Z' }),
+  ]), u, []);
+  assert.equal(campMarkers(rows, now)[0].at, Date.parse('2026-11-14T11:40:00Z'), 'a kills-only gate does not count');
+  const one = (last_kill: string) => campMarkers(rows.filter(r => r.state === 'fight').map(r => ({ ...r, gate: { ...r.gate, last_kill } })), now)[0];
+  assert.equal(one('2026-11-14T11:13:00Z').at, Date.parse('2026-11-14T11:13:00Z'));
+  assert.equal(one('2026-11-14T12:30:00Z').at, now, 'a time ahead of the clock');
+  assert.equal(one('not a time').at, now);
+  assert.equal(one('2026-11-14T11:13:00Z').expiresAt, now + 120_000, 'the expiry is counted from now, not from the kill');
 });

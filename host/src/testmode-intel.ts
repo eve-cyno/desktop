@@ -124,6 +124,12 @@ export async function runIntelTest(cynod: Cynod) {
   try {
     if ((await host.open(copyPlugin(mapSrc, MAP), bounds)) === null) return done(false, 'the map did not load');
     await waitFor('the map page', 15_000, () => host.isReady(MAP));
+    // The Gate camps switch starts on, and a page that starts with it on downloads the gate file on the system clock, before this test scripts the file and pins the page clock
+    // (the 60 s floor counts on that clock). So the test profile starts with the switch stored off; the Gate camps checks below turn it on by a click.
+    const storageFile = path.join(app.getPath('userData'), 'plugins', ID, 'storage.json');
+    const before: Record<string, unknown> = fs.existsSync(storageFile) ? JSON.parse(fs.readFileSync(storageFile, 'utf8')) as Record<string, unknown> : {};
+    fs.mkdirSync(path.dirname(storageFile), { recursive: true });
+    fs.writeFileSync(storageFile, JSON.stringify({ ...before, 'map-camps': false }));
     // Beside the window, as the product parks a view it does not show.
     if ((await host.open(copyPlugin(src, ID), { ...bounds, x: bounds.width + 100 })) === null) return done(false, 'the plugin did not load');
     await waitFor('the page', 15_000, () => host.isReady(ID));
@@ -269,7 +275,7 @@ export async function runIntelTest(cynod: Cynod) {
     await waitFor('the picked ring', 5_000, async () => (await rings()) === 1);
     step('IN-E-ambiguous', 'nothing on the map before the click, a marker after it');
 
-    const stored = await js<string[]>(`eveCyno.storage.keys()`);
+    const stored = (await js<string[]>(`eveCyno.storage.keys()`)).filter(k => k !== 'map-camps');   // seeded above
     if (stored.length !== 0) return done(false, `IN-E-storage: stored ${stored.join(' ')}`);
     step('IN-E-storage', 'paste keeps nothing');
 
@@ -322,7 +328,7 @@ export async function runIntelTest(cynod: Cynod) {
     for (const n of host.notifications.list()) if (`${n.title} ${n.body ?? ''}`.includes(PILOT) || `${n.title} ${n.body ?? ''}`.includes(SPEAKER)) return done(false, 'IN-E-no-names: a name reached a notification');
     step('IN-E-no-names', `${sentToMap.length} service calls and the toasts carry no pilot`);
     await waitFor('the region counts', 5_000, async () => (await js<string[]>(`eveCyno.storage.keys()`)).includes('regions'));
-    const keptKeys = await js<string[]>(`eveCyno.storage.keys()`);
+    const keptKeys = (await js<string[]>(`eveCyno.storage.keys()`)).filter(k => k !== 'map-camps');
     const kept = JSON.stringify(await js<unknown>(`eveCyno.storage.get({ key: 'regions' })`));
     if (keptKeys.length !== 1 || kept.includes(PILOT) || kept.includes(SPEAKER)) return done(false, 'IN-E-kept: storage holds more than region counts');
     step('IN-E-kept', 'storage holds region counts and no name');
@@ -358,6 +364,8 @@ export async function runIntelTest(cynod: Cynod) {
     await ahead(pinned);
     const skew = (ms: number): Promise<void> => ahead(pinned + ms);
     const OUT_OF_DATE = 'Gate camp data is out of date (last update 3 h ago).';
+    await waitFor('the camps layer, listed as off', 10_000, async () => /Gate camps \(off in Intel\)/.test((await layerRow('camps')) ?? ''));
+    step('IN-G-off-listed', 'with the switch stored off the Map still lists the layer, labelled as off, before the Gate camps tab is opened');
     await tab('camps');
     if (await exists('feed') || !(await exists('camps'))) return done(false, 'IN-G-tabs: the Gate camps tab did not replace the feed');
     await waitFor('the gate camps', 15_000, async () => (await stateOf('camps')) !== 'loading');
@@ -370,11 +378,11 @@ export async function runIntelTest(cynod: Cynod) {
     step('IN-G-profile', 'an open row reads the 28-day profile');
 
     await js(`document.querySelector('[data-t="camps-map"]').click()`);
-    await waitFor('the camps layer', 10_000, async () => /Gate camps/.test((await layerRow('camps')) ?? '') && /6 markers/.test((await layerRow('camps')) ?? ''));
-    if (!sentToMap.some(t => t.includes('"layerId":"camps"') && t.includes('"label":"camp"'))) return done(false, 'IN-G-map: no camps marker went to the Map');
-    step('IN-G-map', 'Show on map put 6 camp markers (one per listed system, kills-only systems included) in the camps sub-layer of the real Map');
+    await waitFor('the camps layer', 10_000, async () => /Gate camps/.test((await layerRow('camps')) ?? '') && /2 markers/.test((await layerRow('camps')) ?? ''));
+    if (!sentToMap.some(t => t.includes('"layerId":"camps"') && t.includes('"label":"fight"') && t.includes('"label":"gank"'))) return done(false, 'IN-G-map: no camps marker went to the Map');
+    step('IN-G-map', 'Show on map put 2 markers (the fight and the gank system; the kills-only systems get none) in the camps sub-layer of the real Map');
     await js(`document.querySelector('[data-t="camps-map"]').click()`);
-    await waitFor('the camps layer to go', 10_000, async () => (await layerRow('camps')) === null);
+    await waitFor('the camps layer to read as off', 10_000, async () => /Gate camps \(off in Intel\)/.test((await layerRow('camps')) ?? ''));
 
     // The route file is a newer one, asked again after its floor: the hops of the route need gates between real systems.
     clock.skew = 120_000;
@@ -593,6 +601,26 @@ export async function runIntelTest(cynod: Cynod) {
     const netCaps = await host.evalIn(NET, `eveCyno.host.capabilities()`) as { features: Record<string, boolean> };
     if (netCaps.features.chat === true || await host.evalIn(NET, `typeof eveCyno.chat`) !== 'undefined') return done(false, 'IN-E-way-out: a plugin with a way out got chat');
     step('IN-E-way-out', 'a plugin with a way out, not built in, gets no chat');
+    // A first run: nothing stored for the camps switch, Intel started again and the Gate camps tab not opened. The Map holds the camps layer with its markers.
+    // The new page has the system clock, so the golden gates file goes out with its times moved to now, and the dataset cache is past its floor.
+    await js(`eveCyno.storage.delete({ key: 'map-camps' })`);
+    host.unload(ID);
+    await waitFor('the page to stop', 10_000, () => !host.isReady(ID));
+    pageAhead = 0;
+    const sinceGolden = Date.now() - Date.parse('2026-11-14T12:01:00Z');
+    const toNow = (v: unknown): unknown => typeof v === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v) ? new Date(Date.parse(v) + sinceGolden).toISOString().replace(/\.\d+Z$/, 'Z')
+      : Array.isArray(v) ? v.map(toNow) : v !== null && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, toNow(x)])) : v;
+    const fresh = datasetReply(JSON.stringify(toNow(JSON.parse(goldens['intel-gates-now'].chunks!.join('')))), { maxAge: 60 });
+    fake.clear('GET', datasetPath('intel-gates-now'));
+    fake.script('GET', datasetPath('intel-gates-now'), { ...fresh, headers: { ...fresh.headers, 'x-content-type-options': 'nosniff' } });
+    clock.skew = 24 * 3_600_000;
+    const restarted = sentToMap.length;
+    await host.registry.activate(ID);
+    await waitFor('the page again', 15_000, () => host.isReady(ID));
+    await waitFor('the camps layer of a first run', 20_000, async () => { const row = (await layerRow('camps')) ?? ''; return /2 markers/.test(row) && !row.includes('off in Intel'); });
+    if (!sentToMap.slice(restarted).some(t => t.includes('"layerId":"camps"') && t.includes('"label":"fight"') && t.includes('"label":"gank"'))) return done(false, 'IN-G-first: no camps marker went to the Map after the restart');
+    if (await exists('camps-map') || await exists('camps-row') || !(await exists('feed'))) return done(false, 'IN-G-first: the Gate camps view was opened or built without a press on its tab');
+    step('IN-G-first', 'with no stored choice, a restarted Intel puts its 2 camp markers on the real Map and the Gate camps tab is never opened');
     await onlyKind(null);   // the next run starts from no filter
     done(true);
   } catch (e) {

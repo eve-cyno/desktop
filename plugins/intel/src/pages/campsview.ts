@@ -1,5 +1,5 @@
-// The Gate camps view (board-intel-p2-2026-11-14e, part "Gate camps"): origins note and the Show on map switch, a banner, the list head, one row per gate, the footer.
-// The data comes from the CampsController while this view is open or its map switch is on. Every string from the files goes in through textContent.
+// The Gate camps view (board-intel-p2-2026-12-28, part "Gate camps"): origins note and the Show on map switch, a banner, the list head, one row per gate, the footer.
+// The data comes from the CampsController while this view is open or its map switch is on (on until the user turns it off); with the view off, only the markers are kept current. Every string from the files goes in through textContent.
 import type { CampsController } from '../app/campsctl.js';
 import type { Universe } from '../data/universe.js';
 import { BEHIND_TEXT, CAMP_STATES, STATE_LABEL, STATE_WORD, campMarkers, belowCount, campRows, emptySentence, footerText, labelsOf, oldSentence, outOfDateSentence, profileText, secText, snapshotAge, trimLine, windowPhrase, type CampRow } from '../logic/camps.js';
@@ -13,6 +13,8 @@ export const CLASSES = ['in-view-body', 'in-tools', 'in-note', 'in-switch', 'in-
 export const STATES = ['loading', 'ready', 'empty', 'newer', 'not_published', 'unavailable', 'info', 'stale', 'likely_camp', 'fight', 'gank', 'kills'];
 
 const SCOPE = 'New Eden';
+/** An unchanged set goes to the Map again only this long after the last send: once a minute, which renews the markers' expiry (CAMP_TTL_MS). */
+const RENEW_MS = 45_000;
 const NOORIG = 'No character online and no home system: sorted by state.';
 const NOMAP = 'The Map plugin is missing or off, so nothing is drawn on the map. The list keeps working.';
 const MESSAGES: Record<'loading' | 'newer' | 'not_published' | 'unavailable', [string, string]> = {
@@ -26,13 +28,18 @@ const HEAD = ['Jumps', 'State', 'Gate', 'Kills', 'Attackers', 'Last', ''];
 /** The part of the controller this view uses. */
 export type CampsPort = Pick<CampsController, 'want' | 'gatesNow' | 'profile' | 'loadProfile' | 'onChange'>;
 /** The `camps` sub-layer of the map. `state()` is `missing` when the map did not answer. */
-/** `wake` asks the Map once (a ping); the view calls it on its first open, never at mount. */
-export interface CampsLayer { set(markers: MapMarker[]): void; clear(): void; wake?(): void; state(): 'ok' | 'missing' }
-/** `states` is the stored Show set (read at start-up, already parsed); `saveStates` writes it on each change, fire and forget. */
-export interface CampsViewDeps { ctl: CampsPort; states: readonly GateState[]; saveStates: (states: GateState[]) => void; u: Universe; now: () => number; origins: () => Reference[]; layer: CampsLayer | null }
+/** `set` draws (an empty set keeps the layer listed), `off` keeps it listed as off. `wake` asks the Map once (a ping); the view calls it on its first open, never at mount. */
+export interface CampsLayer { set(markers: MapMarker[]): void; off(): void; wake?(): void; state(): 'ok' | 'missing' }
+/** `states` is the stored Show set and `mapOn` the stored switch (both read at start-up, already parsed); `saveStates` writes the first on each change and `saveMapOn` the second on a click, fire and forget. */
+export interface CampsViewDeps { ctl: CampsPort; states: readonly GateState[]; saveStates: (states: GateState[]) => void; u: Universe; now: () => number; origins: () => Reference[]; layer: CampsLayer | null; mapOn: boolean; saveMapOn: (on: boolean) => void }
 export interface CampsView { el: HTMLElement; open(on: boolean): void; refresh(): void }
 
 const keyOf = (r: CampRow): string => `${r.from}>${r.to}`;
+
+/** The gates file as this view reads it: one place that can find it unreadable, for both the list and the markers. */
+type Reading =
+  | { kind: 'loading' | 'newer' | 'not_published' | 'unavailable' | 'unreadable' }
+  | { kind: 'ok'; g: GatesNow; stale: boolean; stamp: string; age: ReturnType<typeof snapshotAge>; rows: CampRow[] };
 
 function originsText(refs: Reference[]): string {
   const items = refs.map(r => (r.kind === 'home' ? `home ${r.label}` : r.label));
@@ -46,8 +53,10 @@ export function mountCamps(parent: HTMLElement, d: CampsViewDeps): CampsView {
   parent.append(body);
   const opened = new Set<string>();
   const mains = new Map<string, HTMLButtonElement>();
-  let mapOn = false;
-  let onMap = false;   // the camps layer holds a drawing of ours
+  let wish = d.mapOn;   // the stored switch; a missing Map does not change it
+  let mapOn = false;    // the switch as it works: the wish, while the Map answers
+  let wanted = false;
+  let sent: string | null = null, sentAt = 0;   // what the layer was last given
   let woken = false;
 
   const sw = (): HTMLButtonElement => {
@@ -156,21 +165,49 @@ export function mountCamps(parent: HTMLElement, d: CampsViewDeps): CampsView {
 
   function toggle(): void {
     if (d.layer === null || d.layer.state() === 'missing') return;
-    mapOn = !mapOn;
-    d.ctl.want('mapCamps', mapOn);
-    if (!mapOn) { onMap = false; d.layer.clear(); }
+    wish = !wish;
+    d.saveMapOn(wish);
     refresh();
+  }
+
+  function read(refs: Reference[]): Reading {
+    const v: DatasetView<GatesNow> | null = d.ctl.gatesNow();
+    if (v === null) return { kind: 'loading' };
+    if (v.kind !== 'ok') return { kind: v.kind };
+    try {
+      const g = v.data;
+      const stamp = new Date(Date.parse(g.generated_at)).toISOString().slice(11, 16);
+      const age = snapshotAge(g.generated_at, d.now(), g.window_s);
+      const rows = age.kind === 'out_of_date' ? [] : campRows(g, d.u, refs.map(r => r.system)).filter(r => shown.includes(r.state));
+      return { kind: 'ok', g, stale: v.stale, stamp, age, rows };
+    } catch {
+      return { kind: 'unreadable' };
+    }
+  }
+
+  /** Gives the layer what the switch and the file say. A missing Map is left alone: its writer keeps what it had and retries. */
+  function draw(missing: boolean, markers: MapMarker[]): void {
+    if (d.layer === null) return;
+    if (missing) { sent = null; return; }
+    const sig = mapOn ? JSON.stringify(markers.map(({ expiresAt: _expiresAt, ...m }) => m)) : 'off';
+    if (sig === sent && (!mapOn || markers.length === 0 || Math.abs(d.now() - sentAt) < RENEW_MS)) return;
+    sent = sig; sentAt = d.now();
+    if (mapOn) d.layer.set(markers); else d.layer.off();
   }
 
   /** `keep`: the row whose button keeps the keyboard focus across the redraw (the clicked row, or the one that had it). */
   function refresh(keep?: string): void {
+    const mapMissing = d.layer === null || d.layer.state() === 'missing';
+    mapOn = wish && !mapMissing;
+    if (mapOn !== wanted) { wanted = mapOn; d.ctl.want('mapCamps', mapOn); }
+    const refs = d.origins();
+    const r = read(refs);
+    // An out-of-date or unreadable file empties the layer: an old drawing must not outlive the answer.
+    draw(mapMissing, r.kind === 'ok' ? campMarkers(r.rows, d.now()) : []);
+    if (body.hasAttribute('data-off')) return;   // no list is built behind another tab; opening the tab refreshes
     const active = typeof document === 'undefined' ? null : document.activeElement;
     const had = keep ?? [...mains].find(([, b]) => b === active)?.[0];
     mains.clear();
-    const mapMissing = d.layer === null || d.layer.state() === 'missing';
-    if (mapMissing && mapOn) { mapOn = false; onMap = false; d.ctl.want('mapCamps', false); d.layer?.clear(); }
-    const v: DatasetView<GatesNow> | null = d.ctl.gatesNow();
-    const refs = d.origins();
     const parts: HTMLElement[] = [picker.el];
     // The tools row is built once (a rebuilt switch would lose the keyboard focus).
     const note = originsText(refs);
@@ -180,17 +217,14 @@ export function mountCamps(parent: HTMLElement, d: CampsViewDeps): CampsView {
     if (mapMissing) parts.push(banner('info', NOMAP));
     const base = parts.length;
     let state: string;
-    let drawn = false;
-    if (v === null) { state = 'loading'; parts.push(message(MESSAGES.loading)); }
-    else if (v.kind !== 'ok') { state = v.kind; parts.push(message(MESSAGES[v.kind])); }
-    else try {
-      const g = v.data;
-      const stamp = new Date(Date.parse(g.generated_at)).toISOString().slice(11, 16);
-      if (v.stale) parts.push(banner('stale', `Not refreshed since ${stamp} UTC. The data API is not available right now.`));
-      const age = snapshotAge(g.generated_at, d.now(), g.window_s);
+    if (r.kind !== 'ok') {
+      if (r.kind === 'unreadable') console.warn('intel: gate camps could not be read');
+      state = r.kind === 'unreadable' ? 'unavailable' : r.kind;
+      parts.push(message(MESSAGES[state as keyof typeof MESSAGES]));
+    } else try {
+      const { g, stale, stamp, age, rows } = r;
+      if (stale) parts.push(banner('stale', `Not refreshed since ${stamp} UTC. The data API is not available right now.`));
       if (age.kind === 'old') parts.push(banner('stale', oldSentence(age.ms)));
-      const everyRow = age.kind === 'out_of_date' ? [] : campRows(g, d.u, refs.map(r => r.system));
-      const rows = everyRow.filter(r => shown.includes(r.state));
       // The trimmer drops only gates in state kills: with Kills unchecked and a list, nothing checked is missing. An empty answer carries the trim line whatever the Show set is (the data tool's does).
       const cut = trimLine(g);
       if (cut !== null && age.kind !== 'out_of_date' && (shown.includes('kills') || rows.length === 0)) parts.push(banner('cut', cut));
@@ -219,16 +253,12 @@ export function mountCamps(parent: HTMLElement, d: CampsViewDeps): CampsView {
         list.append(...rows.map(r => rowEl(r, now)));
         parts.push(head(), list, foot(g, false));
       }
-      if (mapOn && d.layer !== null && age.kind !== 'out_of_date' && shown.length > 0) { d.layer.set(campMarkers(rows, d.now())); drawn = true; onMap = true; }
     } catch {
-      // A file this reader cannot make sense of: the page keeps its tools and says so, instead of throwing out of a tab switch.
-      // The markers of the last good refresh would say what the page no longer does, so they leave the map.
+      // A file this reader cannot make sense of: the page keeps its tools and says so, instead of throwing out of a tab switch. The markers leave the map with it.
       console.warn('intel: gate camps could not be read');
-      if (mapOn) { onMap = false; d.layer?.clear(); }
+      draw(mapMissing, []);
       state = 'unavailable'; parts.length = base; parts.push(message(MESSAGES.unavailable));
     }
-    // Nothing drawn this refresh (the file turned non-ok): an old drawing must not outlive the answer.
-    if (mapOn && !drawn && onMap) { onMap = false; d.layer?.clear(); }
     body.setAttribute('data-state', state);
     setTail(body, tools, parts);
     if (had !== undefined) mains.get(had)?.focus();

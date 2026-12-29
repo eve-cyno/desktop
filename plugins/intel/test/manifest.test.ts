@@ -19,7 +19,7 @@ test('manifest validates against the host manifest schema', () => {
 test('manifest identity', () => assert.equal(m.id, 'dev.evecyno.intel'));
 test('the manifest names its author and carries its own version (an official first-party Marketplace install: the host checks the author, and the version is not the app\'s)', () => {
   assert.equal(m.author, 'EVE-Cyno');
-  assert.equal(m.version, '0.2.2');
+  assert.equal(m.version, '0.2.3');
   assert.equal(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version, m.version);
 });
 test('Intel starts with the app', () => assert.deepEqual(m.activationEvents, ['onStartup']));

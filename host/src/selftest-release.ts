@@ -134,7 +134,8 @@ async function assembleChecks(): Promise<string> {
   const signLine = o.out.split('\n').find(l => l.trim().startsWith('scripts/release-sign.sh ')) ?? '';
   const signArgs = /^scripts\/release-sign\.sh (\S+) release "([^"]+)"$/.exec(signLine.trim());
   check('RL-comment', !!signArgs && path.resolve(ROOT, signArgs[1]) === path.join(dir, 'latest.json') && signArgs[2] === RELEASE_COMMENT(VERSION)
-    && releaseComment('stable', VERSION) === RELEASE_COMMENT(VERSION) && !/minisign -S|eve-cyno-keys|transfer stick/.test(o.out), signLine);
+    && releaseComment('stable', VERSION) === RELEASE_COMMENT(VERSION) && !/minisign -S|eve-cyno-keys|transfer stick/.test(o.out)
+    && /It waits for the approval on the phone.*APPROVE ON THE PHONE/s.test(o.out), signLine);
   // RL-upload-order: the artifacts first, then latest.json.minisig, then latest.json last; only the last two with no-cache.
   const puts = putLines(o);
   const key = (l: string) => /"\$EVECYNO_RELEASE_BUCKET\/([^"]+)"/.exec(l)?.[1] ?? '';

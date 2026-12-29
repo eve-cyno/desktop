@@ -1,4 +1,4 @@
-// The Intel app: lines in, feed rows and map markers out. No DOM and no host: the page injects both. Feed rows live in memory only; storage gets region counts (here) and the Roam targets form choices (pages/main.ts), nothing else.
+// The Intel app: lines in, feed rows and map markers out. No DOM and no host: the page injects both. Feed rows live in memory only; storage gets region counts (here) and the view choices (the Show and left-out state sets, the three map switches, the Roam targets form; pages/main.ts), nothing else.
 import type { DataApiResult } from '@eve-cyno/plugin-api';
 import type { Universe } from '../data/universe.js';
 import type { ShipTable } from '../data/ships.js';

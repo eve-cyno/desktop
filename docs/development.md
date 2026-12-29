@@ -202,9 +202,12 @@ Clipboard check (a test build; it saves and restores the clipboard text and touc
 - `scripts/release-build.sh <x.y.z>` (Linux, the AppImage) and `scripts/release-build.ps1 <x.y.z>` (Windows, the installer) refuse a working tree with changes, set the version and build the product package only.
   `node scripts/release-assemble.mjs <x.y.z> <AppImage|-> <installer|->` writes `release/<x.y.z>/latest.json` and prints the
   signing and upload commands. `scripts/release-sign.sh <file> release "<trusted comment>"` has the manual workflow
-  `.github/workflows/sign.yml` sign the file with the release key, its only purpose (on `main` only, for a login in the Actions variable
-  `RELEASE_SIGNERS`), finds that run by its request id, and writes `<file>.minisig` once the signature verifies against the pinned
-  keys.
+  `.github/workflows/sign.yml` sign the file with the release key, its only purpose (on the head of `main` only, for a login in the
+  Actions variable `RELEASE_SIGNERS`). The job that holds the key runs in the environment `signing`, after a reviewer approved it. The
+  script first checks that the workflow and the pinned keys on the public `main` equal the checkout's, finds the run by its name
+  (version, start of the SHA-256, request id), waits for the approval, checks GitHub's record of it, and writes
+  `<file>.minisig` once the signature verifies against the pinned keys. It refuses while another signing run has not ended. When it
+  stops earlier, it asks GitHub to cancel the run.
   `node scripts/release-verify.mjs release/<x.y.z>` (or `--live <x.y.z>`) checks a release with the app's own verifier. Nothing
   uploads.
 - Tests: `node host/dist/selftest-release.js` (the scripts against fake artifacts, signatures made with the committed test keys, a

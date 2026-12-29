@@ -2,7 +2,7 @@
 // leads to legs[i+1]; its arriving gate sits in legs[i+1] and leads back. The Map flags the leg a jump bridge ENTERS (plugins/map/README.md, `route`), so hop i is a bridge
 // hop exactly when legs[i+1].bridge is set, and a bridge hop has no gate rows. The sentences are the data tool's (`rowText`); nothing here leaves the device.
 import type { Universe } from '../data/universe.js';
-import { CAMP_TTL_MS, STATE_WORD, TEXT_MAX, cutText, knownState, rowText, rowWindows, stateRank, wellFormed, windowPhrase, type RowNames } from './camps.js';
+import { CAMP_TTL_MS, STATE_WORD, TEXT_MAX, cutText, knownState, rowText, rowWindows, stateRank, wellFormed, windowPhrase, type RowNames, killTime } from './camps.js';
 import type { GateRow, GatesNow, SystemRow } from './datasets.js';
 import type { MapMarker, MapRoute } from './markers.js';
 
@@ -117,7 +117,7 @@ export function systemText(h: HopDanger): string {
   return s.pod_kills_60m > 0 ? `${ships}, ${s.pod_kills_60m} ${s.pod_kills_60m === 1 ? 'pod' : 'pods'}` : ships;
 }
 
-/** The route and one `info` marker per gate system with a state on it, worst gate of the system winning, labelled with its hop. Each refresh renews `expiresAt`. */
+/** The route and one `info` marker per gate system with a state on it, worst gate of the system winning, labelled with its hop, `at` the last kill of that gate. Each refresh renews `expiresAt`. */
 export function dangerLayer(legs: Leg[], r: { hops: HopDanger[]; worst: HopDanger | null }, g: GatesNow, n: HopNames, nowMs: number): { markers: MapMarker[]; routes: MapRoute[] } {
   const expiresAt = nowMs + CAMP_TTL_MS;
   const by = new Map<number, { rank: number; marker: MapMarker }>();
@@ -127,7 +127,7 @@ export function dangerLayer(legs: Leg[], r: { hops: HopDanger[]; worst: HopDange
     const rank = stateRank(w.gate.state);
     if (by.has(w.system) && by.get(w.system)!.rank >= rank) continue;
     const label = h === r.worst ? 'worst hop' : `hop ${h.index + 1}`;
-    by.set(w.system, { rank, marker: { id: `d${w.system}`, system: w.system, kind: 'info', count: 0, label, text: cutText(hopText(h, g, n) ?? '', TEXT_MAX), at: nowMs, expiresAt } });
+    by.set(w.system, { rank, marker: { id: `d${w.system}`, system: w.system, kind: 'info', count: 0, label, text: cutText(hopText(h, g, n) ?? '', TEXT_MAX), at: killTime([w.gate.last_kill], nowMs), expiresAt } });
   }
   const label = `${n.name(legs[0].id)} to ${n.name(legs[legs.length - 1].id)}`.slice(0, 40);   // the Map's RouteItem.label limit
   return { markers: [...by.values()].map(v => v.marker), routes: legs.length < 2 ? [] : [{ id: 'danger', type: 'gate', legs: legs.map(l => l.id), label, expiresAt }] };

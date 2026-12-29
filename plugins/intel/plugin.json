@@ -2,7 +2,7 @@
   "id": "dev.evecyno.intel",
   "name": "Intel",
   "author": "EVE-Cyno",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "engines": { "eve-cyno-api": "^1.28" },
   "main": "main.html",
   "activationEvents": ["onStartup"],

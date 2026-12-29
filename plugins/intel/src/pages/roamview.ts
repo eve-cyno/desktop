@@ -1,6 +1,6 @@
-// The Roam targets view (board-intel-p2-2026-11-14e, part "Roam targets"): a form (start system, jumps, security), a count line, EVERY system within the jumps in the checked bands
+// The Roam targets view (board-intel-p2-2026-12-28, part "Roam targets"): a form (start system, jumps, security), a count line, EVERY system within the jumps in the checked bands
 // with the raw numbers of the last ESI hour (sortable columns, no score, no top-N), the footer, and a heat area per listed system on the map. The hour and gate files come from the
-// CampsController while this view is open or its map switch is on; the start system and the list stay on this device (the Map layer is the only place they go). The bands,
+// CampsController while this view is open or its map switch is on and has a search to draw; the start system and the list stay on this device (the Map layer is the only place they go). The bands,
 // the jumps and the sort are remembered in plugin storage. Every string from a file goes in through textContent.
 import type { CampsController } from '../app/campsctl.js';
 import type { Universe } from '../data/universe.js';
@@ -38,7 +38,7 @@ export type RoamPort = Pick<CampsController, 'want' | 'gatesNow' | 'systemsHour'
 /** `wake` asks the Map once (a ping), after the first open has cleared the sub-layer. */
 export interface RoamLayer { set(areas: MapAreas): void; clear(): void; wake?(): void; state(): 'ok' | 'missing' }
 export interface RoamViewDeps {
-  ctl: RoamPort; u: Universe; now: () => number; origins: () => Reference[]; layer: RoamLayer | null;
+  ctl: RoamPort; u: Universe; now: () => number; origins: () => Reference[]; layer: RoamLayer | null; mapOn: boolean; saveMapOn: (on: boolean) => void;
   /** What storage held at start (already read and checked), and where each change goes (fire and forget). */
   bands: Band[]; saveBands(b: Band[]): void; avoidStates: readonly GateState[]; saveAvoidStates(s: GateState[]): void; jumps: string; saveJumps(j: string): void; sort: SortPref; saveSort(s: SortPref): void;
   /** The universe-wide computation; the tests count its calls. Default: `roamTargets`. */
@@ -55,7 +55,9 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 export function mountRoam(parent: HTMLElement, d: RoamViewDeps): RoamView {
   const body = el('div', { cls: 'in-view-body', t: 'roam' });
   parent.append(body);
-  let mapOn = false, asked: Asked | null = null;
+  let wish = d.mapOn;   // the stored switch; a missing Map does not change it
+  let mapOn = false, wanted = false;   // the switch as it works, and whether the controller keeps the files fresh for the drawing
+  let asked: Asked | null = null;
   let onMap = false;   // the roam layer holds a drawing of ours
   let sent = '';       // what the layer was last given: an unchanged answer is not sent again (each send rebuilds the Map's static cache)
   let woken = false;
@@ -203,7 +205,11 @@ export function mountRoam(parent: HTMLElement, d: RoamViewDeps): RoamView {
 
   function refresh(): void {
     const missing = mapMissing();
-    if (missing && mapOn) { mapOn = false; onMap = false; d.ctl.want('mapRoam', false); d.layer?.clear(); }
+    mapOn = wish && !missing;
+    // Data is asked for the drawing only once there is a search to draw.
+    const drawable = mapOn && asked !== null && asked.start !== null && asked.jumps !== null && asked.bands.length > 0;
+    if (drawable !== wanted) { wanted = drawable; d.ctl.want('mapRoam', drawable); }
+    if (missing && onMap) { onMap = false; d.layer?.clear(); }
     sw.setAttribute('aria-checked', mapOn ? 'true' : 'false');
     if (missing) sw.setAttribute('disabled', ''); else sw.removeAttribute('disabled');
     // What a redraw keeps: the list's scroll position, and the focus on a sort button (after a press, or when it was there already).
@@ -316,9 +322,9 @@ export function mountRoam(parent: HTMLElement, d: RoamViewDeps): RoamView {
 
   function toggle(): void {
     if (mapMissing()) return;
-    mapOn = !mapOn;
-    d.ctl.want('mapRoam', mapOn);
-    if (!mapOn) { onMap = false; d.layer?.clear(); }
+    wish = !wish;
+    d.saveMapOn(wish);
+    if (!wish) { onMap = false; d.layer?.clear(); }
     refresh();
   }
 

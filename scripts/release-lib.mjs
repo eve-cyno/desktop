@@ -4,7 +4,7 @@
 //   what the app checks. `npm --prefix host run build` (or build:test) makes it.
 // - Signing happens in workflows (docs/release-checklist.md): a release in the signing workflow of eve-cyno/desktop (scripts/release-sign.sh
 //   asks it), the plugin index in the publishing workflows of eve-cyno/plugins (release-sign.sh with purpose index stays the manual
-//   fallback). The secret keys are Actions secrets plus an encrypted backup, never a file here. `refuseSecretKeys` stops a script when a minisign secret key
+//   fallback). The secret keys are secrets of an environment with a reviewer, plus an encrypted backup, never a file here. `refuseSecretKeys` stops a script when a minisign secret key
 //   sits where it must never be: in this repository, git-ignored files included (the committed test keys excepted), in a release folder,
 //   in minisign's default key folder or in ~/eve-cyno-keys (the folder of the dropped offline key session) on this machine.
 // - Messages name files relative to the repository or the release folder, never by an absolute path.
@@ -356,9 +356,9 @@ const listDir = (dir) => {
  * - every folder in `dirs` outside the repository (a release folder elsewhere, on Windows also on another drive);
  * - minisign's default key folder (~/.minisign, or $MINISIGN_CONFIG_DIR) and ~/eve-cyno-keys (the dropped offline session's folder).
  * A link counts as the file it names. Limits: files over SECRET_SCAN_MAX_BYTES are not read, and outside the repository the scan goes
- * SECRET_SCAN_DEPTH folders deep and follows no link to a folder. The release secret keys live only in the Actions secrets of
- * eve-cyno/desktop, the index secret key in those of eve-cyno/plugins (environment `index`), and both in the encrypted backup. A
- * finding names where it is (a location and a relative path), never the file's content.
+ * SECRET_SCAN_DEPTH folders deep and follows no link to a folder. The release secret key lives only in the environment
+ * `signing` of eve-cyno/desktop, the index secret key in the environment `index` of eve-cyno/plugins, and both in the encrypted backup.
+ * A finding names where it is (a location and a relative path), never the file's content.
  */
 export function refuseSecretKeys(dirs = []) {
   const found = [];
@@ -383,8 +383,8 @@ export function refuseSecretKeys(dirs = []) {
   if (found.length === 0) return;
   console.error('REFUSED: a minisign secret key is on this machine, where the release tooling runs:');
   for (const f of [...new Set(found)]) console.error(`  ${f}`);
-  console.error('The release secret keys live only in the Actions secrets of eve-cyno/desktop, the index secret key in those of eve-cyno/plugins (environment');
-  console.error('"index"), and both in the encrypted backup (docs/release-checklist.md, "The signing keys").');
+  console.error('The release secret key lives only in the environment "signing" of eve-cyno/desktop, the index secret key in the environment "index" of');
+  console.error('eve-cyno/plugins, and both in the encrypted backup (docs/release-checklist.md, "The signing keys").');
   console.error('Move the key off this machine (if it is a release or index key, treat it as exposed: follow "Key compromise and rotation" in the checklist).');
   process.exit(1);
 }

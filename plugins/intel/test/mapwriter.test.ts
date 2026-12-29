@@ -411,3 +411,10 @@ for (const [name, finish] of [
     assert.equal(timers.length, 0, 'nothing re-arms after the clear call');
   });
 }
+
+test('setLabel changes the label of the next whole-layer send', async () => {
+  const { w, calls, fire } = rig();
+  w.setLabel('Gate camps'); w.setAll(() => []); await fire();
+  w.setLabel('Gate camps (off)'); w.setAll(() => []); await fire();
+  assert.deepEqual(calls.map(c => [c.method, c.params.label, c.params.markers.length]), [['setLayer', 'Gate camps', 0], ['setLayer', 'Gate camps (off)', 0]]);
+});

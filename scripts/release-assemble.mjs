@@ -4,9 +4,9 @@
 //   (EVE-Cyno.AppImage, EVE-Cyno-<version>-setup.exe), hashes the copies and writes latest.json (schema 1) for them. `-` leaves a platform
 //   out (its users get a "new version" notice instead of an update).
 // - The manifest is parsed back with the app's own parser before it is written: what this writes is what the app accepts.
-// - Then it prints the signing command (scripts/release-sign.sh, which asks the signing workflow of eve-cyno/desktop for the signature),
-//   the verify command and the upload commands in their order, each path relative to the repository root and quoted for the shell. It
-//   never signs and never uploads; it reads no credential.
+// - Then it prints the signing command (scripts/release-sign.sh, which asks the signing workflow of eve-cyno/desktop for the signature,
+//   whose key waits for a person's approval on GitHub), the verify command and the upload commands in their order, each path relative to
+//   the repository root and quoted for the shell. It never signs and never uploads; it reads no credential.
 // Refuses (exit 1): a version other than host/package.json's, a test package or a file that is not the named product artifact, an
 // existing release folder, one on another drive than this repository (Windows), a minisign secret key in the repository, the release
 // folder or this machine's minisign folder. Usage: exit 2.
@@ -102,6 +102,8 @@ out('Run the commands below from the repository root.');
 out();
 out('SIGN through the signing workflow (docs/release-checklist.md, step 4): read latest.json first, then');
 out(`  scripts/release-sign.sh ${rel(MANIFEST)} release "${comment}"`);
+out('It waits for the approval on the phone (4 hours at most). Approve only a request with the version, the first 16 characters of the');
+out('SHA-256 and the request id of its APPROVE ON THE PHONE line; reject any other.');
 out(`It writes ${SIGNATURE} next to latest.json once the signature verifies (latest.json must not change any more).`);
 out();
 out('VERIFY before any upload');

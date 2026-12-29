@@ -4,26 +4,35 @@
 # it were deleted. With those secrets set again, that purpose would sign any head someone sent it, with no review.
 # Started by scripts/release-sign.sh on the release machine, which picks the request id, waits for this run, checks that it is this
 # workflow's run on main, downloads the signature and verifies it again with the app's own verifier.
+# - Two jobs. `check` has no secret and no environment: it fails a bad request before anybody is asked, and writes to the run summary what
+#   would be signed. `sign` runs after it in the environment `signing`, which holds the secrets of the key, accepts only main and has a
+#   required reviewer: GitHub starts that job and hands it the secrets only after the approval. The environment must exist with those
+#   rules before this file is on main: GitHub makes a missing one by itself, with no rule at all.
+# - The run's name is what the reviewer compares: the version, the first 16 characters of the file's SHA-256 and the request id. `check`
+#   fails unless they are true of the payload, so a run that waits for its approval has a true name.
+# - One attempt on the head of main: both jobs refuse a re-run, `check` a commit that is no longer the head. Start a new run instead.
 # - Manual only (workflow_dispatch), and only on main by a login listed in the Actions variable RELEASE_SIGNERS (comma-separated, no
-#   spaces; empty or unset refuses everyone): the first step fails the run otherwise. No login is written in this repository, and none
+#   spaces; empty or unset refuses everyone): `check` fails the run otherwise. No login is written in this repository, and none
 #   reaches the run's log: GitHub prints each step's env block there, so the list is compared in an expression (contains(), which
 #   ignores case) whose true/false alone reaches the step, and the step reads the ref and the login from the runner's own GITHUB_REF and
 #   GITHUB_TRIGGERING_ACTOR (not an env block) and never prints the login. Never run it with debug logging: that expands the expression.
-# - Inputs: purpose (release, the only one), payload (the file, base64), comment (the trusted comment, in the form the app checks) and request
-#   (an id the caller picks, so it finds this run by its name). GitHub takes at most 65,535 characters of inputs, so the file can be about
-#   49 KB at most (this workflow refuses more than 64 KiB decoded too). The payload and the comment are public: they appear in the
+# - Inputs: purpose (release, the only one), payload (the file, base64), version (the manifest's; the trusted comment the app checks is
+#   built from it), sha256 (of the file), sha16 (its first 16 characters, for the run's name: an expression cannot cut a string) and
+#   request (an id the caller picks, so it finds this run by its name). GitHub takes at most 65,535 characters of inputs, so the file can be about
+#   49 KB at most (this workflow refuses more than 64 KiB decoded too). The payload is public: it appears in the
 #   run's log (the step env), which anyone who can read the repository can read, once it is public too.
-# - The secret key (an Actions secret) goes to a 0600 file under $RUNNER_TEMP, its passphrase to minisign's stdin through a pipe from
+# - The secret key (a secret of the environment) goes to a 0600 file under $RUNNER_TEMP, its passphrase to minisign's stdin through a pipe from
 #   printf, a bash builtin, out of a shell variable that is not exported: neither is ever in an argv, an environment minisign inherits,
 #   a core dump (ulimit -c 0) or the output, and nothing here turns on xtrace. An always() step shreds the key file right after signing.
 # - minisign is Ubuntu's own package from the Ubuntu archive (checked: its owner package, its files, the apt source).
 # - The signature is verified against the pinned public key of that purpose in this ref (host/src/keys/<purpose>.pub) before it leaves,
 #   with the trusted comment and the prehashed algorithm. That is a consistency check (it catches a wrong or swapped secret), not a
-#   protection: whoever can push to this repository can change this file. The protection is the launch gate in the checklist.
+#   protection: whoever can push to this repository can change this file. The protection is the reviewer of the environment, who approves
+#   only a run that was announced to them, with the same version and hash.
 # - Only the .minisig leaves the run, as the artifact `signature`, kept 1 day.
 # selftest-sign checks these rules on this file and runs its shell steps with throwaway keys and stubs.
 name: sign
-run-name: sign ${{ inputs.purpose }} ${{ inputs.request }}
+run-name: sign ${{ inputs.version }} ${{ inputs.sha16 }} ${{ inputs.request }}
 
 on:
   workflow_dispatch:
@@ -38,8 +47,16 @@ on:
         description: 'The file to sign, base64 (about 49 KB of file at most: GitHub takes 65,535 characters of inputs)'
         required: true
         type: string
-      comment:
-        description: 'The trusted comment: eve-cyno-desktop release stable <x.y.z>'
+      version:
+        description: 'The version of the manifest, x.y.z'
+        required: true
+        type: string
+      sha256:
+        description: 'The SHA-256 of the file, 64 lower-case hex characters'
+        required: true
+        type: string
+      sha16:
+        description: 'The first 16 characters of sha256 (the name of the run shows them)'
         required: true
         type: string
       request:
@@ -55,10 +72,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  sign:
+  check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
+      - name: Refuse a re-run
+        run: |
+          [ "${GITHUB_RUN_ATTEMPT:-}" = 1 ] || { echo "::error::this is attempt ${GITHUB_RUN_ATTEMPT:-?} of the run; a re-run never signs: start a new run"; exit 1; }
+
+      - name: Check that the run is on the head of main
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [ "${GITHUB_REF:-}" = refs/heads/main ] || fail "this workflow runs only on main, not on ${GITHUB_REF:-no ref}"
+          [[ "${GITHUB_SHA:-}" =~ ^[0-9a-f]{40}$ ]] || fail "the run names no commit"
+          head=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1) || fail "the head of main could not be read"
+          [ "$head" = "$GITHUB_SHA" ] || fail "the run's commit $GITHUB_SHA is no longer the head of main ($head): start a new run"
+          echo "commit $GITHUB_SHA is the head of main"
+
       - name: Check the ref and the signer
         env:
           SIGNER_LISTED: ${{ contains(format(',{0},', vars.RELEASE_SIGNERS), format(',{0},', github.triggering_actor)) }}
@@ -75,25 +106,83 @@ jobs:
         env:
           PURPOSE: ${{ inputs.purpose }}
           PAYLOAD: ${{ inputs.payload }}
-          COMMENT: ${{ inputs.comment }}
+          VERSION: ${{ inputs.version }}
+          SHA256: ${{ inputs.sha256 }}
+          SHA16: ${{ inputs.sha16 }}
           REQUEST: ${{ inputs.request }}
         run: |
           set -euo pipefail
           export LC_ALL=C
           fail() { echo "::error::$1"; exit 1; }
-          case "$PURPOSE" in
-            release) pattern='^eve-cyno-desktop release stable (0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$' ;;
-            *) fail "purpose must be release" ;;
-          esac
-          [[ "$COMMENT" =~ $pattern ]] || fail "the trusted comment is not one the app accepts for $PURPOSE"
+          [ "$PURPOSE" = release ] || fail "purpose must be release"
+          pattern='^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$'
+          [[ "$VERSION" =~ $pattern ]] || fail "version must be x.y.z, as the app reads it"
           [[ "$REQUEST" =~ ^[0-9a-f]{16,64}$ ]] || fail "request must be 16 to 64 lower-case hex characters"
+          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]] || fail "sha256 must be 64 lower-case hex characters"
+          [ "$SHA16" = "${SHA256:0:16}" ] || fail "sha16 is not the first 16 characters of sha256"
           [[ "$PAYLOAD" =~ ^[A-Za-z0-9+/]+={0,2}$ ]] && (( ${#PAYLOAD} % 4 == 0 )) || fail "payload is not base64 on one line"
           (( ${#PAYLOAD} <= 87384 )) || fail "payload is over 64 KiB"
+          mkdir -m 700 "$RUNNER_TEMP/check"
+          printf '%s' "$PAYLOAD" | base64 -d > "$RUNNER_TEMP/check/payload"
+          size=$(stat -c %s "$RUNNER_TEMP/check/payload")
+          (( size >= 1 && size <= 65536 )) || fail "payload is $size bytes; it must be 1 to 65536"
+          sum=$(sha256sum "$RUNNER_TEMP/check/payload" | cut -d' ' -f1)
+          [ "$sum" = "$SHA256" ] || fail "the payload's SHA-256 is $sum, not $SHA256"
+          echo "payload: $size bytes, sha256 $sum"
+
+      - name: Check the manifest and write the summary
+        env:
+          VERSION: ${{ inputs.version }}
+          SHA256: ${{ inputs.sha256 }}
+          REQUEST: ${{ inputs.request }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          fail() { echo "::error::$1"; exit 1; }
+          manifest="$RUNNER_TEMP/check/payload"
+          jq -es --arg v "$VERSION" 'length == 1 and .[0].version == $v' "$manifest" > /dev/null 2>&1 || fail "the payload is not one manifest of version $VERSION"
+          # Only these shapes reach the summary: a text of the manifest could otherwise write its own lines there.
+          files=$(jq -er '.files | to_entries | if length > 0 and all(.[]; (.key | test("\\A[a-z0-9-]{1,32}\\z")) and (.value.sha256 | test("\\A[0-9a-f]{64}\\z")) and (.value.size | type == "number"))
+            then .[] | "| \(.key) | `\(.value.sha256)` | \(.value.size) bytes |" else error("bad files") end' "$manifest" 2>/dev/null) || fail "the manifest's files are not a platform, a SHA-256 and a size each"
+          {
+            echo "## Sign release $VERSION"
+            echo
+            echo "Approve only when this run was announced to you with the same version and SHA-256."
+            echo
+            echo "- Version: \`$VERSION\`"
+            echo "- SHA-256 of latest.json: \`$SHA256\`"
+            echo "- Request: \`$REQUEST\`"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo
+            echo "| Platform | SHA-256 | Size |"
+            echo "|---|---|---|"
+            echo "$files"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "manifest: version $VERSION"
+
+  sign:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: signing
+    steps:
+      - name: Refuse a re-run
+        run: |
+          [ "${GITHUB_RUN_ATTEMPT:-}" = 1 ] || { echo "::error::this is attempt ${GITHUB_RUN_ATTEMPT:-?} of the run; a re-run never signs: start a new run"; exit 1; }
+
+      - name: Check the file again
+        env:
+          PAYLOAD: ${{ inputs.payload }}
+          SHA256: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          fail() { echo "::error::$1"; exit 1; }
           mkdir -m 700 "$RUNNER_TEMP/sign"
           printf '%s' "$PAYLOAD" | base64 -d > "$RUNNER_TEMP/sign/payload"
-          size=$(stat -c %s "$RUNNER_TEMP/sign/payload")
-          (( size >= 1 && size <= 65536 )) || fail "payload is $size bytes; it must be 1 to 65536"
-          echo "payload: $size bytes, sha256 $(sha256sum "$RUNNER_TEMP/sign/payload" | cut -d' ' -f1)"
+          sum=$(sha256sum "$RUNNER_TEMP/sign/payload" | cut -d' ' -f1)
+          [ "$sum" = "$SHA256" ] || fail "the payload's SHA-256 is $sum, not $SHA256"
+          echo "payload: sha256 $sum"
 
       - name: Check out the pinned public keys
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -116,7 +205,9 @@ jobs:
           [ "$(dpkg -S /usr/bin/minisign 2>/dev/null)" = "minisign: /usr/bin/minisign" ] || fail "/usr/bin/minisign is not from the minisign package"
           ver=$(dpkg-query -W -f='${Version}' minisign 2>/dev/null) && [ -n "$ver" ] || fail "the minisign package is not installed"
           [ -z "$(dpkg --verify minisign 2>&1)" ] || fail "the files of the minisign package were changed"
-          good() { [[ "$1" =~ ^https?://([a-z0-9-]+\.)?archive\.ubuntu\.com/ubuntu/?$ || "$1" =~ ^https?://security\.ubuntu\.com/ubuntu/?$ ]]; }
+          # The regional form: GitHub's hosted runners on AWS list Canonical's regional mirror there (one region label, then
+          # ec2.archive.ubuntu.com); apt still verifies the archive's signed InRelease, whichever mirror served it.
+          good() { [[ "$1" =~ ^https?://([a-z0-9-]+\.)?archive\.ubuntu\.com/ubuntu/?$ || "$1" =~ ^https?://[a-z0-9-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?$ || "$1" =~ ^https?://security\.ubuntu\.com/ubuntu/?$ ]]; }
           srcs=$(apt-cache policy minisign | awk -v v="$ver" '$1 == "***" { cur = ($2 == v); next } NF == 2 && $2 ~ /^[0-9]+$/ && $1 !~ /^[0-9]+$/ { cur = ($1 == v); next } cur && $1 ~ /^[0-9]+$/ && $2 != "/var/lib/dpkg/status" { print $2 }')
           [ -n "$srcs" ] || fail "apt names no source for minisign $ver"
           while read -r s; do
@@ -139,12 +230,12 @@ jobs:
         env:
           KEY: ${{ secrets.MINISIGN_RELEASE_KEY }}
           PASSWORD: ${{ secrets.MINISIGN_RELEASE_PASSWORD }}
-          COMMENT: ${{ inputs.comment }}
+          COMMENT: eve-cyno-desktop release stable ${{ inputs.version }}
         run: |
           set -euo pipefail
           ulimit -c 0
           umask 077
-          [ -n "$KEY" ] && [ -n "$PASSWORD" ] || { echo "::error::a secret of this key is not set (set both secrets of the key in this repository's settings)"; exit 1; }
+          [ -n "$KEY" ] && [ -n "$PASSWORD" ] || { echo "::error::a secret of this key is not set (set both secrets of the key where this job reads them)"; exit 1; }
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/sign/key"
           unset KEY
           pass=$PASSWORD
@@ -161,7 +252,7 @@ jobs:
       - name: Verify against the pinned public key
         env:
           PURPOSE: ${{ inputs.purpose }}
-          COMMENT: ${{ inputs.comment }}
+          COMMENT: eve-cyno-desktop release stable ${{ inputs.version }}
         run: |
           set -euo pipefail
           pub="host/src/keys/$PURPOSE.pub"
