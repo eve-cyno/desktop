@@ -126,7 +126,7 @@
     "@eve-cyno/plugin-api": "file:../packages/plugin-api",
     "@fontsource/figtree": "5.3.1",
     "@fontsource/jetbrains-mono": "5.3.1",
-    "@fontsource/space-grotesk": "5.3.1",
+    "@fontsource/space-grotesk": "6.0.1",
     "@types/node": "26.6.12",
     "@types/semver": "7.8.0",
     "electron": "45.8.2",
